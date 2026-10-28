@@ -8,8 +8,8 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+import type { AppRouter } from '@opencrvs/events/router'
 import { jsonTransformer } from '@opencrvs/commons/events'
-import { AppRouter } from './router'
 import { env } from '@gateway/environment'
 
 import { createTRPCClient, httpLink, HTTPHeaders } from '@trpc/client'
