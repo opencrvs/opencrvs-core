@@ -464,6 +464,8 @@ export async function createUser(
   assertOwnSignaturePath(resolvedUser.signature?.path, { allowTemporary: true })
 
   const userPayload = {
+    // Undefined lets the database create the id.
+    id: resolvedUser.id,
     firstname: resolvedUser.name.firstname,
     surname: resolvedUser.name.surname,
     // Normalise to undefined for the same reason as mobile above.
