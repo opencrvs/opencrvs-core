@@ -8,6 +8,8 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+import { readFileSync } from 'fs'
+import * as jwt from 'jsonwebtoken'
 import { AuthServer } from '@auth/server'
 import { createProductionEnvironmentServer } from '@auth/tests/util'
 import { encodeScope } from '@opencrvs/commons'
@@ -28,15 +30,28 @@ jest.mock('@auth/features/authenticate/service', () => {
   const actual = jest.requireActual('@auth/features/authenticate/service')
   return {
     ...actual,
-    recordUserAuditEvent: jest.fn().mockResolvedValue(undefined)
+    recordUserAuditEvent: jest.fn().mockResolvedValue(undefined),
+    internalClient: { user: { getById: { query: jest.fn() } } }
   }
 })
+
+/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires */
+let getUserById: jest.Mock
 
 describe('authenticate handler receives a request', () => {
   let server: AuthServer
 
   beforeEach(async () => {
     server = await createProductionEnvironmentServer()
+    // The server resets the modules, so read the mock after it starts.
+    getUserById = require('@auth/features/authenticate/service').internalClient
+      .user.getById.query
+    getUserById.mockResolvedValue({
+      id: '1',
+      role: 'NATIONAL_SYSTEM_ADMIN',
+      status: 'active',
+      credentialsUpdatedAt: null
+    })
   })
 
   describe('refresh expiring token', () => {
@@ -163,6 +178,48 @@ describe('authenticate handler receives a request', () => {
         }
       })
       expect(refreshResponse.statusCode).toBe(401)
+    })
+  })
+
+  describe('password change', () => {
+    const issuedAt = Math.floor(Date.now() / 1000) - 60
+
+    function refreshWithPasswordChangedAt(changedAtInSeconds: number) {
+      getUserById.mockResolvedValue({
+        id: '1',
+        role: 'NATIONAL_SYSTEM_ADMIN',
+        status: 'active',
+        credentialsUpdatedAt: new Date(changedAtInSeconds * 1000).toISOString()
+      })
+      const token = jwt.sign(
+        { scope: [], userType: 'user', iat: issuedAt },
+        readFileSync(process.env.CERT_PRIVATE_KEY_PATH!),
+        {
+          subject: '1',
+          algorithm: 'RS256',
+          expiresIn: 600,
+          audience: ['opencrvs:auth-user'],
+          issuer: 'opencrvs:auth-service'
+        }
+      )
+      return server.server.inject<{ token: string }>({
+        method: 'POST',
+        url: '/refreshToken',
+        payload: { token }
+      })
+    }
+
+    it('after the token was issued → 401', async () => {
+      const res = await refreshWithPasswordChangedAt(issuedAt + 1)
+
+      expect(res.statusCode).toBe(401)
+    })
+
+    it('before the token was issued → returns a new token', async () => {
+      const res = await refreshWithPasswordChangedAt(issuedAt - 1)
+
+      expect(res.statusCode).toBe(200)
+      expect(res.result!.token).toBeDefined()
     })
   })
 })

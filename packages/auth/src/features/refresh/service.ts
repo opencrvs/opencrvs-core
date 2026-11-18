@@ -8,10 +8,31 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { createToken, ITokenPayload } from '@auth/features/authenticate/service'
+import {
+  createToken,
+  internalClient,
+  ITokenPayload
+} from '@auth/features/authenticate/service'
 import { WEB_USER_JWT_AUDIENCES, JWT_ISSUER } from '@auth/constants'
+import { TokenUserType } from '@opencrvs/commons'
+
+class RefreshTokenError extends Error {}
 
 export async function refreshToken(payload: ITokenPayload) {
+  if (payload.userType !== TokenUserType.enum.system) {
+    const { credentialsUpdatedAt } = await internalClient.user.getById.query(
+      payload.sub
+    )
+    // A password change ends every session that started before it. `iat` has
+    // whole seconds, so a token issued in the same second as the change is kept.
+    if (
+      credentialsUpdatedAt &&
+      payload.iat < Math.floor(Date.parse(credentialsUpdatedAt) / 1000)
+    ) {
+      throw new RefreshTokenError('password changed after the token was issued')
+    }
+  }
+
   return createToken(
     payload.sub,
     payload.scope,

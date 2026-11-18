@@ -77,6 +77,37 @@ export async function getUserByIdInTrx(trx: Kysely<Schema>, userId: UUID) {
     .executeTakeFirst()
 }
 
+/**
+ * Returns the id, role and status for the given user id, and when the user's
+ * credentials last changed. A password change sets `credentialsUpdatedAt`, and
+ * auth refuses to refresh a token that was issued before it.
+ *
+ * System clients live in a separate `systemClients` table, so passing a system
+ * client id here will always return undefined.
+ */
+export async function getUserRoleAndStatus(id: UUID): Promise<
+  | {
+      id: string
+      role: string
+      status: string
+      credentialsUpdatedAt: string | null
+    }
+  | undefined
+> {
+  const db = getClient()
+  return db
+    .selectFrom('users')
+    .leftJoin('userCredentials', 'userCredentials.userId', 'users.id')
+    .select([
+      'users.id',
+      'users.role',
+      'users.status',
+      'userCredentials.updatedAt as credentialsUpdatedAt'
+    ])
+    .where('users.id', '=', id)
+    .executeTakeFirst()
+}
+
 export async function getUserById(userId: UUID) {
   const db = getClient()
   return getUserByIdInTrx(db, userId)
@@ -123,7 +154,7 @@ export async function updatePasswordHash(userId: UUID, passwordHash: string) {
   const db = getClient()
   return db
     .updateTable('userCredentials')
-    .set({ passwordHash })
+    .set({ passwordHash, updatedAt: sql`now()` })
     .where('userId', '=', userId)
     .execute()
 }
@@ -136,7 +167,7 @@ export async function updatePasswordHashAndSalt(
   const db = getClient()
   return db
     .updateTable('userCredentials')
-    .set({ passwordHash, salt })
+    .set({ passwordHash, salt, updatedAt: sql`now()` })
     .where('userId', '=', userId)
     .execute()
 }
@@ -150,7 +181,7 @@ export async function resetUserCredentialsAndStatus(
   await db.transaction().execute(async (trx) => {
     await trx
       .updateTable('userCredentials')
-      .set({ passwordHash, salt })
+      .set({ passwordHash, salt, updatedAt: sql`now()` })
       .where('userId', '=', userId)
       .execute()
 
