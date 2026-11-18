@@ -67,20 +67,34 @@ async function withUserConflicts<T>(write: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Returns only id, role, and status for the given user id.
+ * Returns the id, role and status for the given user id, and when the user's
+ * credentials last changed. A password change sets `credentialsUpdatedAt`, and
+ * auth refuses a refresh token that was issued before it.
  *
  * System clients live in a separate `systemClients` table, so passing a system
  * client id here will always return undefined — they are excluded by
  * construction, not by any runtime type-check.
  */
-export async function getUserRoleAndStatus(
-  id: UUID
-): Promise<{ id: string; role: string; status: string } | undefined> {
+export async function getUserRoleAndStatus(id: UUID): Promise<
+  | {
+      id: string
+      role: string
+      status: string
+      credentialsUpdatedAt: string | null
+    }
+  | undefined
+> {
   const db = getClient()
   return db
     .selectFrom('users')
-    .select(['id', 'role', 'status'])
-    .where('id', '=', id)
+    .leftJoin('userCredentials', 'userCredentials.userId', 'users.id')
+    .select([
+      'users.id',
+      'users.role',
+      'users.status',
+      'userCredentials.updatedAt as credentialsUpdatedAt'
+    ])
+    .where('users.id', '=', id)
     .executeTakeFirst()
 }
 
@@ -185,7 +199,7 @@ export async function updatePasswordHash(userId: UUID, passwordHash: string) {
   const db = getClient()
   return db
     .updateTable('userCredentials')
-    .set({ passwordHash })
+    .set({ passwordHash, updatedAt: sql`now()` })
     .where('userId', '=', userId)
     .execute()
 }
@@ -198,7 +212,7 @@ export async function updatePasswordHashAndSalt(
   const db = getClient()
   return db
     .updateTable('userCredentials')
-    .set({ passwordHash, salt })
+    .set({ passwordHash, salt, updatedAt: sql`now()` })
     .where('userId', '=', userId)
     .execute()
 }
@@ -212,7 +226,7 @@ export async function resetUserCredentialsAndStatus(
   await db.transaction().execute(async (trx) => {
     await trx
       .updateTable('userCredentials')
-      .set({ passwordHash, salt })
+      .set({ passwordHash, salt, updatedAt: sql`now()` })
       .where('userId', '=', userId)
       .execute()
 

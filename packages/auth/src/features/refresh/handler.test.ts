@@ -179,6 +179,47 @@ describe('refresh token rotation', () => {
     expect(family.revokeFamily).not.toHaveBeenCalled()
   })
 
+  describe('password change', () => {
+    const now = Math.floor(Date.now() / 1000)
+
+    async function refreshWithPasswordChangedAt(changedAtInSeconds: number) {
+      family.consume.mockResolvedValue({
+        status: 'rotate',
+        userId: '1',
+        newJti: 'jti-2'
+      })
+      internalClient.user.getById.query.mockResolvedValue({
+        id: '1',
+        role: 'NATIONAL_SYSTEM_ADMIN',
+        status: 'active',
+        credentialsUpdatedAt: new Date(changedAtInSeconds * 1000).toISOString()
+      })
+      fetch.mockResponseOnce(JSON.stringify(DEFAULT_ROLES_DEFINITION), {
+        status: 200
+      })
+      const res: { statusCode: number } = await server.server.inject({
+        method: 'POST',
+        url: '/refreshToken',
+        payload: { token: await makeRefreshToken('fam-3', 'jti-3') }
+      })
+      return res
+    }
+
+    it('after the refresh token was issued → revokes family + 401', async () => {
+      const res = await refreshWithPasswordChangedAt(now + 60)
+
+      expect(res.statusCode).toBe(401)
+      expect(family.revokeFamily).toHaveBeenCalledWith('fam-3')
+    })
+
+    it('before the refresh token was issued → rotates', async () => {
+      const res = await refreshWithPasswordChangedAt(now - 60)
+
+      expect(res.statusCode).toBe(200)
+      expect(family.revokeFamily).not.toHaveBeenCalled()
+    })
+  })
+
   it('malformed token → 401', async () => {
     const res: { statusCode: number } = await server.server.inject({
       method: 'POST',
