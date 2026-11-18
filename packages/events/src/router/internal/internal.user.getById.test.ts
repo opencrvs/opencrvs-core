@@ -55,7 +55,14 @@ describe('credentialsUpdatedAt', () => {
   }
 
   test('moves forward when the password is reset through account recovery', async () => {
-    const { user } = await setupTestCase()
+    const { eventsDb, user } = await setupTestCase()
+    // The recovery hashes the new password with the stored salt, so it must be a real one.
+    const { hash, salt } = await generateSaltedHash('oldpassword')
+    await eventsDb
+      .updateTable('userCredentials')
+      .set({ passwordHash: hash, salt })
+      .where('userId', '=', user.id)
+      .execute()
     const before = await getCredentialsUpdatedAt(user.id)
 
     await caller.user.changePassword({
