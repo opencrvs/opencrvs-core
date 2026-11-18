@@ -629,6 +629,8 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     permissions:
+      # Spelled out for actions/checkout; see the test job
+      contents: read
       pull-requests: write
 
     steps:
