@@ -12,6 +12,8 @@ import * as React from 'react'
 import { ListViewItemSimplified } from '@opencrvs/components/lib/ListViewSimplified'
 import { Toast } from '@opencrvs/components/lib/Toast'
 import { useIntl, FormattedMessage } from 'react-intl'
+import { useDispatch } from 'react-redux'
+import { redirectToAuthentication } from '@client/profile/profileActions'
 import {
   LabelContainer,
   ValueContainer,
@@ -28,6 +30,7 @@ import { useOnlineStatus } from '@client/utils'
 export function Password() {
   const intl = useIntl()
   const isOnline = useOnlineStatus()
+  const dispatch = useDispatch()
   const [showModal, setShowModal] = React.useState(false)
   const [showSuccessNotification, setShowSuccessNotification] =
     React.useState(false)
@@ -43,6 +46,10 @@ export function Password() {
   const changePassword = () => {
     togglePasswordChangeModal()
     toggleSuccessNotification()
+    // A password change ends every session that started before it, and this
+    // session also. Log out now. Otherwise the session ends at its next token
+    // refresh, and the user goes to the login page with no explanation.
+    dispatch(redirectToAuthentication())
   }
 
   return (
