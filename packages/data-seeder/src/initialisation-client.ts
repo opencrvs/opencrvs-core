@@ -13,7 +13,7 @@
 import { createTRPCClient, httpLink } from '@trpc/client'
 import { env } from './environment'
 import { jsonTransformer } from '@opencrvs/commons'
-import type { InitialisationRouter } from '@opencrvs/events/router'
+import type { InitialisationRouter } from '@opencrvs/events/router/service'
 
 export const createInitialisationClient = (token: string) => {
   return createTRPCClient<InitialisationRouter>({
