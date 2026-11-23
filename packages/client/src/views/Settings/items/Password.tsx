@@ -44,9 +44,8 @@ export function usePassword(): SettingsRow {
   const changePassword = () => {
     togglePasswordChangeModal()
     toggleSuccessNotification()
-    // A password change ends every session that started before it, and this
-    // session also. Log out now. Otherwise the session ends at its next token
-    // refresh, and the user goes to the login page with no explanation.
+    // Log out, because the password change ends every session that started
+    // before it
     dispatch(redirectToAuthentication())
   }
 
