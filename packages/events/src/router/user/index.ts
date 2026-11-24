@@ -50,6 +50,7 @@ import {
 import { getApplicationConfig, getRoles } from '@events/service/config/config'
 import { generateHash } from '@events/service/auth/hash'
 import {
+  getUserRoleAndStatus,
   updatePasswordHash,
   updateUserById
 } from '@events/storage/postgres/events/users'
@@ -119,6 +120,35 @@ function getAuditLogIdentifiers(token: TokenWithBearer) {
   const decoded = decode(withoutBearer)
 
   return AuditLogSubject.parse(decoded)
+}
+
+const TokenIssuedAt = z.object({ iat: z.number() })
+
+/**
+ * Returns true when the token was issued before the user's credentials last
+ * changed. `iat` has whole seconds, so a token issued in the same second as
+ * the change is kept, as in the refresh check in auth.
+ */
+async function isTokenOlderThanCredentials(
+  token: TokenWithBearer,
+  userId: UUID
+) {
+  const user = await getUserRoleAndStatus(userId)
+  if (!user?.credentialsUpdatedAt) {
+    return false
+  }
+
+  const payload = TokenIssuedAt.safeParse(
+    decode(token.replace('Bearer ', ''))
+  )
+  if (!payload.success) {
+    return true
+  }
+
+  return (
+    payload.data.iat <
+    Math.floor(Date.parse(user.credentialsUpdatedAt) / 1000)
+  )
 }
 
 async function validateMobile(mobile: string) {
@@ -678,6 +708,16 @@ export const userRouter = router({
         throw new TRPCError({
           code: 'FORBIDDEN',
           message: "Not allowed to activate another user's account"
+        })
+      }
+
+      // A password reset ends every session that started before it. Without
+      // this check, such a session could still activate the account and take
+      // it over.
+      if (await isTokenOlderThanCredentials(ctx.token, ctx.user.id)) {
+        throw new TRPCError({
+          code: 'UNAUTHORIZED',
+          message: 'The session started before the last password change'
         })
       }
 
