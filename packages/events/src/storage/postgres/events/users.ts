@@ -70,6 +70,9 @@ async function withUserConflicts<T>(write: () => Promise<T>): Promise<T> {
  * Returns the id, role and status for the given user id, and when the user's
  * credentials last changed. A password change sets `credentialsUpdatedAt`, and
  * auth refuses a refresh token that was issued before it.
+ * `credentialsUpdatedAt` is null until the first change. A new row has the
+ * same `created_at` and `updated_at`, and a token from the second in which the
+ * user was created must not count as older than a change.
  *
  * System clients live in a separate `systemClients` table, so passing a system
  * client id here will always return undefined — they are excluded by
@@ -92,7 +95,10 @@ export async function getUserRoleAndStatus(id: UUID): Promise<
       'users.id',
       'users.role',
       'users.status',
-      'userCredentials.updatedAt as credentialsUpdatedAt'
+      sql<string | null>`case
+        when ${sql.ref('userCredentials.updatedAt')} > ${sql.ref('userCredentials.createdAt')}
+        then ${sql.ref('userCredentials.updatedAt')}
+      end`.as('credentialsUpdatedAt')
     ])
     .where('users.id', '=', id)
     .executeTakeFirst()

@@ -8,6 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+import * as jwt from 'jsonwebtoken'
 import { AuthServer } from '@auth/server'
 import { createProductionEnvironmentServer } from '@auth/tests/util'
 import { signRefreshToken } from '@auth/features/authenticate/service'
@@ -180,9 +181,9 @@ describe('refresh token rotation', () => {
   })
 
   describe('password change', () => {
-    const now = Math.floor(Date.now() / 1000)
-
-    async function refreshWithPasswordChangedAt(changedAtInSeconds: number) {
+    async function refreshWithPasswordChangedAt(secondsAfterIssue: number) {
+      const token = await makeRefreshToken('fam-3', 'jti-3')
+      const { iat } = jwt.decode(token) as { iat: number }
       family.consume.mockResolvedValue({
         status: 'rotate',
         userId: '1',
@@ -192,7 +193,9 @@ describe('refresh token rotation', () => {
         id: '1',
         role: 'NATIONAL_SYSTEM_ADMIN',
         status: 'active',
-        credentialsUpdatedAt: new Date(changedAtInSeconds * 1000).toISOString()
+        credentialsUpdatedAt: new Date(
+          (iat + secondsAfterIssue) * 1000
+        ).toISOString()
       })
       fetch.mockResponseOnce(JSON.stringify(DEFAULT_ROLES_DEFINITION), {
         status: 200
@@ -200,20 +203,28 @@ describe('refresh token rotation', () => {
       const res: { statusCode: number } = await server.server.inject({
         method: 'POST',
         url: '/refreshToken',
-        payload: { token: await makeRefreshToken('fam-3', 'jti-3') }
+        payload: { token }
       })
       return res
     }
 
     it('after the refresh token was issued → revokes family + 401', async () => {
-      const res = await refreshWithPasswordChangedAt(now + 60)
+      const res = await refreshWithPasswordChangedAt(60)
+
+      expect(res.statusCode).toBe(401)
+      expect(family.revokeFamily).toHaveBeenCalledWith('fam-3')
+    })
+
+    it('later in the same second as the refresh token → revokes family + 401', async () => {
+      // The token could come from just before the change, so it is refused.
+      const res = await refreshWithPasswordChangedAt(0.8)
 
       expect(res.statusCode).toBe(401)
       expect(family.revokeFamily).toHaveBeenCalledWith('fam-3')
     })
 
     it('before the refresh token was issued → rotates', async () => {
-      const res = await refreshWithPasswordChangedAt(now - 60)
+      const res = await refreshWithPasswordChangedAt(-60)
 
       expect(res.statusCode).toBe(200)
       expect(family.revokeFamily).not.toHaveBeenCalled()

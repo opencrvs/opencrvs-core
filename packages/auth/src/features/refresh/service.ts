@@ -53,10 +53,11 @@ export async function refreshToken(
   }
 
   // A password change ends every session that started before it. `iat` has
-  // whole seconds, so a token issued in the same second as the change is kept.
+  // whole seconds, so a token from the same second as the change is also
+  // refused, because it could come from just before the change.
   if (
     credentialsUpdatedAt &&
-    issuedAt < Math.floor(Date.parse(credentialsUpdatedAt) / 1000)
+    issuedAt <= Math.floor(Date.parse(credentialsUpdatedAt) / 1000)
   ) {
     await revokeFamily(familyId)
     throw new RefreshTokenError('password changed after the token was issued')
