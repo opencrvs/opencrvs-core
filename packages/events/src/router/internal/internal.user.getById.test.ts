@@ -51,10 +51,10 @@ test('returns role and status for an existing user', async () => {
 describe('credentialsUpdatedAt', () => {
   async function getCredentialsUpdatedAt(userId: UUID) {
     const { credentialsUpdatedAt } = await caller.user.getById(userId)
-    return Date.parse(credentialsUpdatedAt ?? '')
+    return credentialsUpdatedAt
   }
 
-  test('moves forward when the password is reset through account recovery', async () => {
+  test('is set when the password is reset through account recovery', async () => {
     const { eventsDb, user } = await setupTestCase()
     // The recovery hashes the new password with the stored salt, so it must be a real one.
     const { hash, salt } = await generateSaltedHash('oldpassword')
@@ -63,17 +63,17 @@ describe('credentialsUpdatedAt', () => {
       .set({ passwordHash: hash, salt })
       .where('userId', '=', user.id)
       .execute()
-    const before = await getCredentialsUpdatedAt(user.id)
+    expect(await getCredentialsUpdatedAt(user.id)).toBeNull()
 
     await caller.user.changePassword({
       userId: user.id,
       password: '1new2Password'
     })
 
-    expect(await getCredentialsUpdatedAt(user.id)).toBeGreaterThan(before)
+    expect(await getCredentialsUpdatedAt(user.id)).not.toBeNull()
   })
 
-  test('moves forward when the user changes the password', async () => {
+  test('is set when the user changes the password', async () => {
     const { eventsDb, user } = await setupTestCase()
     const { hash, salt } = await generateSaltedHash('oldpassword')
     await eventsDb
@@ -81,32 +81,32 @@ describe('credentialsUpdatedAt', () => {
       .set({ passwordHash: hash, salt })
       .where('userId', '=', user.id)
       .execute()
-    const before = await getCredentialsUpdatedAt(user.id)
+    expect(await getCredentialsUpdatedAt(user.id)).toBeNull()
 
     await createTestClient(user).user.changePassword({
       existingPassword: 'oldpassword',
       password: '1new2Password'
     })
 
-    expect(await getCredentialsUpdatedAt(user.id)).toBeGreaterThan(before)
+    expect(await getCredentialsUpdatedAt(user.id)).not.toBeNull()
   })
 
-  test('moves forward when an admin resets the password', async () => {
+  test('is set when an admin resets the password', async () => {
     const { user: admin, users } = await setupTestCase()
     const target = users.find((u) => u.id !== admin.id)
     if (!target) {
       throw new Error('setupTestCase must create more than one user')
     }
-    const before = await getCredentialsUpdatedAt(target.id)
+    expect(await getCredentialsUpdatedAt(target.id)).toBeNull()
 
     await createTestClient(admin, [
       encodeScope({ type: 'user.edit' })
     ]).user.sendResetPasswordInvite(target.id)
 
-    expect(await getCredentialsUpdatedAt(target.id)).toBeGreaterThan(before)
+    expect(await getCredentialsUpdatedAt(target.id)).not.toBeNull()
   })
 
-  test('does not change when a pending user activates the account', async () => {
+  test('stays null when a pending user activates the account', async () => {
     const { eventsDb, user } = await setupTestCase()
     await eventsDb
       .updateTable('users')

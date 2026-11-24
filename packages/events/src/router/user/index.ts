@@ -126,8 +126,9 @@ const TokenIssuedAt = z.object({ iat: z.number() })
 
 /**
  * Returns true when the token was issued before the user's credentials last
- * changed. `iat` has whole seconds, so a token issued in the same second as
- * the change is kept, as in the refresh check in auth.
+ * changed. `iat` has whole seconds, so a token from the same second as the
+ * change is also refused, because it could come from just before the change.
+ * The refresh check in auth uses the same rule.
  */
 async function isTokenOlderThanCredentials(
   token: TokenWithBearer,
@@ -138,16 +139,13 @@ async function isTokenOlderThanCredentials(
     return false
   }
 
-  const payload = TokenIssuedAt.safeParse(
-    decode(token.replace('Bearer ', ''))
-  )
+  const payload = TokenIssuedAt.safeParse(decode(token.replace('Bearer ', '')))
   if (!payload.success) {
     return true
   }
 
   return (
-    payload.data.iat <
-    Math.floor(Date.parse(user.credentialsUpdatedAt) / 1000)
+    payload.data.iat <= Math.floor(Date.parse(user.credentialsUpdatedAt) / 1000)
   )
 }
 

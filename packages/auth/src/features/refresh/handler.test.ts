@@ -215,6 +215,13 @@ describe('authenticate handler receives a request', () => {
       expect(res.statusCode).toBe(401)
     })
 
+    it('later in the same second as the token was issued → 401', async () => {
+      // The token could come from just before the change, so it is refused.
+      const res = await refreshWithPasswordChangedAt(issuedAt + 0.8)
+
+      expect(res.statusCode).toBe(401)
+    })
+
     it('before the token was issued → returns a new token', async () => {
       const res = await refreshWithPasswordChangedAt(issuedAt - 1)
 
