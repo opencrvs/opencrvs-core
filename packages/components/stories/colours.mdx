@@ -1,6 +1,7 @@
 import { Meta, ColorPalette, ColorItem } from '@storybook/addon-docs/blocks'
 import styled from 'styled-components'
-import { primitives, semantic } from '@opencrvs/components'
+import { colors, primitives, semantic } from '@opencrvs/components'
+import colorsSource from '../src/tokens/colors.ts?raw'
 
 <Meta title="Foundations/Colours" />
 
@@ -11,6 +12,35 @@ export const figmaNameOfPrimitive = Object.fromEntries(
       : Object.entries(value).map(([step, hex]) => [hex, `${name}/${step}`])
   )
 )
+
+export const noteOfOldKey = Object.fromEntries(
+  // The `@deprecated` note on each old key in colors.ts names the token to use.
+  [
+    ...colorsSource
+      .slice(colorsSource.indexOf('export const colors'))
+      .matchAll(/\/\*\*([\s\S]*?)\*\/\s*(\w+)[,:]/g)
+  ].map(([, comment, key]) => [
+    key,
+    comment
+      .replace(/^\s*\*/gm, ' ')
+      .replace('@deprecated', '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  ])
+)
+
+export const oldKeys = Object.keys(colors).filter((key) => !(key in semantic))
+
+export const tokenName = new RegExp(
+  `\\b((?:${Object.keys(semantic).join('|')})\\.[a-zA-Z]+)\\b`
+)
+
+export const Note = ({ children }) =>
+  children
+    .split(tokenName)
+    .map((part, index) =>
+      index % 2 === 1 ? <code key={index}>{part}</code> : part
+    )
 
 export const Table = styled.table`
   border-collapse: collapse;
@@ -93,3 +123,36 @@ New code does not use a primitive directly. Use a semantic token.
     />
   ))}
 </ColorPalette>
+
+## Deprecated keys
+
+The old keys stay on the theme until no code uses them. New code does not use an old key. The last column is the `@deprecated` note on the key in `colors.ts`. It names the token to use.
+
+<Table>
+  <thead>
+    <tr>
+      <th>Old key</th>
+      <th>Colour</th>
+      <th>Value</th>
+      <th>Use</th>
+    </tr>
+  </thead>
+  <tbody>
+    {oldKeys.map((key) => (
+      <tr key={key}>
+        <td>
+          <code>{key}</code>
+        </td>
+        <td>
+          <Swatch $color={colors[key]} />
+        </td>
+        <td>
+          <code>{colors[key]}</code>
+        </td>
+        <td>
+          <Note>{noteOfOldKey[key] ?? '–'}</Note>
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</Table>
