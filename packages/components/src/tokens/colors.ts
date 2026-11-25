@@ -10,8 +10,8 @@
  */
 
 /**
- * The Figma Primitives collection. New code does not use a primitive. It uses
- * a semantic token, for example `theme.colors.text.primary`.
+ * The colour palette. New code does not use a primitive. It uses a semantic
+ * token, for example `theme.colors.text.primary`.
  */
 export const primitives = {
   white: '#FFFFFF',
@@ -120,8 +120,8 @@ const { white, grey, blue, green, ocean, orange, purple, red, yellow, brand } =
   primitives
 
 /**
- * The Figma Semantic collection, Light mode. The theme path is the Figma path:
- * `action/primary-hover` is `theme.colors.action.primaryHover`.
+ * The semantic tokens give one colour for each purpose, in seven groups. The
+ * values are for light mode. Example: `theme.colors.action.primaryHover`.
  */
 export const semantic = {
   surface: {
@@ -200,9 +200,9 @@ export const semantic = {
     text: grey[900]
   },
   overlay: {
-    // grey/900 at 54%
+    // grey[900] at 54 %
     scrim: 'rgba(34, 34, 34, 0.54)',
-    // grey/900 at 24%
+    // grey[900] at 24 %
     subtle: 'rgba(34, 34, 34, 0.24)'
   }
 } as const

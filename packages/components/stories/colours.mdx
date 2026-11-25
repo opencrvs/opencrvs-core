@@ -5,11 +5,14 @@ import colorsSource from '../src/tokens/colors.ts?raw'
 
 <Meta title="Foundations/Colours" />
 
-export const figmaNameOfPrimitive = Object.fromEntries(
+export const nameOfPrimitive = Object.fromEntries(
   Object.entries(primitives).flatMap(([name, value]) =>
     typeof value === 'string'
       ? [[value, name]]
-      : Object.entries(value).map(([step, hex]) => [hex, `${name}/${step}`])
+      : Object.entries(value).map(([step, hex]) => [
+          hex,
+          /^\d+$/.test(step) ? `${name}[${step}]` : `${name}.${step}`
+        ])
   )
 )
 
@@ -43,6 +46,7 @@ export const Note = ({ children }) =>
     )
 
 export const Table = styled.table`
+  table-layout: fixed;
   border-collapse: collapse;
   width: 100%;
   margin-bottom: 32px;
@@ -51,6 +55,14 @@ export const Table = styled.table`
     text-align: start;
     padding: 8px 12px;
     border-bottom: 1px solid ${semantic.border.subtle};
+    overflow-wrap: anywhere;
+  }
+  th:nth-of-type(1),
+  th:nth-of-type(3) {
+    width: 25%;
+  }
+  th:nth-of-type(2) {
+    width: 10%;
   }
 `
 
@@ -63,25 +75,8 @@ export const Swatch = styled.span`
   background: ${({ $color }) => $color};
 `
 
-# Colours
-
-The colours come from the Figma file of the design system. The semantic tokens give one colour for each purpose. The primitives are the palette that the semantic tokens use.
-
-## Semantic tokens
-
-New code uses a semantic token on the theme, for example `theme.colors.text.primary`. The theme path is the Figma path: `action/primary-hover` is `theme.colors.action.primaryHover`.
-
-Choose the group by the part that you paint:
-
-- `surface` is any fill that is not a button.
-- `action` is the fill of a button.
-- `border` is a line, as a stroke or a 1 px fill.
-- `text` is text.
-- `icon` is an icon or a status mark.
-- `focus` is the focus indicator on any element.
-
-{Object.entries(semantic).map(([group, tokens]) => (
-  <Table key={group}>
+export const TokenTable = ({ group }) => (
+  <Table>
     <thead>
       <tr>
         <th>Token</th>
@@ -91,7 +86,7 @@ Choose the group by the part that you paint:
       </tr>
     </thead>
     <tbody>
-      {Object.entries(tokens).map(([token, value]) => (
+      {Object.entries(semantic[group]).map(([token, value]) => (
         <tr key={token}>
           <td>
             <code>{`${group}.${token}`}</code>
@@ -102,16 +97,26 @@ Choose the group by the part that you paint:
           <td>
             <code>{value}</code>
           </td>
-          <td>{figmaNameOfPrimitive[value] ?? '–'}</td>
+          <td>
+            {nameOfPrimitive[value] ? (
+              <code>{nameOfPrimitive[value]}</code>
+            ) : (
+              '–'
+            )}
+          </td>
         </tr>
       ))}
     </tbody>
   </Table>
-))}
+)
+
+# Colours
+
+The colours have two levels. The primitives are the palette. A semantic token gives a primitive a purpose, for example `text.primary`. New code uses the semantic tokens.
 
 ## Primitives
 
-New code does not use a primitive directly. Use a semantic token.
+The semantic tokens use these colours. New code does not use a primitive directly. Use a semantic token.
 
 <ColorPalette>
   {Object.entries(primitives).map(([name, value]) => (
@@ -123,6 +128,52 @@ New code does not use a primitive directly. Use a semantic token.
     />
   ))}
 </ColorPalette>
+
+## Semantic tokens
+
+New code uses a semantic token on the theme, for example `theme.colors.text.primary`. Choose the group by the part that you paint.
+
+### Surface
+
+`surface` is any fill that is not a button.
+
+<TokenTable group="surface" />
+
+### Action
+
+`action` is the fill of a button.
+
+<TokenTable group="action" />
+
+### Border
+
+`border` is a line, as a stroke or a 1 px fill.
+
+<TokenTable group="border" />
+
+### Text
+
+`text` is the colour of text.
+
+<TokenTable group="text" />
+
+### Icon
+
+`icon` is the colour of an icon or a status mark.
+
+<TokenTable group="icon" />
+
+### Focus
+
+`focus` is the focus indicator on any element.
+
+<TokenTable group="focus" />
+
+### Overlay
+
+`overlay` is a layer over the page that you can see through. Example: `overlay.scrim` is the layer behind a dialog.
+
+<TokenTable group="overlay" />
 
 ## Deprecated keys
 

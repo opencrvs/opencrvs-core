@@ -15,10 +15,9 @@ import { getTheme } from './theme'
 
 const { colors } = getTheme()
 
-// The Figma Primitives collection. Each test below takes its values from this
-// object. To change a colour, change it here once: for example, the 11 values
-// of `grey`.
-const figmaPrimitives = {
+// The 84 primitives. Each test below takes its values from this object. To
+// change a colour, change it here once: for example, the 11 values of `grey`.
+const expectedPrimitives = {
   white: '#FFFFFF',
   black: '#000000',
   grey: {
@@ -122,7 +121,7 @@ const figmaPrimitives = {
 }
 
 const { white, grey, blue, green, ocean, orange, purple, red, brand, yellow } =
-  figmaPrimitives
+  expectedPrimitives
 
 // The colour of the two overlays. Change it here, as for the primitives.
 const overlay = (opacity: number) => `rgba(34, 34, 34, ${opacity})`
@@ -199,8 +198,8 @@ const valuesOfOldKeys: Record<IColor, string> = {
   background: grey[50]
 }
 
-// The Figma Semantic collection, Light mode. The type makes tsc reject a
-// missing or an extra token.
+// The semantic tokens, light mode. The type makes tsc reject a missing or an
+// extra token.
 const valuesOfSemanticTokens: Record<SemanticColor, string> = {
   'surface.page': grey[50],
   'surface.default': white,
@@ -270,15 +269,15 @@ const valuesOfSemanticTokens: Record<SemanticColor, string> = {
 }
 
 describe('colour tokens', () => {
-  it('has the 84 primitives of the Figma Primitives collection', () => {
-    expect(primitives).toEqual(figmaPrimitives)
+  it('has the 84 primitives', () => {
+    expect(primitives).toEqual(expectedPrimitives)
   })
 
   it('keeps the value of each old key', () => {
     expect(colors).toMatchObject(valuesOfOldKeys)
   })
 
-  it('puts each semantic token on the theme at its Figma path', () => {
+  it('puts each semantic token on the theme at its group and name', () => {
     const valuesOnTheme = Object.fromEntries(
       Object.keys(valuesOfSemanticTokens).map((path) => [
         path,
