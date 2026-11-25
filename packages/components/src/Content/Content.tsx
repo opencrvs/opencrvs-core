@@ -11,7 +11,7 @@
 import * as React from 'react'
 import { ReactElement } from 'react'
 import styled from 'styled-components'
-import { colors } from '../tokens'
+import { IColor } from '../tokens'
 
 const Container = styled.div<{ size: ContentSize }>`
   position: relative;
@@ -141,7 +141,7 @@ const BackButtonContainer = styled.div`
     display: none;
   }
 `
-const TitleContainer = styled.div<{ titleColor?: keyof typeof colors }>`
+const TitleContainer = styled.div<{ titleColor?: IColor }>`
   display: flex;
   gap: 16px;
   align-items: center;
@@ -182,7 +182,7 @@ interface IProps {
   id?: string
   icon?: () => React.ReactNode
   title?: string | React.ReactNode
-  titleColor?: keyof typeof colors
+  titleColor?: IColor
   showTitleOnMobile?: boolean
   noPadding?: boolean
   topActionButtons?: ReactElement[]

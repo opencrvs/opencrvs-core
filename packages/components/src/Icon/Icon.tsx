@@ -10,7 +10,7 @@
  */
 
 import * as React from 'react'
-import { colors } from '../tokens'
+import { colors, IColor } from '../tokens'
 import * as icons from './all-icons'
 import { IconWeight } from 'phosphor-react'
 
@@ -22,7 +22,7 @@ enum IconSize {
 
 export type IconName = keyof typeof icons
 
-type IconColor = keyof typeof colors | 'currentColor'
+type IconColor = IColor | 'currentColor'
 
 export type IconProps = {
   name: IconName

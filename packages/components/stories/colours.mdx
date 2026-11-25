@@ -1,0 +1,95 @@
+import { Meta, ColorPalette, ColorItem } from '@storybook/addon-docs/blocks'
+import styled from 'styled-components'
+import { primitives, semantic } from '@opencrvs/components'
+
+<Meta title="Foundations/Colours" />
+
+export const figmaNameOfPrimitive = Object.fromEntries(
+  Object.entries(primitives).flatMap(([name, value]) =>
+    typeof value === 'string'
+      ? [[value, name]]
+      : Object.entries(value).map(([step, hex]) => [hex, `${name}/${step}`])
+  )
+)
+
+export const Table = styled.table`
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 32px;
+  th,
+  td {
+    text-align: start;
+    padding: 8px 12px;
+    border-bottom: 1px solid ${semantic.border.subtle};
+  }
+`
+
+export const Swatch = styled.span`
+  display: block;
+  width: 48px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid ${semantic.border.default};
+  background: ${({ $color }) => $color};
+`
+
+# Colours
+
+The colours come from the Figma file of the design system. The semantic tokens give one colour for each purpose. The primitives are the palette that the semantic tokens use.
+
+## Semantic tokens
+
+New code uses a semantic token on the theme, for example `theme.colors.text.primary`. The theme path is the Figma path: `action/primary-hover` is `theme.colors.action.primaryHover`.
+
+Choose the group by the part that you paint:
+
+- `surface` is any fill that is not a button.
+- `action` is the fill of a button.
+- `border` is a line, as a stroke or a 1 px fill.
+- `text` is text.
+- `icon` is an icon or a status mark.
+- `focus` is the focus indicator on any element.
+
+{Object.entries(semantic).map(([group, tokens]) => (
+  <Table key={group}>
+    <thead>
+      <tr>
+        <th>Token</th>
+        <th>Colour</th>
+        <th>Value</th>
+        <th>Primitive</th>
+      </tr>
+    </thead>
+    <tbody>
+      {Object.entries(tokens).map(([token, value]) => (
+        <tr key={token}>
+          <td>
+            <code>{`${group}.${token}`}</code>
+          </td>
+          <td>
+            <Swatch $color={value} />
+          </td>
+          <td>
+            <code>{value}</code>
+          </td>
+          <td>{figmaNameOfPrimitive[value] ?? '–'}</td>
+        </tr>
+      ))}
+    </tbody>
+  </Table>
+))}
+
+## Primitives
+
+New code does not use a primitive directly. Use a semantic token.
+
+<ColorPalette>
+  {Object.entries(primitives).map(([name, value]) => (
+    <ColorItem
+      key={name}
+      title={name}
+      subtitle={`primitives.${name}`}
+      colors={typeof value === 'string' ? { [name]: value } : value}
+    />
+  ))}
+</ColorPalette>
