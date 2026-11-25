@@ -21,17 +21,17 @@ const expectedPrimitives = {
   white: '#FFFFFF',
   black: '#000000',
   grey: {
-    50: '#F8F8F8',
-    100: '#F2F2F2',
-    200: '#E1E1E1',
-    300: '#CECECE',
-    400: '#B5B5B5',
-    500: '#6B6B6B',
-    600: '#525252',
-    700: '#3F3F3F',
-    800: '#2A2A2A',
-    900: '#222222',
-    950: '#0E0E0E'
+    50: '#F8FAFC',
+    100: '#F1F5F9',
+    200: '#E2E8F0',
+    300: '#CBD5E1',
+    400: '#94A3B8',
+    500: '#64748B',
+    600: '#475569',
+    700: '#334155',
+    800: '#1E293B',
+    900: '#0F172A',
+    950: '#020617'
   },
   blue: {
     50: '#F4F8FE',
@@ -124,7 +124,7 @@ const { white, grey, blue, green, ocean, orange, purple, red, brand, yellow } =
   expectedPrimitives
 
 // The colour of the two overlays. Change it here, as for the primitives.
-const overlay = (opacity: number) => `rgba(34, 34, 34, ${opacity})`
+const overlay = (opacity: number) => `rgba(15, 23, 42, ${opacity})`
 
 // A value that a primitive has is written as that primitive, as in colors.ts.
 // Then an old key changes when its primitive changes. The type makes tsc
@@ -273,7 +273,7 @@ describe('colour tokens', () => {
     expect(primitives).toEqual(expectedPrimitives)
   })
 
-  it('keeps the value of each old key', () => {
+  it('gives each old key its value', () => {
     expect(colors).toMatchObject(valuesOfOldKeys)
   })
 

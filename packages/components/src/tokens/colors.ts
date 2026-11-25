@@ -17,17 +17,17 @@ export const primitives = {
   white: '#FFFFFF',
   black: '#000000',
   grey: {
-    50: '#F8F8F8',
-    100: '#F2F2F2',
-    200: '#E1E1E1',
-    300: '#CECECE',
-    400: '#B5B5B5',
-    500: '#6B6B6B',
-    600: '#525252',
-    700: '#3F3F3F',
-    800: '#2A2A2A',
-    900: '#222222',
-    950: '#0E0E0E'
+    50: '#F8FAFC',
+    100: '#F1F5F9',
+    200: '#E2E8F0',
+    300: '#CBD5E1',
+    400: '#94A3B8',
+    500: '#64748B',
+    600: '#475569',
+    700: '#334155',
+    800: '#1E293B',
+    900: '#0F172A',
+    950: '#020617'
   },
   blue: {
     50: '#F4F8FE',
@@ -201,15 +201,15 @@ export const semantic = {
   },
   overlay: {
     // grey[900] at 54 %
-    scrim: 'rgba(34, 34, 34, 0.54)',
+    scrim: 'rgba(15, 23, 42, 0.54)',
     // grey[900] at 24 %
-    subtle: 'rgba(34, 34, 34, 0.24)'
+    subtle: 'rgba(15, 23, 42, 0.24)'
   }
 } as const
 
-// Each old key keeps its value, so the screens do not change. An old key is an
-// alias of a primitive, not of a semantic token, because a semantic value
-// changes in dark mode. A key with a hex value has no primitive with that value.
+// An old key is an alias of a primitive, not of a semantic token, because a
+// semantic value changes in dark mode. A grey key follows its primitive, so it
+// has the slate value. A key with a hex value has no primitive with that value.
 export const colors = {
   // Primary Blue
   /** @deprecated Fill: action.primary. Text: text.link. Line: border.action. */
