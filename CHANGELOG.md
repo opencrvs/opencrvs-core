@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.7 Release Candidate
+## 2.0.8
 
 ### Security
 
