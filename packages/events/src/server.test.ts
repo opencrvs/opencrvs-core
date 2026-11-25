@@ -308,7 +308,7 @@ test('API response is returned when internal request is made with valid token', 
     id: user.id,
     role: user.role,
     status: user.status,
-    credentialsUpdatedAt: expect.any(String)
+    credentialsUpdatedAt: null
   })
 })
 
