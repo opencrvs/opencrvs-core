@@ -12,14 +12,28 @@ import { expect, test } from '@playwright/test'
 import { createClient } from '@opencrvs/toolkit/api'
 import { faker } from '@faker-js/faker'
 import { AUTH_URL, CREDENTIALS, GATEWAY_HOST } from '@e2e/support/constants'
-import {
-  getAuthTokens,
-  getToken,
-  NEW_USER_PASSWORD
-} from '@e2e/support/helpers'
+import { getToken, NEW_USER_PASSWORD } from '@e2e/support/helpers'
 import { getIdByName, getLocations } from '@e2e/support/birth/helpers'
 
 const TEMPORARY_PASSWORD = 'test'
+
+/**
+ * A pending user gets the tokens from `/authenticate` directly, without the
+ * 2FA step, so `getAuthTokens` cannot log in as one.
+ */
+async function logInAsPendingUser(username: string) {
+  const response = await fetch(`${AUTH_URL}/authenticate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password: TEMPORARY_PASSWORD })
+  })
+  const body = await response.json()
+  expect(body.status).toBe('pending')
+  return {
+    token: body.token as string,
+    refreshToken: body.refreshToken as string
+  }
+}
 
 async function refresh(refreshToken: string) {
   return fetch(`${AUTH_URL}/refreshToken`, {
@@ -71,7 +85,7 @@ test('Resetting the password ends the sessions that started before it', async ()
   })
 
   await test.step('The user logs in with the temporary password', async () => {
-    session = await getAuthTokens(username, TEMPORARY_PASSWORD)
+    session = await logInAsPendingUser(username)
     expect(session.refreshToken).toBeDefined()
   })
 
