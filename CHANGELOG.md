@@ -1,10 +1,12 @@
 # Changelog
 
-## 2.1.3 Release Candidate
+## 2.1.4
 
 ### Security
 
 - Fixes a security vulnerability. Details will be published in a security advisory.
+
+## 2.1.3
 
 ### Bug fixes
 
