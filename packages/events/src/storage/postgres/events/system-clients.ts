@@ -10,10 +10,19 @@
  */
 
 import { Kysely, RawBuilder, sql } from 'kysely'
+import * as z from 'zod/v4'
 import { UUID } from '@opencrvs/commons'
 import { getClient } from '@events/storage/postgres/events'
 import { NewSystemClients } from './schema/app/SystemClients'
 import Schema from './schema/Database'
+
+/**
+ * Who manages a system client. It also tells the type of `secretHash`:
+ * - `ui`: a National System Admin made it on the Integrations page. bcrypt.
+ * - `config`: the deployment declared it through the country configuration.
+ *   SHA-256 in hex, with no salt.
+ */
+export const SystemClientSource = z.enum(['ui', 'config'])
 
 function json<T>(object: T): RawBuilder<T> {
   return sql`cast (${JSON.stringify(object)} as jsonb)`

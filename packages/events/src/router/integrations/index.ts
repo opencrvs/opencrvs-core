@@ -33,9 +33,14 @@ import {
   listSystemClients,
   updateSystemClientStatus,
   deleteSystemClient,
-  refreshSystemClientSecret
+  refreshSystemClientSecret,
+  SystemClientSource
 } from '@events/storage/postgres/events/system-clients'
-import { compare, generateSaltedHash } from '@events/service/auth/hash'
+import {
+  compare,
+  generateSaltedHash,
+  matchesSha256Hash
+} from '@events/service/auth/hash'
 
 /** Postgres `unique_violation`, raised when a pre-shared client id is taken */
 const PG_UNIQUE_VIOLATION = '23505'
@@ -250,11 +255,12 @@ export const integrationsRouter = router({
     .mutation(async ({ input }) => {
       const systemClient = await getSystemClientById(input.client_id)
 
-      if (!systemClient.secretHash || !systemClient.salt) {
-        throw new TRPCError({ code: 'UNAUTHORIZED' })
-      }
+      const secretMatches =
+        systemClient.source === SystemClientSource.enum.config
+          ? matchesSha256Hash(input.client_secret, systemClient.secretHash)
+          : await compare(input.client_secret, systemClient.secretHash)
 
-      if (!(await compare(input.client_secret, systemClient.secretHash))) {
+      if (!secretMatches) {
         throw new TRPCError({ code: 'UNAUTHORIZED' })
       }
 
