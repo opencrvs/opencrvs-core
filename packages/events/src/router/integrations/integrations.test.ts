@@ -381,4 +381,75 @@ describe('integrations', () => {
       })
     })
   })
+
+  describe('an integration that the country configuration manages', () => {
+    async function createManagedIntegration() {
+      const id = getUUID()
+      await createSystemClient({
+        id,
+        name: 'MOSIP',
+        scopes: [encodeScope({ type: 'record.import' })],
+        createdBy: null,
+        secretHash:
+          'a2c6c2fec8c9d6b585dd6182776a309a615a35c86e1cd1c91dd359b19d1d008f',
+        salt: null,
+        shaSecret: getUUID(),
+        source: SystemClientSource.enum.config
+      })
+      return id
+    }
+
+    async function getRow(id: UUID) {
+      return getClient()
+        .selectFrom('systemClients')
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow()
+    }
+
+    test('is marked as managed in list and get', async () => {
+      const { user } = await setupTestCase()
+      const client = createTestClient(user, [scope])
+      const id = await createManagedIntegration()
+      const created = await client.integrations.create({
+        name: 'UI Integration',
+        scopes: [encodeScope({ type: 'record.import' })]
+      })
+
+      const list = await client.integrations.list()
+      const get = await client.integrations.get({ id })
+
+      expect(
+        Object.fromEntries(list.map((row) => [row.id, row.source]))
+      ).toEqual({
+        [id]: SystemClientSource.enum.config,
+        [created.clientId]: SystemClientSource.enum.ui
+      })
+      expect(get.source).toBe(SystemClientSource.enum.config)
+    })
+
+    test.each(['deactivate', 'activate', 'delete', 'refreshSecret'] as const)(
+      '%s is rejected and does not change the integration',
+      async (operation) => {
+        const { user } = await setupTestCase()
+        const client = createTestClient(user, [scope])
+        const id = await createManagedIntegration()
+        const before = await getRow(id)
+
+        await expect(
+          client.integrations[operation]({ id })
+        ).rejects.toMatchObject({ code: 'CONFLICT' })
+        expect(await getRow(id)).toEqual(before)
+      }
+    )
+
+    test('a change to an integration that does not exist returns not found', async () => {
+      const { user } = await setupTestCase()
+      const client = createTestClient(user, [scope])
+
+      await expect(
+        client.integrations.deactivate({ id: getUUID() })
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    })
+  })
 })
