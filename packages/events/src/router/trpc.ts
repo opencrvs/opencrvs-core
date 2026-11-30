@@ -21,6 +21,7 @@ import {
 } from '@events/context'
 import { env } from '@events/environment'
 import { canInitialiseSystem } from './middleware'
+import { superjsonCompatibleTransformer } from './superjson-compatibility'
 
 function errorFormatter({
   shape,
@@ -46,7 +47,7 @@ function errorFormatter({
 export const t = initTRPC
   .context<Partial<TrpcContext>>()
   .meta<OpenApiMeta>()
-  .create({ transformer: jsonTransformer, errorFormatter })
+  .create({ transformer: superjsonCompatibleTransformer, errorFormatter })
 
 export const tService = initTRPC
   .context<ServiceTrpcContext>()

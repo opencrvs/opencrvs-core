@@ -22,6 +22,10 @@ import { createContext, createServiceContext } from './context'
 import { handleHealthCheckResponse } from './service/health'
 import { internalRouter } from './router/internalRouter'
 import { initialisationRouter } from './router/initialisation'
+import {
+  readRequestInputs,
+  runWithRequestFormat
+} from './router/superjson-compatibility'
 
 const HEALTH_CHECK_PATHS = ['/ping', '/health/ready']
 
@@ -98,6 +102,14 @@ const initialisationTrpcConfig: Parameters<typeof createHTTPHandler>[0] = {
   createContext: createServiceContext
 }
 
+const appTrpcConfig: Parameters<typeof createHTTPHandler>[0] = {
+  ...trpcConfig,
+  createContext: async (opts) => {
+    await readRequestInputs(opts.info)
+    return createContext(opts)
+  }
+}
+
 function isAppTrpcRequest(req: IncomingMessage): boolean {
   if (!req.url) {
     throw new Error('No URL provided')
@@ -134,7 +146,7 @@ function isInitialisationTrpcRequest(req: IncomingMessage): boolean {
 
 export function server() {
   const restServer = createOpenApiHttpHandler(trpcConfig)
-  const trpcServer = createHTTPHandler(trpcConfig)
+  const trpcServer = createHTTPHandler(appTrpcConfig)
   const internalTrpcServer = createHTTPHandler(internalTrpcConfig)
   const initialisationTrpcServer = createHTTPHandler(initialisationTrpcConfig)
 
@@ -165,7 +177,10 @@ export function server() {
       (req.headers['content-type'] ?? '').startsWith('multipart/form-data')
     ) {
       req.url = '/attachments.upload'
-      void trpcServer(req, res)
+      // A multipart request has no superjson payload. Keep the response format
+      // of earlier versions, `{ result: { data: { json: path } } }`, so that
+      // existing integrations continue to work.
+      runWithRequestFormat(() => trpcServer(req, res), true)
       return
     }
 
@@ -175,7 +190,7 @@ export function server() {
     } else if (isInitialisationTrpcRequest(req)) {
       initialisationTrpcServer(req, res)
     } else if (isAppTrpcRequest(req)) {
-      trpcServer(req, res)
+      runWithRequestFormat(() => trpcServer(req, res))
     } else {
       // If it's a REST request, handle it with the REST server
       // Ensure Content-Type is set, otherwise default to JSON. Fixes trpc-to-openapi crashing as it only supports 'application/json'

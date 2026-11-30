@@ -79,8 +79,12 @@ export const openApiDocument = generateOpenApiDocument(appRouter, {
                   type: 'object',
                   properties: {
                     data: {
-                      type: 'string',
-                      description: 'Path of the uploaded file'
+                      type: 'object',
+                      properties: {
+                        json: {
+                          type: 'string'
+                        }
+                      }
                     }
                   }
                 }
