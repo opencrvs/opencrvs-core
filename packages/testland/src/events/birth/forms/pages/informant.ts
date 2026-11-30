@@ -132,18 +132,21 @@ export function informantPage(version: BirthVersion) {
       id: 'form.section.informant.title'
     },
     fields: [
-      {
-        id: 'informant.relation',
-        type: FieldType.SELECT,
-        analytics: true,
-        required: true,
-        label: {
-          defaultMessage: 'Relationship to child',
-          description: 'This is the label for the field',
-          id: 'event.birth.action.declare.form.section.informant.field.relation.label'
+      connectToMOSIPVerificationStatus(
+        {
+          id: 'informant.relation',
+          type: FieldType.SELECT,
+          analytics: true,
+          required: true,
+          label: {
+            defaultMessage: 'Relationship to child',
+            description: 'This is the label for the field',
+            id: 'event.birth.action.declare.form.section.informant.field.relation.label'
+          },
+          options: informantTypeOptions(version)
         },
-        options: informantTypeOptions(version)
-      },
+        { disableIf: ['pending', 'verified', 'authenticated'] }
+      ),
       {
         id: 'informant.other.relation',
         type: FieldType.TEXT,
