@@ -424,7 +424,7 @@ A searched or deduplicated field must keep its type in every version, because se
 
 #### The services chart gives country config a system client
 
-If the secret `opencrvs-country-config-client` does not exist, the `opencrvs-services` chart creates it with the credentials of the system client of country config, from `countryconfig.integration_client_id` and `countryconfig.integration_client_secret` or from generated values.
+If the secret `countryconfig-integration-client` does not exist, the `opencrvs-services` chart creates it with the credentials of the system client of country config, from `countryconfig.integration_client_id` and `countryconfig.integration_client_secret` or from generated values.
 
 ### Improvements
 
