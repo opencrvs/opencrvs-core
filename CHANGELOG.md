@@ -422,6 +422,14 @@ Date rules could only compare with today, so a record declared on time became la
 
 A searched or deduplicated field must keep its type in every version, because search does not convert values between types. For example, if search or deduplication uses `child.weightAtBirth`, do not change it from TEXT in one version to NUMBER in the next. To use a new type, add a new field with a new id. List the old and new ids together only when one search value matches both. For example, the TEXT fields for the parts of a name can be listed with the NAME field that replaces them. A TEXT field matches only its whole value, so search the name parts with one TEXT input each, for example `searchFields: ['child.firstname', 'child.name']`.
 
+#### The services chart gives country config a system client
+
+Country config calls core with a system client of its own. The `opencrvs-services` chart gives countryconfig the credentials of this client.
+
+- `COUNTRY_CONFIG_CLIENT_ID` has a fixed value in the chart. To use another id, set `countryconfig.client_id`.
+- `COUNTRY_CONFIG_CLIENT_SECRET` comes from the secret `country-config-client`. The chart generates the secret on install or on the upgrade, and keeps it across upgrades. To give your own secret, set `countryconfig.client_secret_name` to a secret with the key `COUNTRY_CONFIG_CLIENT_SECRET`.
+- Country config registers the client in events at its first startup. The client keeps that secret. If you render the chart with `helm template` or a GitOps tool, the chart cannot find the secret that exists and generates a new one on every render. Then country config cannot get a token. With such a tool, set `countryconfig.client_secret_name`.
+
 ### Improvements
 
 - Review auth_mode secret management for OpenCRVS helm chart [#14234](https://github.com/opencrvs/opencrvs-core/issues/14234)
