@@ -43,7 +43,6 @@ import { ROUTES } from '@client/v2-events/routes'
 import { useUserDetails } from '@client/v2-events/hooks/useUserDetails'
 import { useLocations } from '@client/v2-events/hooks/useLocations'
 import { recordAnchorDate, resolveLocationName } from '@client/v2-events/utils'
-import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { DeclarationComparisonTable } from './DeclarationComparisonTable'
 
 const messages = defineMessages({
@@ -210,7 +209,8 @@ export function CorrectionDetails({
   annotation,
   requesting,
   editable = false,
-  correctionRequestAction
+  correctionRequestAction,
+  conditionalContext
 }: {
   event: EventDocument
   form: EventState
@@ -219,13 +219,10 @@ export function CorrectionDetails({
   correctionRequestAction?: RequestedCorrectionAction
   editable?: boolean
   backTo?: string
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
   const { eventConfiguration } = useEventConfigurationForRecord(event)
-  const conditionalContext = useActionFormConditionalContext(
-    event,
-    eventConfiguration
-  )
 
   const navigate = useNavigate()
   const { getUserDetails } = useUserDetails()
@@ -328,6 +325,7 @@ export function CorrectionDetails({
       </CorrectionSectionTitle>
       <DeclarationComparisonTable
         action={correctionRequestAction}
+        conditionalContext={conditionalContext}
         eventConfig={eventConfiguration}
         form={form}
         fullEvent={event}

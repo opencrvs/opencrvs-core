@@ -16,12 +16,12 @@ import {
   EventDocument,
   getActionFormFields,
   getCurrentEventState,
-  isFieldVisible
+  isFieldVisible,
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { Output } from '@client/v2-events/features/events/components/Output'
 import { recordAnchorDate } from '@client/v2-events/utils'
-import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 
 /**
  * Renders the values submitted through a core action's configured
@@ -29,17 +29,15 @@ import { useActionFormConditionalContext } from '@client/v2-events/hooks/useCond
  */
 export function ActionFormContent({
   event,
-  action
+  action,
+  conditionalContext
 }: {
   event: EventDocument
   action: ActionDocument
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
   const { eventConfiguration } = useEventConfigurationForRecord(event)
-  const conditionalContext = useActionFormConditionalContext(
-    event,
-    eventConfiguration
-  )
 
   const originalAction =
     event.actions.find(

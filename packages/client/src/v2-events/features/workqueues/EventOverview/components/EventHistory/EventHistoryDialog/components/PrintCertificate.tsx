@@ -19,7 +19,8 @@ import {
   PageTypes,
   getPrintCertificatePages,
   getCurrentEventState,
-  isFieldDisplayedOnReview
+  isFieldDisplayedOnReview,
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import {
@@ -29,7 +30,6 @@ import {
 import { useCertificateTemplateSelectorFieldConfig } from '@client/v2-events/features/events/useCertificateTemplateSelectorFieldConfig'
 import { useAppConfig } from '@client/v2-events/hooks/useAppConfig'
 import { recordAnchorDate } from '@client/v2-events/utils'
-import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 
 const verifiedMessage = {
   id: 'verified',
@@ -39,16 +39,14 @@ const verifiedMessage = {
 
 export function PrintCertificate({
   event,
-  action
+  action,
+  conditionalContext
 }: {
   event: EventDocument
   action: PrintCertificateAction
+  conditionalContext: ActionFormConditionalContext
 }) {
   const { eventConfiguration } = useEventConfigurationForRecord(event)
-  const conditionalContext = useActionFormConditionalContext(
-    event,
-    eventConfiguration
-  )
   const formPages = getPrintCertificatePages(eventConfiguration)
   const intl = useIntl()
 

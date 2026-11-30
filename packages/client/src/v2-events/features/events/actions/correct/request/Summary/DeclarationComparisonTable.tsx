@@ -22,7 +22,8 @@ import {
   getCurrentEventState,
   getDeclaration,
   getDeclarationFields,
-  isFieldDisplayedOnReview
+  isFieldDisplayedOnReview,
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { Table } from '@opencrvs/components'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
@@ -38,7 +39,6 @@ import {
   getChangedDeclarationDiff,
   hasFieldChanged
 } from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
-import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 
 const TableHeader = styled.th`
   text-transform: uppercase;
@@ -48,6 +48,7 @@ const TableHeader = styled.th`
 interface BaseDeclarationComparisonTableProps {
   fullEvent: EventDocument
   eventConfig: EventConfig
+  conditionalContext: ActionFormConditionalContext
   id: string
 }
 
@@ -103,7 +104,8 @@ function DeclarationComparisonTableComponent({
   form,
   fullEvent,
   eventConfig,
-  id
+  id,
+  conditionalContext
 }: DeclarationComparisonTableProps) {
   const acceptedActions = getAcceptedActions(fullEvent)
   const index = acceptedActions.findIndex((a) => a.id === action?.id)
@@ -113,10 +115,6 @@ function DeclarationComparisonTableComponent({
 
   const intl = useIntl()
   const { eventConfiguration } = useEventConfigurationForRecord(fullEvent)
-  const conditionalContext = useActionFormConditionalContext(
-    fullEvent,
-    eventConfiguration
-  )
 
   const eventBeforeUpdate = action
     ? sliceEventAt(fullEvent, action.id, false)

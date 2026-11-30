@@ -24,7 +24,8 @@ import {
   getCurrentEventState,
   isActionEnabled,
   isActionVisible,
-  RequestedCorrectionAction
+  RequestedCorrectionAction,
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import {
   Dialog,
@@ -44,7 +45,6 @@ import { useActionAnnotation } from '@client/v2-events/features/events/useAction
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { CorrectionDetails } from '@client/v2-events/features/events/actions/correct/request/Summary/CorrectionDetails'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
-import { useActionConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { useEventConfigurationForRecord } from '../../../useEventConfiguration'
 
 const reviewCorrectionMessages = defineMessages({
@@ -256,10 +256,12 @@ const StyledContent = styled(Content)`
 
 export function ReviewCorrection({
   form,
-  correctionRequestAction
+  correctionRequestAction,
+  conditionalContext
 }: {
   form: EventState
   correctionRequestAction: RequestedCorrectionAction
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
   const { getAnnotation } = useActionAnnotation()
@@ -274,10 +276,6 @@ export function ReviewCorrection({
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const eventIndex = getCurrentEventState(event, eventConfiguration)
 
-  const actionContext = useActionConditionalContext({
-    eventDocument: event,
-    eventConfig: eventConfiguration
-  })
   const actionForm = { declaration: eventIndex.declaration }
   const { isActionAllowed } = useUserAllowedActions(eventIndex)
   const [modal, openModal] = useModal()
@@ -293,16 +291,16 @@ export function ReviewCorrection({
   })
 
   const approveVisible = approveActionConfig
-    ? isActionVisible(approveActionConfig, actionForm, actionContext)
+    ? isActionVisible(approveActionConfig, actionForm, conditionalContext)
     : true
   const approveEnabled = approveActionConfig
-    ? isActionEnabled(approveActionConfig, actionForm, actionContext)
+    ? isActionEnabled(approveActionConfig, actionForm, conditionalContext)
     : true
   const rejectVisible = rejectActionConfig
-    ? isActionVisible(rejectActionConfig, actionForm, actionContext)
+    ? isActionVisible(rejectActionConfig, actionForm, conditionalContext)
     : true
   const rejectEnabled = rejectActionConfig
-    ? isActionEnabled(rejectActionConfig, actionForm, actionContext)
+    ? isActionEnabled(rejectActionConfig, actionForm, conditionalContext)
     : true
 
   // Configured labels/icons only affect the action menu; this core-owned
@@ -401,6 +399,7 @@ export function ReviewCorrection({
     >
       <CorrectionDetails
         annotation={annotation}
+        conditionalContext={conditionalContext}
         correctionRequestAction={correctionRequestAction}
         event={event}
         form={form}

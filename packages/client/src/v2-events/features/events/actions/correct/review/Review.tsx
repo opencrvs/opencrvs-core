@@ -83,6 +83,7 @@ export function Review() {
         attachmentPath={eventAttachmentPath(eventId)}
         banner={
           <ReviewCorrection
+            conditionalContext={conditionalContext}
             correctionRequestAction={correctionRequestAction}
             form={formValuesAfterCorrection}
           />

@@ -13,7 +13,8 @@ import {
   ActionDocument,
   ActionStatus,
   ActionType,
-  EventDocument
+  EventDocument,
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { RequestCorrection } from './RequestCorrection'
 import { PrintCertificate } from './PrintCertificate'
@@ -24,27 +25,53 @@ import { ActionFormContent } from './ActionFormContent'
 
 export function ActionTypeSpecificContent({
   action,
-  fullEvent
+  fullEvent,
+  conditionalContext
 }: {
   action: ActionDocument
   fullEvent: EventDocument
+  conditionalContext: ActionFormConditionalContext
 }) {
   const { type } = action
 
   if (type === ActionType.REQUEST_CORRECTION) {
-    return <RequestCorrection action={action} fullEvent={fullEvent} />
+    return (
+      <RequestCorrection
+        action={action}
+        conditionalContext={conditionalContext}
+        fullEvent={fullEvent}
+      />
+    )
   }
 
   if (type === ActionType.PRINT_CERTIFICATE) {
-    return <PrintCertificate action={action} event={fullEvent} />
+    return (
+      <PrintCertificate
+        action={action}
+        conditionalContext={conditionalContext}
+        event={fullEvent}
+      />
+    )
   }
 
   if (type === ActionType.CUSTOM) {
-    return <CustomActionContent action={action} event={fullEvent} />
+    return (
+      <CustomActionContent
+        action={action}
+        conditionalContext={conditionalContext}
+        event={fullEvent}
+      />
+    )
   }
 
   if (type === ActionType.EDIT) {
-    return <Edit action={action} fullEvent={fullEvent} />
+    return (
+      <Edit
+        action={action}
+        conditionalContext={conditionalContext}
+        fullEvent={fullEvent}
+      />
+    )
   }
 
   if (type === ActionType.DUPLICATE_DETECTED) {
@@ -62,7 +89,13 @@ export function ActionTypeSpecificContent({
   ]
 
   if (coreDialogFormActions.includes(type)) {
-    return <ActionFormContent action={action} event={fullEvent} />
+    return (
+      <ActionFormContent
+        action={action}
+        conditionalContext={conditionalContext}
+        event={fullEvent}
+      />
+    )
   }
 
   return null

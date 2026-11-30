@@ -276,6 +276,7 @@ export function Summary() {
           <CorrectionDetails
             annotation={annotation}
             backTo={backTo}
+            conditionalContext={conditionalContext}
             editable={true}
             event={event}
             form={form}

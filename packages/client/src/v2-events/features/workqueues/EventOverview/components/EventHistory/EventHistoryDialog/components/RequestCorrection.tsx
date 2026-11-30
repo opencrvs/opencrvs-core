@@ -13,17 +13,20 @@ import {
   deepMerge,
   EventDocument,
   getCurrentEventState,
-  RequestedCorrectionAction
+  RequestedCorrectionAction,
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { CorrectionDetails } from '@client/v2-events/features/events/actions/correct/request/Summary/CorrectionDetails'
 
 export function RequestCorrection({
   action,
-  fullEvent
+  fullEvent,
+  conditionalContext
 }: {
   action: RequestedCorrectionAction
   fullEvent: EventDocument
+  conditionalContext: ActionFormConditionalContext
 }) {
   const { eventConfiguration } = useEventConfigurationForRecord(fullEvent)
 
@@ -47,6 +50,7 @@ export function RequestCorrection({
   return (
     <CorrectionDetails
       annotation={deepMerge(eventIndex.declaration, action.annotation)}
+      conditionalContext={conditionalContext}
       event={eventBeforeCorrectionRequest}
       form={deepMerge(eventIndex.declaration, action.declaration)}
       requesting={!action.annotation.isImmediateCorrection}

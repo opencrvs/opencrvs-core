@@ -26,7 +26,6 @@ import {
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { Output } from '@client/v2-events/features/events/components/Output'
 import { recordAnchorDate } from '@client/v2-events/utils'
-import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 
 function prepareContent(
   action: CustomAction,
@@ -68,17 +67,15 @@ function prepareContent(
 
 export function CustomActionContent({
   event,
-  action
+  action,
+  conditionalContext
 }: {
   event: EventDocument
   action: CustomAction
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
   const { eventConfiguration } = useEventConfigurationForRecord(event)
-  const conditionalContext = useActionFormConditionalContext(
-    event,
-    eventConfiguration
-  )
 
   const customActionFields = getCustomActionFields(
     eventConfiguration,

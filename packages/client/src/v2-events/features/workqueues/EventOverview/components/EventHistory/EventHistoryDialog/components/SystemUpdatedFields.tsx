@@ -16,13 +16,13 @@ import {
   EventDocument,
   getCurrentEventState,
   getDeclarationFields,
-  isFieldDisplayedOnReview
+  isFieldDisplayedOnReview,
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { ColumnContentAlignment, Table, Text } from '@opencrvs/components'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { Output } from '@client/v2-events/features/events/components/Output'
 import { recordAnchorDate } from '@client/v2-events/utils'
-import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 
 const messages = defineMessages({
   title: {
@@ -53,17 +53,15 @@ const Label = styled.label`
  */
 export function SystemUpdatedFields({
   declaration,
-  fullEvent
+  fullEvent,
+  conditionalContext
 }: {
   declaration: ActionUpdate
   fullEvent: EventDocument
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
   const { eventConfiguration } = useEventConfigurationForRecord(fullEvent)
-  const conditionalContext = useActionFormConditionalContext(
-    fullEvent,
-    eventConfiguration
-  )
   const fields = getDeclarationFields(eventConfiguration)
   const currentState = getCurrentEventState(fullEvent, eventConfiguration)
   const anchor = recordAnchorDate(currentState)

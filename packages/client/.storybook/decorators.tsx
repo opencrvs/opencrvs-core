@@ -12,6 +12,8 @@ import React from 'react'
 import type { Decorator } from '@storybook/react-vite'
 import {
   FormConditionalContext,
+  ActionFormConditionalContext,
+  EventlessFormConditionalContext,
   EventConfig,
   EventDocument,
   getOrThrow,
@@ -86,6 +88,13 @@ function getTestUser(userRole?: TestUserRole) {
  * Returns the context for conditionals in a form, for the given user role and event.
  * Without an event, the result is the context for a user form.
  */
+export function getTestValidatorContext(
+  userRole?: TestUserRole
+): EventlessFormConditionalContext
+export function getTestValidatorContext(
+  userRole: TestUserRole | undefined,
+  eventWithConfig: { event: EventDocument; eventConfig: EventConfig }
+): ActionFormConditionalContext
 export function getTestValidatorContext(
   userRole?: TestUserRole,
   eventWithConfig?: { event: EventDocument; eventConfig: EventConfig }
