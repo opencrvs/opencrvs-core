@@ -754,7 +754,8 @@ export const RegisteredWithDialogFieldShownByDeclaration: Story = {
   },
   parameters: {
     offline: {
-      configs: [eventConfigurationWithConditionalRegisterForm]
+      configs: [eventConfigurationWithConditionalRegisterForm],
+      events: [eventWithConditionalRegisterAnnotation]
     }
   },
   play: async ({ canvasElement }) => {
@@ -818,7 +819,7 @@ const eventWithConditionalCustomAnnotation = {
 }
 
 /**
- * Previously dialog fields reads only the annotation for the context.
+ * Previously dialog fields read only the annotation for the context.
  * The history shows the dialog values of a custom action that the declaration makes visible.
  */
 export const CustomActionWithDialogFieldShownByDeclaration: Story = {
@@ -834,7 +835,8 @@ export const CustomActionWithDialogFieldShownByDeclaration: Story = {
   },
   parameters: {
     offline: {
-      configs: [eventConfigurationWithConditionalCustomAction]
+      configs: [eventConfigurationWithConditionalCustomAction],
+      events: [eventWithConditionalCustomAnnotation]
     }
   },
   play: async ({ canvasElement }) => {

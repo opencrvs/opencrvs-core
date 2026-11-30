@@ -54,7 +54,7 @@ function FormWithState({
       conditionalContext={conditionalContext}
       fields={fields}
       formValues={formValues}
-      id="form-values-outside-the-page"
+      id="form-with-state"
       onFormChange={setFormValues}
     />
   )
@@ -67,7 +67,7 @@ async function typeAndLeave(input: HTMLElement, text: string) {
 }
 
 const meta: Meta<typeof FormWithState> = {
-  title: 'FormFieldGenerator/Interaction/Values outside the page',
+  title: 'FormFieldGenerator/Interaction/Conditionals',
   component: FormWithState
 }
 
