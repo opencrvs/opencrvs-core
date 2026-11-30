@@ -10,18 +10,18 @@
  */
 
 import { logger } from '@opencrvs/commons'
-import { env } from '@events/environment'
 import { syncIntegrationsFromCountryConfig } from '@events/service/integrations/declared-integrations'
+
+const INTEGRATION_SYNC_INTERVAL_MS = 60_000
 
 /**
  * Makes the integrations in the database match the country configuration.
  *
  * A country configuration deploy does not restart events, and a change to the
- * hash file does not restart it either. So the worker runs the sync again after
- * `EVENT_CONFIG_CACHE_TTL_MS`, the same time that events keeps other
- * configuration. It does not use the configuration cache, because the cache
- * fetches again only when a request reads it, and no request reads the list of
- * integrations.
+ * hash file does not restart it either. So the worker runs the sync again every
+ * `INTEGRATION_SYNC_INTERVAL_MS`. It does not use the configuration cache,
+ * because the cache fetches again only when a request reads it, and no request
+ * reads the list of integrations.
  *
  * A failed sync changes nothing and does not stop events. The next run tries
  * again.
@@ -38,5 +38,5 @@ export function startIntegrationSyncWorker(): void {
 
   logger.info('Integration sync worker: started')
   void tick()
-  setInterval(tick, env.EVENT_CONFIG_CACHE_TTL_MS)
+  setInterval(tick, INTEGRATION_SYNC_INTERVAL_MS)
 }
