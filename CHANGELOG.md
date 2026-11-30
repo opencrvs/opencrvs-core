@@ -188,7 +188,7 @@ defineConfig({
 })
 ```
 
-A version without `effectiveFrom` is effective from the beginning of time. Version ids and `effectiveFrom` dates must be unique within an event.
+A version without `effectiveFrom` is effective from the beginning of time. Version ids and `effectiveFrom` dates must be unique within an event. A version id can contain only lower-case letters (a-z), digits (0-9) and underscores (`_`), and at most 64 characters.
 
 Each version must have a `label`. It is the name of the version, which the UI shows wherever it names the version. An event configured without `versions` gives its single version the label of the event.
 
@@ -219,7 +219,11 @@ The record overview does not show the version. To show it, add a custom field to
 
 **The client shows each record with its own version.** Record pages, actions, validation, workqueue rows and the duplicate comparison use the version that the record was created under. When a new version takes effect at midnight, the client uses it for new records. A form that is already open does not change.
 
-[#13601](https://github.com/opencrvs/opencrvs-core/issues/13601) [#13602](https://github.com/opencrvs/opencrvs-core/issues/13602) [#13603](https://github.com/opencrvs/opencrvs-core/issues/13603)
+**Search covers every version.** Each version has its own search index, and a record is indexed under its own version. An `advancedSearch` field may exist in only some versions. Advanced search, quick search, workqueue counts and deduplication then find the records of every version. A search field's input and label come from the newest version in effect that has the field. A search link whose value no longer fits its field drops that value and shows a notice.
+
+**The upgrade needs a reindex.** The search reindex builds the index of each version. The Helm `elasticsearch-reindex` job runs it after `helm upgrade`. Until it has run, records of every version still go to the old index, so search keeps working.
+
+[#13601](https://github.com/opencrvs/opencrvs-core/issues/13601) [#13602](https://github.com/opencrvs/opencrvs-core/issues/13602) [#13603](https://github.com/opencrvs/opencrvs-core/issues/13603) [#14335](https://github.com/opencrvs/opencrvs-core/issues/14335)
 
 #### `FEATURES.V2_EVENTS` is removed
 
@@ -354,6 +358,11 @@ The translation keys do not change.
 
 [#13697](https://github.com/opencrvs/opencrvs-core/issues/13697)
 
+- `event.file.getPresignedUrl` is removed. Use `event.files.presign({ eventId })` and `user.files.presign({ userIds })` (users only), which return presigned URLs keyed by the stored path.
+- Upload record attachments with `path: events/{eventId}/`.
+- Actions and drafts may only name files stored under their record's `events/{eventId}/`, or files the record already names. Imported records may also name pre-2.0 keys and their author's own signature. Any other file is rejected with `400`.
+- `user.create`, `user.update` and `user.changeAvatar` only accept a signature or avatar stored under the user's own `users/` path.
+
 ### New features
 
 #### Create records under a past configuration version (experimental)
@@ -395,6 +404,12 @@ The toolkit and the country configuration template work with any container regis
 
 Date rules could only compare with today, so a record declared on time became late when a registrar reviewed or corrected it after the deadline. Date rules can now compare with the date of an action on the record, for example `field('child.dob').isAfter().days(365).beforeAction(event.firstAction(ActionType.NOTIFY, ActionType.DECLARE))`. Use `event.firstAction(...)` or `event.lastAction(...)` with one or more action types, and `.beforeAction(...)` or `.afterAction(...)` after `isAfter().days(n)` or `isBefore().days(n)`. Only accepted actions count. Until one exists, the rule compares with today. To get the same behaviour, replace `.inPast()` with `.beforeAction(...)` in your late registration rules. [#14329](https://github.com/opencrvs/opencrvs-core/issues/14329)
 
+#### Deduplicate against a list of fields
+
+`matchAgainst` in deduplication accepts a list of fields, matched with OR, for example `matchAgainst: ['child.firstname', 'child.name']`. Use this, and `searchFields` in advanced search, to find the records of all versions when a new version replaces fields. An event configuration fails validation when deduplication uses a field that no version has, or when search or deduplication uses a field whose type differs between versions. [#14335](https://github.com/opencrvs/opencrvs-core/issues/14335)
+
+A searched or deduplicated field must keep its type in every version, because search does not convert values between types. For example, if search or deduplication uses `child.weightAtBirth`, do not change it from TEXT in one version to NUMBER in the next. To use a new type, add a new field with a new id. List the old and new ids together only when one search value matches both. For example, the TEXT fields for the parts of a name can be listed with the NAME field that replaces them. A TEXT field matches only its whole value, so search the name parts with one TEXT input each, for example `searchFields: ['child.firstname', 'child.name']`.
+
 ### Improvements
 
 - Review auth_mode secret management for OpenCRVS helm chart [#14234](https://github.com/opencrvs/opencrvs-core/issues/14234)
@@ -406,6 +421,8 @@ Date rules could only compare with today, so a record declared on time became la
 - `environment:init` now asks whether to enable monitoring, so environments that do not need their own monitoring stack (for example `qa-hotfix` on a cluster that already hosts `qa`) can switch it off without editing the generated YAML. The answer is stored as the GitHub environment variable `MONITORING_ENABLED` and drives `monitoring.enabled`, `otel.enabled` and Traefik tracing in the generated Helm values, so OpenTelemetry is on exactly when monitoring is. The Kibana credential questions are skipped when monitoring is disabled. Re-run `environment:init` for existing environments to create the variable; it defaults to enabled, which matches the previous behaviour. [#13377](https://github.com/opencrvs/opencrvs-core/issues/13377)
 - `environment:init` now asks about workflow approvals for every environment, not only production, and always stores the GitHub environment variable `APPROVAL_REQUIRED` (default `true` for production, `false` for other environments). `GH_APPROVERS` is asked whenever approvals are enabled. The infrastructure workflows require manual approval unless `APPROVAL_REQUIRED` is `false`, so re-run `environment:init` for existing non-production environments (or set the variable by hand) before updating the infrastructure repository.
 - Upgrade Node.js to 22.23.4, a Node.js security release. This applies to every core image and to CI.
+- Sync locations and administrative areas incrementally. When the client has the lists cached, it asks the server only for the rows written since its last sync, instead of downloading the full lists again. The lists refresh every minute instead of once a day. The `Location` and `AdministrativeArea` responses of `GET /locations` and `GET /administrative-areas` now include `updatedAt`. [#14098](https://github.com/opencrvs/opencrvs-core/issues/14098)
+- Add e2e tests setup: `environment:init` asks whether to enable e2e tests for the environment, and `opencrvs upgrade` adds the sample Playwright tests of the country config template to country configs that have no `e2e/` directory [#13345](https://github.com/opencrvs/opencrvs-core/issues/13345)
 
 ### Bug fixes
 
@@ -416,9 +433,20 @@ Date rules could only compare with today, so a record declared on time became la
 
 ### Security
 
+- Fixes two security vulnerabilities. Details will be published in security advisories.
 - Removed the unused `POST /upload` endpoint from the documents service, together with the `file-type` library it used. That library had a denial-of-service vulnerability, where a crafted file could stop the service from responding ([CVE-2026-31808](https://nvd.nist.gov/vuln/detail/CVE-2026-31808), Medium). The endpoint has had no consumer since the user-mgnt service was removed, and file uploads go through `POST /files`, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload` directly is affected, and it should send the file to `POST /files` instead. [#14326](https://github.com/opencrvs/opencrvs-core/pull/14326)
 
-## 2.1.3 Release Candidate
+## 2.1.4
+
+### Improvements
+
+- The events service now validates and serializes the event configurations once and reuses the result for every request that gets them, until the configurations change. Before, each request validated and serialized the full configurations again. This could take most of the CPU of a busy events service, so that all requests were slow. [#14194](https://github.com/opencrvs/opencrvs-core/issues/14194)
+
+### Bug fixes
+
+- A print button in the form of a custom action no longer crashes when the action opens from the action menu of a record. The fix from 2.0.3 was lost when 2.0.x was merged into 2.1.x. [#13821](https://github.com/opencrvs/opencrvs-core/pull/13821)
+
+## 2.1.3
 
 ### Bug fixes
 
@@ -788,6 +816,52 @@ Re-running after a partial failure requires clearing the data first. [#11207](ht
 
 - Ensure JWT token key rotation is working correctly on each deployment [#13036](https://github.com/opencrvs/opencrvs-core/issues/13036)
 - Minio DockerHub image has been deprecated. Replace minio/mc image with quay.io/minio/mc [#13797](https://github.com/opencrvs/opencrvs-core/issues/13797)
+
+## 1.9.23
+
+### Bug fixes
+
+- Two submissions of an action on the same record arriving at the same time no longer leave the record failing every later request with `Expected exactly one pending action`. A record now has at most one action request waiting for the country config: a request made meanwhile, including a second declaration or notification, is refused with a conflict error. A request whose confirmation failed completes when it is retried with the same transaction id, for every action, not only declare. The record's declaration and registration details come from the request that was accepted. [#13901](https://github.com/opencrvs/opencrvs-core/issues/13901)
+- Fetching the potential duplicates of a record no longer fails with an `event_actions_event_id_fkey` foreign key violation when one of them has been deleted, which can happen on deployments that index undeclared records. The duplicates that still exist are returned. [#13906](https://github.com/opencrvs/opencrvs-core/issues/13906)
+- A deduplication rule that matches on a number field with the value `0`, or on an unticked checkbox, now matches as configured. The clause was treated as having no value and dropped, and inside an `and` that switched off the whole rule. An empty text value still counts as no value. [#13897](https://github.com/opencrvs/opencrvs-core/issues/13897)
+- Saving a declaration no longer fails when a name field has no value, for example the father's name when the informant's relationship hides the father section. The events service returned an error (`Cannot convert undefined or null to object`) and the draft was not saved. [#13896](https://github.com/opencrvs/opencrvs-core/issues/13896)
+- Deduplication no longer logs a warning for every clause whose field is empty on a record, which is expected when a rule offers alternatives such as date of birth or age; those lines are now debug level. When a whole rule resolves to no query, so no duplicate search runs, the events service logs one warning naming the rule, the event and its type. [#13898](https://github.com/opencrvs/opencrvs-core/issues/13898)
+
+## 1.9.22
+
+### Improvements
+
+- Upgrade Node.js to 22.23.4, a Node.js security release. This applies to every core image and to CI.
+
+## 1.9.21
+
+### Security
+
+- Internal auth service endpoints that issue tokens without credentials could be reached from the internet through the gateway and on the auth subdomain (`auth.<domain>`). The gateway now forwards only the public auth endpoints, and the Helm charts block `/internal/` paths on every host. [GHSA-3fpv-fj7v-pmj6](https://github.com/opencrvs/opencrvs-core/security/advisories/GHSA-3fpv-fj7v-pmj6)
+
+## 1.9.20
+
+### Bug fixes
+
+- A database query whose value could not be serialised left its Postgres connection permanently unusable and corrupted the next query sent on any connection, so unrelated requests to the events service failed with `invalid message format` until it restarted. The events service now requires `pg` 8.22.0 or later, which recovers from the failed query. [#13904](https://github.com/opencrvs/opencrvs-core/issues/13904)
+
+- Clearing a form page with the "Clear" button (`showClearButton`) no longer leaves data behind that keeps the page's section expanded on review pages and the record view. A field with a configured default value is now reset to that default; previously it was overwritten with an empty name, which was stored on the record and could stop the record being indexed for search. [#13459](https://github.com/opencrvs/opencrvs-core/issues/13459)
+
+  **Note:** records saved before this fix keep that value, so they may still be missing from search; this release does not repair them.
+
+## 1.9.19
+
+### Security
+
+- The `user.actions` endpoint in the events service now returns only audit metadata: action type, timestamp, acting user, event ID and tracking ID. It was authorised only by a user-management permission, yet returned the full record declaration of every action the target user had taken, so roles holding `user.read:all`, `user.read:my-office` or `user.read:my-jurisdiction` could read records they had no permission to open. The user audit history view is unchanged. [GHSA-hmgw-v78r-jjc4](https://github.com/opencrvs/opencrvs-core/security/advisories/GHSA-hmgw-v78r-jjc4) (High)
+
+### Bug fixes
+
+- MinIO removed its images from quay.io and Docker Hub, so the MinIO server image could no longer be pulled. It now comes from an OpenCRVS-hosted copy of the same release, `ghcr.io/opencrvs/minio:release.2025-06-13t11-33-47z`. [#13909](https://github.com/opencrvs/opencrvs-core/pull/13909)
+
+  **Deployment notes:**
+
+  - Docker Swarm deployments also need [opencrvs-countryconfig#1534](https://github.com/opencrvs/opencrvs-countryconfig/pull/1534), which moves the MinIO client (`mc`) to `ghcr.io/opencrvs/minio-mc:release.2025-05-21t01-59-54z`.
 
 ## 1.9.18
 

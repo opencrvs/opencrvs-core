@@ -23,7 +23,11 @@ import {
   defaultRequestHandler,
   getDefaultActionProcedures
 } from '@events/router/event/actions'
-import { getEventConfigurationForRecord } from '@events/service/config/config'
+import {
+  getCountryToday,
+  getEventConfigurationForRecord,
+  getVersionedEventConfigurationById
+} from '@events/service/config/config'
 import { searchForDuplicates } from '@events/service/deduplication/deduplication'
 import { writeAuditLog } from '@events/storage/postgres/events/auditLog'
 
@@ -57,7 +61,7 @@ export function declareActionProcedures() {
         }
 
         const event = ctx.event
-        const config = await getEventConfigurationForRecord({ event, token })
+        const config = await getEventConfigurationForRecord({ event })
 
         const declaredEvent = await defaultRequestHandler(
           input,
@@ -89,11 +93,14 @@ export function declareActionProcedures() {
         }
 
         const declaredEventState = getCurrentEventState(declaredEvent, config)
-        const duplicates = await searchForDuplicates(
-          declaredEventState,
-          dedupConfig,
-          config
-        )
+        const duplicates = await searchForDuplicates({
+          eventIndex: declaredEventState,
+          deduplication: dedupConfig,
+          versionedConfig: await getVersionedEventConfigurationById({
+            eventType: event.type
+          }),
+          today: await getCountryToday()
+        })
 
         if (duplicates.length > 0) {
           return processAction(
