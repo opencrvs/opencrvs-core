@@ -31,8 +31,9 @@
  *     `infrastructure/` are left alone.
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import path from 'path'
+import { PackageJson, readPackageJson, writePackageJson } from './package-json'
 
 const TOOLKIT = '@opencrvs/toolkit'
 
@@ -44,14 +45,6 @@ const GLOB = /[*?{}[\]]/
 
 /** `yarn x`, `pnpm x`, `pnpm run x`, `npm run x`. */
 const SCRIPT_CALL = /(?:^|[\s;&|(])(?:yarn|pnpm|npm)\s+(?:run\s+)?([\w:.-]+)/g
-
-interface PackageJson {
-  version?: string
-  scripts?: Record<string, string>
-  dependencies?: Record<string, string>
-  devDependencies?: Record<string, string>
-  [key: string]: unknown
-}
 
 export interface PackageJsonChanges {
   version?: { from?: string; to: string }
@@ -72,7 +65,6 @@ export function updateScripts(
   exists: (file: string) => boolean
 ) {
   const result: Record<string, string> = {}
-  const rewritten: Record<string, string> = {}
   const removed: Record<string, string> = {}
 
   for (const [name, command] of Object.entries(scripts)) {
@@ -102,9 +94,6 @@ export function updateScripts(
     }
 
     result[name] = updated
-    if (updated !== command) {
-      rewritten[name] = updated
-    }
   }
 
   // A script calling a removed one would fail too, e.g. `environment:upgrade`
@@ -118,12 +107,16 @@ export function updateScripts(
       if (gone) {
         removed[name] = `the "${gone}" script`
         delete result[name]
-        delete rewritten[name]
         removedAny = true
       }
     }
   }
 
+  const rewritten = Object.fromEntries(
+    Object.entries(result).filter(
+      ([name, command]) => command !== scripts[name]
+    )
+  )
   return { scripts: result, rewritten, removed }
 }
 
@@ -180,36 +173,25 @@ export function findToolkitVersion(from = __dirname): string {
   }
 }
 
-function detectIndent(source: string) {
-  return source.match(/^[ \t]+(?=")/m)?.[0] ?? 2
-}
-
 export async function main(cwd = process.cwd(), toolkitVersion?: string) {
   console.log('\nUpdating package.json...\n')
 
-  const file = path.join(cwd, 'package.json')
-  if (!existsSync(file)) {
+  const packageJson = readPackageJson(cwd)
+  if (!packageJson) {
     console.warn('  ⚠️  package.json not found, nothing to update.')
     return
   }
 
-  const source = readFileSync(file, 'utf8')
   const { pkg, changes } = updatePackageJson(
-    JSON.parse(source) as PackageJson,
+    packageJson.pkg,
     toolkitVersion ?? findToolkitVersion(),
     (relative) => existsSync(path.join(cwd, relative))
   )
 
-  const output =
-    JSON.stringify(pkg, null, detectIndent(source)) +
-    (source.endsWith('\n') ? '\n' : '')
-
-  if (output === source) {
+  if (!writePackageJson(cwd, pkg, packageJson.source)) {
     console.log('  package.json is already up to date.')
     return
   }
-
-  writeFileSync(file, output)
 
   if (changes.version) {
     console.log(

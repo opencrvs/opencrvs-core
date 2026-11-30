@@ -288,6 +288,7 @@ describe('removeMigrated', () => {
 
 describe('removeLeftovers', () => {
   let cwd: string
+  const isTTY = process.stdin.isTTY
 
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' })
@@ -304,7 +305,6 @@ describe('removeLeftovers', () => {
     git('config', 'user.name', 'test')
     write('infrastructure/docker-compose.deploy.yml')
     write('infrastructure/server-setup/playbook.yml')
-    write('.gitignore')
     writeFileSync(path.join(cwd, '.gitignore'), 'infrastructure/.kube/\n')
     git('add', '-A')
     git('commit', '-q', '-m', 'init')
@@ -316,6 +316,7 @@ describe('removeLeftovers', () => {
   afterEach(() => {
     rmSync(cwd, { recursive: true, force: true })
     vi.restoreAllMocks()
+    process.stdin.isTTY = isTTY
   })
 
   it('deletes tracked files with --remove-infrastructure, without asking', async () => {
@@ -339,15 +340,10 @@ describe('removeLeftovers', () => {
   })
 
   it('asks first when there is a terminal, and keeps the files on no', async () => {
-    const isTTY = process.stdin.isTTY
     process.stdin.isTTY = true
     const confirm = vi.fn().mockResolvedValue(false)
 
-    try {
-      await removeLeftovers(cwd, false, confirm)
-    } finally {
-      process.stdin.isTTY = isTTY
-    }
+    await removeLeftovers(cwd, false, confirm)
 
     expect(confirm).toHaveBeenCalledWith([
       'infrastructure/docker-compose.deploy.yml',
@@ -357,15 +353,10 @@ describe('removeLeftovers', () => {
   })
 
   it('keeps the files without a terminal or the flag', async () => {
-    const isTTY = process.stdin.isTTY
     process.stdin.isTTY = false
     const confirm = vi.fn()
 
-    try {
-      await removeLeftovers(cwd, false, confirm)
-    } finally {
-      process.stdin.isTTY = isTTY
-    }
+    await removeLeftovers(cwd, false, confirm)
 
     expect(confirm).not.toHaveBeenCalled()
     expect(git('status', '--porcelain')).toBe('')

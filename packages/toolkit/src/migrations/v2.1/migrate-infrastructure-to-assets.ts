@@ -367,24 +367,15 @@ const DESCRIPTIONS: Record<Outcome, string> = {
 /** Files under `infrastructure/` git tracks, and the ones it does not. */
 function listLeftovers(cwd: string) {
   const all = listFiles(cwd, INFRASTRUCTURE_DIR)
-  let tracked: string[] = []
-  try {
-    tracked = execFileSync(
-      'git',
-      ['ls-files', '-z', '--', INFRASTRUCTURE_DIR],
-      {
-        cwd,
-        encoding: 'utf8'
-      }
-    )
-      .split('\0')
-      .filter(Boolean)
-  } catch {
-    // Not a git repository: nothing counts as tracked, so nothing is deleted
-  }
+  const tracked = new Set(
+    execFileSync('git', ['ls-files', '-z', '--', INFRASTRUCTURE_DIR], {
+      cwd,
+      encoding: 'utf8'
+    }).split('\0')
+  )
   return {
-    tracked: all.filter((file) => tracked.includes(file)),
-    untracked: all.filter((file) => !tracked.includes(file))
+    tracked: all.filter((file) => tracked.has(file)),
+    untracked: all.filter((file) => !tracked.has(file))
   }
 }
 
@@ -423,10 +414,9 @@ export async function removeLeftovers(
       console.log(`    ${file}`)
     }
 
-    let remove = removeInfrastructure
-    if (!remove && process.stdin.isTTY) {
-      remove = await confirm(tracked)
-    } else if (!remove) {
+    const canAsk = Boolean(process.stdin.isTTY)
+    const remove = removeInfrastructure || (canAsk && (await confirm(tracked)))
+    if (!removeInfrastructure && !canAsk) {
       console.warn(
         "\n  ⚠️  Not deleted: no terminal to ask in. Re-run with '--remove-infrastructure' to delete them, or delete them by hand."
       )

@@ -32,8 +32,13 @@
  * that cannot find the structure it edits warns and lets the rest run.
  */
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync, rmSync } from 'fs'
 import path from 'path'
+import {
+  PACKAGE_JSON_FILE,
+  readPackageJson,
+  writePackageJson
+} from './package-json'
 import {
   IndentationText,
   ImportDeclaration,
@@ -54,7 +59,6 @@ const ENVIRONMENT_FILE = 'src/environment.ts'
 const CONSTANTS_FILE = 'src/constants.ts'
 const INDEX_FILE = 'src/index.ts'
 const UTILS_FILE = 'src/utils/index.ts'
-const PACKAGE_JSON_FILE = 'package.json'
 const TYPINGS_FILE = 'typings/hapi-sentry.d.ts'
 
 const SENTRY_PLUGIN = 'hapi-sentry'
@@ -342,32 +346,23 @@ function removeApplicationConfigField(project: Project, cwd: string) {
 
 // ─── package.json ────────────────────────────────────────────────────────────
 
-type PackageJson = {
-  dependencies?: Record<string, string>
-  devDependencies?: Record<string, string>
-  [key: string]: unknown
-}
-
 function isSentryPackage(name: string) {
   return name === SENTRY_PLUGIN || name.startsWith('@sentry/')
 }
 
 function removeDependencies(cwd: string) {
-  const packageJsonPath = path.join(cwd, PACKAGE_JSON_FILE)
-  if (!existsSync(packageJsonPath)) return
-
-  const raw = readFileSync(packageJsonPath, 'utf8')
-
-  let parsed: PackageJson
+  let packageJson: ReturnType<typeof readPackageJson>
   try {
-    parsed = JSON.parse(raw)
+    packageJson = readPackageJson(cwd)
   } catch (error) {
     warnSkipped(
       `${PACKAGE_JSON_FILE} could not be parsed (${(error as Error).message}); remove the Sentry dependencies by hand`
     )
     return
   }
+  if (!packageJson) return
 
+  const { pkg: parsed, source } = packageJson
   const removed: string[] = []
 
   for (const bucket of ['dependencies', 'devDependencies'] as const) {
@@ -384,12 +379,7 @@ function removeDependencies(cwd: string) {
 
   if (removed.length === 0) return
 
-  // Keep the file's trailing newline, if it had one.
-  const trailingNewline = raw.endsWith('\n') ? '\n' : ''
-  writeFileSync(
-    packageJsonPath,
-    `${JSON.stringify(parsed, null, 2)}${trailingNewline}`
-  )
+  writePackageJson(cwd, parsed, source)
   console.log(`  ✓ ${PACKAGE_JSON_FILE}: ${removed.join(', ')}`)
 }
 
