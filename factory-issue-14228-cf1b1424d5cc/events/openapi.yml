@@ -1892,8 +1892,10 @@ paths:
                     type: object
                     properties:
                       data:
-                        type: string
-                        description: Path of the uploaded file
+                        type: object
+                        properties:
+                          json:
+                            type: string
 components:
   schemas:
     QueryType:
