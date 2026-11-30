@@ -424,11 +424,7 @@ A searched or deduplicated field must keep its type in every version, because se
 
 #### The services chart gives country config a system client
 
-Country config calls core with a system client of its own. The `opencrvs-services` chart gives countryconfig the credentials of this client.
-
-- `COUNTRY_CONFIG_CLIENT_ID` has a fixed value in the chart. To use another id, set `countryconfig.client_id`.
-- `COUNTRY_CONFIG_CLIENT_SECRET` comes from the secret `country-config-client`. The chart generates the secret on install or on the upgrade, and keeps it across upgrades. To give your own secret, set `countryconfig.client_secret_name` to a secret with the key `COUNTRY_CONFIG_CLIENT_SECRET`.
-- Country config registers the client in events at its first startup. The client keeps that secret. If you render the chart with `helm template` or a GitOps tool, the chart cannot find the secret that exists and generates a new one on every render. Then country config cannot get a token. With such a tool, set `countryconfig.client_secret_name`.
+If the secret `opencrvs-country-config-client` does not exist, the `opencrvs-services` chart creates it with the credentials of the system client of country config, from `countryconfig.integration_client_id` and `countryconfig.integration_client_secret` or from generated values.
 
 ### Improvements
 

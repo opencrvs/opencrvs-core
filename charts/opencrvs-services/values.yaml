@@ -385,13 +385,21 @@ countryconfig:
     name: opencrvs/ocrvs-countryconfig
     tag: v2.1.0
   port: 3040
-  # The id of the system client that country config calls core with
-  client_id: 3c726498-2b2f-47ae-8e53-f6e406a0de13
-  # The chart generates the secret of the client in the secret
-  # `country-config-client`, and keeps it across upgrades. To give your own
-  # secret, set this to the name of a secret with the key
-  # COUNTRY_CONFIG_CLIENT_SECRET.
-  # client_secret_name: my-country-config-client
+  # The credentials of the system client that country config calls core with.
+  # Country config registers the client in events on startup, with the id and the
+  # secret from this Secret.
+  # - If the Secret exists, the chart does not render it. The chart never changes
+  #   or replaces credentials that are in use.
+  # - If the Secret does not exist, the chart creates it. It takes the id from
+  #   countryconfig.integration_client_id and the secret from
+  #   countryconfig.integration_client_secret. If a value is empty, the chart
+  #   generates one.
+  # IMPORTANT: To replace the credentials, delete the Secret and upgrade the chart
+  integration_client_secret_name: countryconfig-integration-client
+  # Valid UUIDv4 string, for example "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+  integration_client_id: ''
+  # Random string, for example "2Lv5uUcjidAjcr7fvUFT"
+  integration_client_secret: ''
   network_policy:
     # countryconfig needs public-internet egress regardless of the global
     # network_policy.egress_mode: it integrates with per-country SMTP

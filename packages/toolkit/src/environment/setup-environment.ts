@@ -9,6 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
+import { randomUUID } from 'crypto'
 import { Octokit } from '@octokit/core'
 import kleur from 'kleur'
 import prompts, { PromptObject } from 'prompts'
@@ -1157,6 +1158,40 @@ export async function runSetupEnvironment() {
       ),
       value: findExistingOrDefine(
         'POSTGRES_PASSWORD',
+        'SECRET',
+        'ENVIRONMENT',
+        generateLongPassword()
+      ),
+      scope: 'ENVIRONMENT' as const
+    },
+    {
+      name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+      type: 'SECRET' as const,
+      didExist: findExistingValue(
+        'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+        'SECRET',
+        'ENVIRONMENT',
+        existingValues
+      ),
+      value: findExistingOrDefine(
+        'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+        'SECRET',
+        'ENVIRONMENT',
+        randomUUID()
+      ),
+      scope: 'ENVIRONMENT' as const
+    },
+    {
+      name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
+      type: 'SECRET' as const,
+      didExist: findExistingValue(
+        'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
+        'SECRET',
+        'ENVIRONMENT',
+        existingValues
+      ),
+      value: findExistingOrDefine(
+        'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
         'SECRET',
         'ENVIRONMENT',
         generateLongPassword()
