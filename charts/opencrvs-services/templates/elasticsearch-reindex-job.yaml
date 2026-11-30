@@ -14,7 +14,7 @@ spec:
   # Retries let the hook survive a country config that is not ready yet, or a short Elasticsearch error.
   backoffLimit: 2
   # Without a deadline, a call that does not return keeps the pod running and blocks `helm upgrade`.
-  activeDeadlineSeconds: {{ .Values.elasticsearch.reindex_deadline_seconds | default 10800 }}
+  activeDeadlineSeconds: {{ .Values.elasticsearch.reindex_deadline_seconds }}
   template:
     metadata:
       labels:
