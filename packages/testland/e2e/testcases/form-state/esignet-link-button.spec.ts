@@ -63,7 +63,7 @@ test('E-Signet LINK_BUTTON inserts and locks informant data', async ({
     await expect(page.locator('#informant____nid')).toBeHidden()
   })
 
-  await test.step('Informant type is locked until the ID is revoked (#14525)', async () => {
+  await test.step('Informant type is locked until the ID is revoked', async () => {
     await expect(page.locator('#informant____relation input')).toBeDisabled()
 
     await page.getByRole('button', { name: 'Revoke' }).click()
