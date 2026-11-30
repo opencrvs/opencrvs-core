@@ -63,5 +63,16 @@ test('E-Signet LINK_BUTTON inserts and locks informant data', async ({
     await expect(page.locator('#informant____nid')).toBeHidden()
   })
 
+  await test.step('Informant type is locked until the ID is revoked (#14525)', async () => {
+    await expect(page.locator('#informant____relation input')).toBeDisabled()
+
+    await page.getByRole('button', { name: 'Revoke' }).click()
+    await page.getByTestId('confirm').click()
+
+    await expect(page.locator('#informant____relation input')).toBeEnabled()
+    await expect(page.locator('#firstname')).toHaveValue('')
+    await expect(page.locator('#surname')).toHaveValue('')
+  })
+
   await test.step.skip('Handle surnames with spaces', async () => {})
 })
