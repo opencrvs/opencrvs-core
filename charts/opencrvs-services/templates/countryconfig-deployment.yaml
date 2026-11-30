@@ -117,6 +117,14 @@ spec:
                 secretKeyRef:
                   key: events_analytics_db_url
                   name: {{ .Values.postgres.urls_secret }}
+            # The system client that country config calls core with
+            - name: COUNTRY_CONFIG_CLIENT_ID
+              value: {{ .Values.countryconfig.client_id | quote }}
+            - name: COUNTRY_CONFIG_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: COUNTRY_CONFIG_CLIENT_SECRET
+                  name: {{ .Values.countryconfig.client_secret_name | default "country-config-client" }}
           {{- include "render-env-vars" (dict "service_name" "countryconfig" "Values" .Values) }}
           {{- include "resources-helper" (dict "service_name" "countryconfig" "Values" .Values) | indent 10 }}
           {{- include "probes-helper" (dict "service_name" "countryconfig" "Values" .Values) | indent 10 }}
