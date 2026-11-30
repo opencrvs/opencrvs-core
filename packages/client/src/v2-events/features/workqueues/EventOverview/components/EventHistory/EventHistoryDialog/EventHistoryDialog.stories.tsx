@@ -32,8 +32,7 @@ import {
   INITIAL_EVENT_CONFIG_VERSION_ID,
   ConditionalType,
   field,
-  generateEventConfig,
-  TENNIS_CLUB_MEMBERSHIP
+  generateEventConfig
 } from '@opencrvs/commons/client'
 import { testDataGenerator } from '@client/tests/test-data-generators'
 import { getTestValidatorContext } from '../../../../../../../../.storybook/decorators'
@@ -687,7 +686,7 @@ const registerDialogEmailCheckField = {
 }
 
 const eventConfigurationWithConditionalRegisterForm = generateEventConfig({
-  id: TENNIS_CLUB_MEMBERSHIP,
+  id: 'history-register-dialog-test',
   fields: [
     {
       id: 'applicant.email',
@@ -716,6 +715,7 @@ const registerActionWithConditionalAnnotation = {
 
 const eventWithConditionalRegisterAnnotation = {
   ...eventWithRegisterDialogFormAnnotation,
+  type: eventConfigurationWithConditionalRegisterForm.id,
   id: getUUID(),
   actions: [
     {
@@ -764,7 +764,7 @@ const CONFIRM_EMAIL_ACTION = 'ConfirmEmail'
 
 /** A custom action whose dialog field shows only when the declaration has this email. */
 const eventConfigurationWithConditionalCustomAction = generateEventConfig({
-  id: TENNIS_CLUB_MEMBERSHIP,
+  id: 'history-custom-action-test',
   fields: [
     {
       id: 'applicant.email',
@@ -795,6 +795,7 @@ const customActionWithConditionalAnnotation = {
 
 const eventWithConditionalCustomAnnotation = {
   ...eventWithRegisterDialogFormAnnotation,
+  type: eventConfigurationWithConditionalCustomAction.id,
   id: getUUID(),
   actions: [
     {

@@ -23,8 +23,7 @@ import {
   FormConditionalContext,
   generateEventConfig,
   generateEventDocument,
-  generateTranslationConfig,
-  TENNIS_CLUB_MEMBERSHIP
+  generateTranslationConfig
 } from '@opencrvs/commons/client'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { getTestValidatorContext } from '../../../../../.storybook/decorators'
@@ -225,7 +224,7 @@ const syncedStatusFields: FieldConfig[] = [
 ]
 
 const registeredEventConfig = generateEventConfig({
-  id: TENNIS_CLUB_MEMBERSHIP,
+  id: 'synced-status-test',
   fields: [],
   actions: [
     { type: ActionType.REGISTER, label: generateTranslationConfig('Register') }

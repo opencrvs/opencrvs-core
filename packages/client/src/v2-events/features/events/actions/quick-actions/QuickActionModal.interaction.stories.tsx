@@ -20,8 +20,7 @@ import {
   generateEventConfig,
   generateEventDocument,
   generateTranslationConfig,
-  getCurrentEventState,
-  TENNIS_CLUB_MEMBERSHIP
+  getCurrentEventState
 } from '@opencrvs/commons/client'
 import { useQuickActionModal } from './useQuickActionModal'
 
@@ -40,7 +39,7 @@ const fieldShownByDeclaration: FieldConfig = {
 }
 
 const eventConfigurationWithRegisterForm = generateEventConfig({
-  id: TENNIS_CLUB_MEMBERSHIP,
+  id: 'quick-action-dialog-test',
   fields: [
     {
       id: 'applicant.dob',

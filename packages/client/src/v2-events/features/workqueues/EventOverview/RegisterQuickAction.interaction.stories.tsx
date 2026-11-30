@@ -29,8 +29,8 @@ import {
   FieldConfig,
   FieldType,
   generateEventConfig,
+  generateEventDocument,
   generateTranslationConfig,
-  TENNIS_CLUB_MEMBERSHIP,
   toVersionedEventConfig,
   user
 } from '@opencrvs/commons/client'
@@ -40,6 +40,7 @@ import {
   setEventData,
   addLocalEventConfig
 } from '@client/v2-events/features/events/useEvents/api'
+import { testDataGenerator } from '@client/tests/test-data-generators'
 import { getMockEvent } from './components/ActionMenuStories/ActionMenu.common'
 import { EventOverviewIndex } from './EventOverview'
 
@@ -182,13 +183,33 @@ const registrarNoteField: FieldConfig = {
 }
 
 const eventConfigWithRegistrarNote = generateEventConfig({
-  id: TENNIS_CLUB_MEMBERSHIP,
+  id: 'register-quick-action-test',
   fields: [],
   actions: [
     {
       type: ActionType.REGISTER,
       label: generateTranslationConfig('Register'),
       form: [registrarNoteField]
+    }
+  ]
+})
+
+const registrarId = testDataGenerator().user.id.localRegistrar
+
+// A declared record, assigned to and downloaded by the local registrar, so the
+// "Register" quick action is available.
+const eventWithRegistrarNote = generateEventDocument({
+  configuration: eventConfigWithRegistrarNote,
+  actions: [
+    { type: ActionType.CREATE, user: { id: registrarId } },
+    {
+      type: ActionType.ASSIGN,
+      user: { id: registrarId, assignedTo: registrarId }
+    },
+    { type: ActionType.DECLARE, user: { id: registrarId } },
+    {
+      type: ActionType.ASSIGN,
+      user: { id: registrarId, assignedTo: registrarId }
     }
   ]
 })
@@ -203,12 +224,14 @@ export const RegisterQuickActionKeepsAnnotationShownByUser: Story = {
   parameters: {
     userRole: TestUserRole.enum.LOCAL_REGISTRAR,
     offline: {
-      events: [eventDocument],
+      events: [eventWithRegistrarNote],
       configs: [eventConfigWithRegistrarNote]
     },
     reactRouter: {
       router: routesConfig,
-      initialPath: ROUTES.V2.EVENTS.EVENT.buildPath({ eventId })
+      initialPath: ROUTES.V2.EVENTS.EVENT.buildPath({
+        eventId: eventWithRegistrarNote.id
+      })
     },
     chromatic: { disableSnapshot: true },
     msw: {
@@ -218,14 +241,14 @@ export const RegisterQuickActionKeepsAnnotationShownByUser: Story = {
             return [toVersionedEventConfig(eventConfigWithRegistrarNote)]
           }),
           tRPCMsw.event.get.query(() => {
-            return eventDocument
+            return eventWithRegistrarNote
           }),
           tRPCMsw.event.search.query(() => {
             return {
               total: 1,
               results: [
                 getCurrentEventState(
-                  eventDocument,
+                  eventWithRegistrarNote,
                   eventConfigWithRegistrarNote
                 )
               ]
@@ -234,9 +257,9 @@ export const RegisterQuickActionKeepsAnnotationShownByUser: Story = {
           tRPCMsw.event.actions.register.request.mutation((input) => {
             registerRequest(input)
             return {
-              ...eventDocument,
+              ...eventWithRegistrarNote,
               actions: [
-                ...eventDocument.actions,
+                ...eventWithRegistrarNote.actions,
                 ...generateActionDocuments({
                   configuration: eventConfigWithRegistrarNote,
                   action: ActionType.REGISTER
@@ -252,7 +275,7 @@ export const RegisterQuickActionKeepsAnnotationShownByUser: Story = {
     toast.remove()
     registerRequest.mockClear()
     addLocalEventConfig(toVersionedEventConfig(eventConfigWithRegistrarNote))
-    setEventData(eventId, eventDocument)
+    setEventData(eventWithRegistrarNote.id, eventWithRegistrarNote)
   },
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)

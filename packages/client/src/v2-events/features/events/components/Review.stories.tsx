@@ -36,7 +36,6 @@ import {
   generateTranslationConfig,
   never,
   TENNIS_CLUB_DECLARATION_FORM,
-  TENNIS_CLUB_MEMBERSHIP,
   tennisClubMembershipEvent,
   toPlainDate,
   eventAttachmentPath
@@ -946,7 +945,7 @@ const rejectFieldHiddenByDeclaration: FieldConfig = {
 }
 
 const rejectDialogEventConfig = generateEventConfig({
-  id: TENNIS_CLUB_MEMBERSHIP,
+  id: 'reject-dialog-test',
   fields: [
     {
       id: 'applicant.dob',

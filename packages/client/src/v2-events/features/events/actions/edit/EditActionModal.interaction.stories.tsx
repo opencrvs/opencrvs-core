@@ -22,7 +22,6 @@ import {
   generateEventDocument,
   generateTranslationConfig,
   getCurrentEventState,
-  TENNIS_CLUB_MEMBERSHIP,
   TestUserRole,
   toVersionedEventConfig
 } from '@opencrvs/commons/client'
@@ -51,7 +50,7 @@ const fieldShownByEditedDeclaration: FieldConfig = {
 }
 
 const eventConfigurationWithRegisterForm = generateEventConfig({
-  id: TENNIS_CLUB_MEMBERSHIP,
+  id: 'edit-dialog-test',
   fields: [
     {
       id: 'applicant.name',

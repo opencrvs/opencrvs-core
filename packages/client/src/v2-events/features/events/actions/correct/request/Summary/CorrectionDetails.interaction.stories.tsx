@@ -19,15 +19,14 @@ import {
   generateEventDocument,
   generateTranslationConfig,
   getCurrentEventState,
-  PageTypes,
-  TENNIS_CLUB_MEMBERSHIP
+  PageTypes
 } from '@opencrvs/commons/client'
 import { getTestValidatorContext } from '../../../../../../../../.storybook/decorators'
 import { CorrectionDetails } from './CorrectionDetails'
 
 /** A correction page that shows only when the declaration has this date of birth. */
 const configWithDeclarationDependentCorrectionPage = generateEventConfig({
-  id: TENNIS_CLUB_MEMBERSHIP,
+  id: 'correction-details-test',
   fields: [
     {
       id: 'applicant.dob',

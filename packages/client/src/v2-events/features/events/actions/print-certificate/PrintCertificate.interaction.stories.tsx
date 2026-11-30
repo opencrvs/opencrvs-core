@@ -35,8 +35,7 @@ import {
   generateTranslationConfig,
   ConditionalType,
   field,
-  generateEventConfig,
-  TENNIS_CLUB_MEMBERSHIP
+  generateEventConfig
 } from '@opencrvs/commons/client'
 import { tennisClubMembershipEventDocument } from '@client/v2-events/features/events/fixtures'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
@@ -915,7 +914,7 @@ export const LateHttpResponseDoesNotClearPreviousPage: Story = {
  * The record has a name, so the field is hidden and the user does not need to fill it in.
  */
 const eventWithDeclarationDependentPrintField = generateEventConfig({
-  id: TENNIS_CLUB_MEMBERSHIP,
+  id: 'print-review-test',
   fields: [
     {
       id: 'applicant.name',
