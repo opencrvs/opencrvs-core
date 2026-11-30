@@ -66,11 +66,11 @@ export interface FormFieldGeneratorPropsWithoutRef {
   /** Which fields are generated */
   fields: FieldConfig[]
   eventConfig?: EventConfig
-  /** The edited values. The values of the page are taken from it, and the form writes them back with `onFormChange`. */
+  /** Full form values, the page values are plucked out of it, and the form writes them back with `onFormChange` */
   formValues?: EventState
   /** The declaration that the form annotates, or `null` when the form edits a declaration. */
   annotates: ActionUpdate | null
-  /** The other values of the part that the form edits. Only the inner form of a field sets it. */
+  /** Used only by recursive forms. e.g. allows Address to refer to the address type. Passed internally. */
   siblingValues?: ActionUpdate
   /** Full form touched values, the page touched values are plucked out of it */
   formTouched?: IndexMap<FormState<boolean>>
@@ -156,8 +156,7 @@ export const FormFieldGenerator = forwardRef<
           ...extraValues
         }
         onFormChange?.(updatedFormValues)
-        // Validate the submitted values now. The Formik errors come from the last render
-        // and can be old, e.g. right after a blur.
+        //  validate the form values immediately, otherwise we might refer to the previous form.
         const currentErrors = flattenFormState(
           getValidationErrorsForForm(
             pageFields,

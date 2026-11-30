@@ -293,14 +293,15 @@ export function buildCertificateTemplateConditionalParameters(
 
 /**
  * The context of a serialised client function, e.g. a validator, a default value or a synced value.
- * A client function can run without an event, e.g. in a user form. Then the context has only the user and the locations.
+ * A client function can run without an event, e.g. in a user form. Then `eventDocument` is `null`.
  */
 export type ClientFunctionConditionalContext =
-  UserAndLocationsConditionalContext & (EventConditionalContext | {})
+  | FormConditionalContext
+  | (UserAndLocationsConditionalContext & EventIndexConditionalContext)
 
 /** Returns `true` if the context of a client function has an event. */
 export function hasClientFunctionEvent(
   context: ClientFunctionConditionalContext
 ): context is ClientFunctionConditionalContext & EventConditionalContext {
-  return 'eventDocument' in context || 'eventIndex' in context
+  return context.eventDocument !== null
 }
