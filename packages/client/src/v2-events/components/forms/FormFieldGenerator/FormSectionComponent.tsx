@@ -11,7 +11,16 @@
 
 import React, { useEffect } from 'react'
 import { FormikProps } from 'formik'
-import { cloneDeep, set, get, omit, unset, isNil, pick } from 'lodash'
+import {
+  cloneDeep,
+  set,
+  get,
+  omit,
+  unset,
+  isNil,
+  difference,
+  intersection
+} from 'lodash'
 import {
   FormConditionalContext,
   EventState,
@@ -149,22 +158,24 @@ function getParentsOfListenerFields(fields: FieldConfig[]) {
   return fieldsByParentId
 }
 
-/** Returns the edited values without the values of hidden pages and hidden fields. */
-function omitHiddenEditedValues(
+/** Returns the ids of the edited values that are on a visible page and in a visible field. */
+function getVisibleFieldIds(
   formConfig: FormConfig,
   editedValues: EventState,
   annotates: ActionUpdate | null,
   siblingValues: ActionUpdate | undefined,
   conditionalContext: FormConditionalContext
-): EventState {
+): string[] {
   const form = omitHiddenPaginatedFields(
     formConfig,
     formForConditionals(editedValues, annotates, siblingValues),
     conditionalContext
   )
-  const editedPart = annotates ? form.annotation : form.declaration
 
-  return pick(editedPart, Object.keys(editedValues)) as EventState
+  return intersection(
+    Object.keys(editedValues),
+    Object.keys(mergeFormValues(form))
+  )
 }
 
 //@todo: this does not work for nested fields, i.e. FIELD_GROUP
@@ -200,14 +211,14 @@ function applyVisibilityTransitions({
   popHiddenFieldValue: (key: string) => FieldValue | undefined
   resetFieldIds: Set<string>
 }): void {
-  const prevCleaned = omitHiddenEditedValues(
+  const prevVisibleIds = getVisibleFieldIds(
     getDeclaration(eventConfig),
     prevForm,
     annotates,
     siblingValues,
     conditionalContext
   )
-  const currentCleaned = omitHiddenEditedValues(
+  const currentVisibleIds = getVisibleFieldIds(
     getDeclaration(eventConfig),
     currentForm,
     annotates,
@@ -215,16 +226,12 @@ function applyVisibilityTransitions({
     conditionalContext
   )
 
-  const newHiddenKeys = Object.keys(prevCleaned).filter(
-    (key) => !(key in currentCleaned)
-  )
-  const newVisibleKeys = Object.keys(currentCleaned).filter(
-    (key) => !(key in prevCleaned)
-  )
+  const newHiddenKeys = difference(prevVisibleIds, currentVisibleIds)
+  const newVisibleKeys = difference(currentVisibleIds, prevVisibleIds)
 
   // When a field transitions from visible to hidden, cache its value and clear it
   newHiddenKeys.forEach((key) => {
-    const fieldValue = get(prevCleaned, key)
+    const fieldValue = get(prevForm, key)
     if (!isNil(fieldValue)) {
       if (resetFieldIds.has(key)) {
         // Evict instead of caching — the value was intentionally reset by a parent change
@@ -233,7 +240,7 @@ function applyVisibilityTransitions({
         cacheHiddenFieldValue(key, fieldValue)
       }
     }
-    // Always null hidden fields — even when prevCleaned has undefined (e.g. after
+    // Always null hidden fields — even when prevForm has undefined (e.g. after
     // an OAuth redirect where Zustand was wiped and Formik re-initialised the field
     // to undefined), the server may still hold a real value that must be cleared.
     set(fieldValues, makeFormFieldIdFormikCompatible(key), null)
