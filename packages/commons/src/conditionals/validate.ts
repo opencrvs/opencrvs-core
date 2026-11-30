@@ -236,7 +236,6 @@ export function buildClientFunctionContext(input: {
   locations?: Location[]
   adminLevelIds?: string[]
 }): ClientFunctionContext {
-  // @TODO: Double check and reconcile the changes.
   const { conditionalContext } = input
   const event =
     conditionalContext && hasClientFunctionEvent(conditionalContext)

@@ -274,7 +274,6 @@ export function ReviewCorrection({
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const eventIndex = getCurrentEventState(event, eventConfiguration)
 
-  // @TODO: check if we should pass this as prop.
   const actionContext = useActionConditionalContext({
     eventDocument: event,
     eventConfig: eventConfiguration

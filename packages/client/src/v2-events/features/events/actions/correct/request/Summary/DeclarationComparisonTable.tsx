@@ -112,7 +112,6 @@ function DeclarationComparisonTableComponent({
   const reviewFormFields = getReviewFormFields(eventConfig)
 
   const intl = useIntl()
-  // @TODO: check if we should pass this as prop.
   const { eventConfiguration } = useEventConfigurationForRecord(fullEvent)
   const conditionalContext = useActionFormConditionalContext(
     fullEvent,

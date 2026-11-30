@@ -221,7 +221,6 @@ export function CorrectionDetails({
   backTo?: string
 }) {
   const intl = useIntl()
-  // @TODO: Check if we should keep passing this as prop
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const conditionalContext = useActionFormConditionalContext(
     event,

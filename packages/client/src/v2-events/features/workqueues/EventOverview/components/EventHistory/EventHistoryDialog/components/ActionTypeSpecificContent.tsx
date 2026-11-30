@@ -8,7 +8,6 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-// @TODO: Check whether we should pass context from here.
 import React from 'react'
 import {
   ActionDocument,

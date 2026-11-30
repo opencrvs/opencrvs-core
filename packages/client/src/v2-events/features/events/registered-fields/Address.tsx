@@ -587,7 +587,6 @@ function AddressInput(props: Props) {
 
   const fields = [countryField, ...domesticFields, ...streetAddressFields]
 
-  // @todo: verify
   // Conditionals refer to addressType, but no field in the inner address form has it
   const siblingValuesWithAddressType = {
     ...siblingValues,

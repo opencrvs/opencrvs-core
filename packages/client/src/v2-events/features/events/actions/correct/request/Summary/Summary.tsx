@@ -150,7 +150,6 @@ export function Summary() {
       transactionId: generateTransactionId(),
       annotation,
       event,
-      // @todo: check this. We should never pass, and definitely not trust client provided context.
       context: conditionalContext,
       fullEvent: event
     }

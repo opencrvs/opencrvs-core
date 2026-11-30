@@ -64,7 +64,6 @@ function EventOverviewFull({ event }: { event: EventDocument }) {
   const eventWithoutSecuredFields = dropSecuredDeclarationFields(
     eventConfiguration,
     eventWithDrafts,
-    // @todo: check that this is sensible
     { eventIndex: eventWithDrafts }
   )
 
