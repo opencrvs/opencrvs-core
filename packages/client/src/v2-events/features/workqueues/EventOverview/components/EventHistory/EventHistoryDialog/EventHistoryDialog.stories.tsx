@@ -29,7 +29,11 @@ import {
   DocumentPath,
   FieldType,
   generateTranslationConfig,
-  INITIAL_EVENT_CONFIG_VERSION_ID
+  INITIAL_EVENT_CONFIG_VERSION_ID,
+  ConditionalType,
+  field,
+  generateEventConfig,
+  TENNIS_CLUB_MEMBERSHIP
 } from '@opencrvs/commons/client'
 import { testDataGenerator } from '@client/tests/test-data-generators'
 import { getTestValidatorContext } from '../../../../../../../../.storybook/decorators'
@@ -666,5 +670,171 @@ export const EditClearsNumberField: Story = {
     // Previous value must be visible in the comparison table.
     // Before the fix, Number.Output crashed on null and this assertion times out.
     await expect(canvas.findByText('42')).resolves.toBeInTheDocument()
+  }
+}
+
+/** A register dialog field that shows only when the declaration has this email. */
+const registerDialogEmailCheckField = {
+  id: 'register.dialog.email-check',
+  type: FieldType.TEXT,
+  label: generateTranslationConfig('Email check'),
+  conditionals: [
+    {
+      type: ConditionalType.SHOW,
+      conditional: field('applicant.email').isEqualTo('foo@bar.fi')
+    }
+  ]
+}
+
+const eventConfigurationWithConditionalRegisterForm = generateEventConfig({
+  id: TENNIS_CLUB_MEMBERSHIP,
+  fields: [
+    {
+      id: 'applicant.email',
+      type: FieldType.EMAIL,
+      label: generateTranslationConfig('Email')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register'),
+      form: [registerDialogEmailCheckField]
+    }
+  ]
+})
+
+const registerActionWithConditionalAnnotation = {
+  ...actionBase,
+  id: generateUuid(prng),
+  type: ActionType.REGISTER,
+  declaration,
+  annotation: {
+    'register.dialog.email-check': 'Email confirmed by phone'
+  }
+}
+
+const eventWithConditionalRegisterAnnotation = {
+  ...eventWithRegisterDialogFormAnnotation,
+  id: getUUID(),
+  actions: [
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.CREATE
+    },
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.DECLARE,
+      declaration
+    },
+    registerActionWithConditionalAnnotation
+  ]
+}
+
+/**
+ * The history shows the dialog values of an action that the declaration makes visible.
+ * The visibility of the dialog fields reads the declaration and the annotation.
+ */
+export const RegisteredWithDialogFieldShownByDeclaration: Story = {
+  args: {
+    ...argbase,
+    title: 'Registered',
+    fullEvent: eventWithConditionalRegisterAnnotation,
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: eventWithConditionalRegisterAnnotation,
+      eventConfig: eventConfigurationWithConditionalRegisterForm
+    }),
+    action: registerActionWithConditionalAnnotation
+  },
+  parameters: {
+    offline: {
+      configs: [eventConfigurationWithConditionalRegisterForm]
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Email check')
+    await canvas.findByText('Email confirmed by phone')
+  }
+}
+
+const CONFIRM_EMAIL_ACTION = 'ConfirmEmail'
+
+/** A custom action whose dialog field shows only when the declaration has this email. */
+const eventConfigurationWithConditionalCustomAction = generateEventConfig({
+  id: TENNIS_CLUB_MEMBERSHIP,
+  fields: [
+    {
+      id: 'applicant.email',
+      type: FieldType.EMAIL,
+      label: generateTranslationConfig('Email')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.CUSTOM,
+      customActionType: CONFIRM_EMAIL_ACTION,
+      label: generateTranslationConfig('Confirm email'),
+      auditHistoryLabel: generateTranslationConfig('Email confirmed'),
+      form: [registerDialogEmailCheckField]
+    }
+  ]
+})
+
+const customActionWithConditionalAnnotation = {
+  ...actionBase,
+  id: generateUuid(prng),
+  type: ActionType.CUSTOM,
+  customActionType: CONFIRM_EMAIL_ACTION,
+  annotation: {
+    'register.dialog.email-check': 'Email confirmed by letter'
+  }
+}
+
+const eventWithConditionalCustomAnnotation = {
+  ...eventWithRegisterDialogFormAnnotation,
+  id: getUUID(),
+  actions: [
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.CREATE
+    },
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.DECLARE,
+      declaration
+    },
+    customActionWithConditionalAnnotation
+  ]
+}
+
+/**
+ * The history shows the dialog values of a custom action that the declaration makes visible.
+ * The visibility of the dialog fields reads the declaration and the annotation.
+ */
+export const CustomActionWithDialogFieldShownByDeclaration: Story = {
+  args: {
+    ...argbase,
+    title: 'Email confirmed',
+    fullEvent: eventWithConditionalCustomAnnotation,
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: eventWithConditionalCustomAnnotation,
+      eventConfig: eventConfigurationWithConditionalCustomAction
+    }),
+    action: customActionWithConditionalAnnotation
+  },
+  parameters: {
+    offline: {
+      configs: [eventConfigurationWithConditionalCustomAction]
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Email check')
+    await canvas.findByText('Email confirmed by letter')
   }
 }

@@ -12,7 +12,7 @@ import React from 'react'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import superjson from 'superjson'
-import { screen, within, userEvent } from 'storybook/test'
+import { expect, fn, screen, waitFor, within, userEvent } from 'storybook/test'
 import { toast } from 'react-hot-toast'
 import {
   ActionType,
@@ -24,7 +24,15 @@ import {
   generateActionDocuments,
   getCurrentEventState,
   getUUID,
-  versionedTennisClubMembershipEvent
+  versionedTennisClubMembershipEvent,
+  ConditionalType,
+  FieldConfig,
+  FieldType,
+  generateEventConfig,
+  generateTranslationConfig,
+  TENNIS_CLUB_MEMBERSHIP,
+  toVersionedEventConfig,
+  user
 } from '@opencrvs/commons/client'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
@@ -155,6 +163,122 @@ export const ShowToastOnDuplicateDetectedOnRegisterQuickAction: Story = {
         '75HT9J is a potential duplicate. Record is ready for review.',
         undefined,
         { timeout: 10000 }
+      )
+    })
+  }
+}
+
+/** A register dialog field that a conditional on the user shows. */
+const registrarNoteField: FieldConfig = {
+  id: 'registrar-note',
+  type: FieldType.TEXT,
+  label: generateTranslationConfig('Registrar note'),
+  conditionals: [
+    {
+      type: ConditionalType.SHOW,
+      conditional: user.hasRole('LOCAL_REGISTRAR')
+    }
+  ]
+}
+
+const eventConfigWithRegistrarNote = generateEventConfig({
+  id: TENNIS_CLUB_MEMBERSHIP,
+  fields: [],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register'),
+      form: [registrarNoteField]
+    }
+  ]
+})
+
+const registerRequest = fn()
+
+/**
+ * Before the action is sent, the client removes the values of hidden annotation fields.
+ * That check must know the user and the event, so a field that the user's role shows keeps its value.
+ */
+export const RegisterQuickActionKeepsAnnotationShownByUser: Story = {
+  parameters: {
+    userRole: TestUserRole.enum.LOCAL_REGISTRAR,
+    offline: {
+      events: [eventDocument],
+      configs: [eventConfigWithRegistrarNote]
+    },
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.EVENTS.EVENT.buildPath({ eventId })
+    },
+    chromatic: { disableSnapshot: true },
+    msw: {
+      handlers: {
+        events: [
+          tRPCMsw.event.config.get.query(() => {
+            return [toVersionedEventConfig(eventConfigWithRegistrarNote)]
+          }),
+          tRPCMsw.event.get.query(() => {
+            return eventDocument
+          }),
+          tRPCMsw.event.search.query(() => {
+            return {
+              total: 1,
+              results: [
+                getCurrentEventState(
+                  eventDocument,
+                  eventConfigWithRegistrarNote
+                )
+              ]
+            }
+          }),
+          tRPCMsw.event.actions.register.request.mutation((input) => {
+            registerRequest(input)
+            return {
+              ...eventDocument,
+              actions: [
+                ...eventDocument.actions,
+                ...generateActionDocuments({
+                  configuration: eventConfigWithRegistrarNote,
+                  action: ActionType.REGISTER
+                })
+              ] as ActionDocument[]
+            }
+          })
+        ]
+      }
+    }
+  },
+  beforeEach: () => {
+    toast.remove()
+    registerRequest.mockClear()
+    addLocalEventConfig(toVersionedEventConfig(eventConfigWithRegistrarNote))
+    setEventData(eventId, eventDocument)
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    await step('Register the record with a registrar note', async () => {
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Action' })
+      )
+      await userEvent.click(await screen.findByText('Register'))
+      await userEvent.type(
+        await screen.findByTestId('text__registrar-note'),
+        'Checked the documents'
+      )
+      await userEvent.tab()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Confirm' })
+      )
+    })
+
+    await step('The register request keeps the registrar note', async () => {
+      await waitFor(async () =>
+        expect(registerRequest).toHaveBeenCalledWith(
+          expect.objectContaining({
+            annotation: { 'registrar-note': 'Checked the documents' }
+          })
+        )
       )
     })
   }

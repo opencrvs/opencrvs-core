@@ -22,6 +22,7 @@ import React from 'react'
 import superjson from 'superjson'
 import { noop } from 'lodash'
 import {
+  ActionType,
   AddressFieldValue,
   AddressType,
   ConditionalType,
@@ -30,9 +31,12 @@ import {
   FieldConfig,
   FieldType,
   DocumentPath,
+  generateEventConfig,
+  generateEventDocument,
   generateTranslationConfig,
   never,
   TENNIS_CLUB_DECLARATION_FORM,
+  TENNIS_CLUB_MEMBERSHIP,
   tennisClubMembershipEvent,
   toPlainDate,
   eventAttachmentPath
@@ -911,5 +915,115 @@ export const RejectModalWithFormFields: Story = {
         values: { comments: 'Please attach the certificate' }
       })
     )
+  }
+}
+
+/** Visible only when the declaration that the dialog annotates has this date of birth. */
+const rejectFieldShownByDeclaration: FieldConfig = {
+  id: 'missing-document',
+  type: FieldType.TEXT,
+  required: true,
+  label: generateTranslationConfig('Missing document'),
+  conditionals: [
+    {
+      type: ConditionalType.SHOW,
+      conditional: field('applicant.dob').isEqualTo('2025-01-23')
+    }
+  ]
+}
+
+/** Hidden, because the declaration has a different date of birth. */
+const rejectFieldHiddenByDeclaration: FieldConfig = {
+  id: 'other-note',
+  type: FieldType.TEXT,
+  label: generateTranslationConfig('Other note'),
+  conditionals: [
+    {
+      type: ConditionalType.SHOW,
+      conditional: field('applicant.dob').isEqualTo('1999-01-01')
+    }
+  ]
+}
+
+const rejectDialogEventConfig = generateEventConfig({
+  id: TENNIS_CLUB_MEMBERSHIP,
+  fields: [
+    {
+      id: 'applicant.dob',
+      type: FieldType.DATE,
+      label: generateTranslationConfig('Date of birth')
+    }
+  ]
+})
+
+const rejectDialogEvent = generateEventDocument({
+  configuration: rejectDialogEventConfig,
+  actions: [
+    { type: ActionType.CREATE },
+    {
+      type: ActionType.DECLARE,
+      declarationOverrides: { 'applicant.dob': '2025-01-23' }
+    }
+  ]
+})
+
+const rejectModalReadsDeclarationClose =
+  fn<(result: RejectActionModalResult | null) => void>()
+
+/**
+ * The fields of the reject dialog annotate the declaration.
+ * Their conditionals and validations read the declaration values.
+ */
+export const RejectModalReadsDeclaration: Story = {
+  render: function Component() {
+    return (
+      <Review.ActionModal.Reject
+        attachmentPath={eventAttachmentPath(rejectDialogEvent.id)}
+        close={rejectModalReadsDeclarationClose}
+        event={rejectDialogEvent}
+        eventConfiguration={rejectDialogEventConfig}
+        fields={[rejectFieldShownByDeclaration, rejectFieldHiddenByDeclaration]}
+      />
+    )
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const confirmButton = await canvas.findByRole('button', {
+      name: 'Send For Update'
+    })
+
+    await step('The declaration decides which fields show', async () => {
+      await canvas.findByText('Missing document')
+      await expect(canvas.queryByText('Other note')).not.toBeInTheDocument()
+    })
+
+    await step(
+      'The visible required field blocks the confirm button',
+      async () => {
+        await userEvent.type(
+          await canvas.findByTestId('reject-reason'),
+          'Missing supporting documents'
+        )
+        await expect(confirmButton).toBeDisabled()
+      }
+    )
+
+    await step('The dialog sends the value of the visible field', async () => {
+      await userEvent.type(
+        await canvas.findByTestId('text__missing-document'),
+        'Birth certificate'
+      )
+      await userEvent.tab()
+      await expect(confirmButton).toBeEnabled()
+
+      await userEvent.click(confirmButton)
+
+      await waitFor(async () =>
+        expect(rejectModalReadsDeclarationClose).toHaveBeenCalledWith({
+          reason: 'Missing supporting documents',
+          values: { 'missing-document': 'Birth certificate' }
+        })
+      )
+    })
   }
 }

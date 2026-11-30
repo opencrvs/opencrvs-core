@@ -32,7 +32,11 @@ import {
   versionedTennisClubMembershipEvent,
   FieldType,
   PageTypes,
-  generateTranslationConfig
+  generateTranslationConfig,
+  ConditionalType,
+  field,
+  generateEventConfig,
+  TENNIS_CLUB_MEMBERSHIP
 } from '@opencrvs/commons/client'
 import { tennisClubMembershipEventDocument } from '@client/v2-events/features/events/fixtures'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
@@ -903,5 +907,124 @@ export const LateHttpResponseDoesNotClearPreviousPage: Story = {
         await canvas.findByTestId('text__collector____name')
       ).toHaveValue('Nomen')
     })
+  }
+}
+
+/**
+ * A required print field that shows only when the declaration has no applicant name.
+ * The record has a name, so the field is hidden and the user does not need to fill it in.
+ */
+const eventWithDeclarationDependentPrintField = generateEventConfig({
+  id: TENNIS_CLUB_MEMBERSHIP,
+  fields: [
+    {
+      id: 'applicant.name',
+      type: FieldType.NAME,
+      label: generateTranslationConfig('Applicant name')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register')
+    },
+    {
+      type: ActionType.PRINT_CERTIFICATE,
+      label: generateTranslationConfig('Print certificate'),
+      printForm: {
+        label: generateTranslationConfig('Print certificate'),
+        pages: [
+          {
+            id: 'collector.missing-name',
+            type: PageTypes.enum.FORM,
+            title: generateTranslationConfig('Applicant name missing'),
+            fields: [
+              {
+                id: 'collector.name-explanation',
+                type: FieldType.TEXT,
+                required: true,
+                label: generateTranslationConfig('Explain the missing name'),
+                conditionals: [
+                  {
+                    type: ConditionalType.SHOW,
+                    conditional: field('applicant.name').isFalsy()
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+})
+
+/**
+ * The review page checks the print form against the declaration.
+ * A required field that the declaration hides must not send the user back to the form.
+ */
+// The record has an applicant name, so the field above is hidden.
+const registeredEventWithApplicantName = generateEventDocument({
+  configuration: eventWithDeclarationDependentPrintField,
+  actions: [
+    { type: ActionType.CREATE, user: registrar },
+    {
+      type: ActionType.DECLARE,
+      user: registrar,
+      declarationOverrides: {
+        'applicant.name': { firstname: 'Riku', surname: 'Rouvila' }
+      }
+    },
+    { type: ActionType.REGISTER, user: registrar }
+  ]
+})
+
+export const ReviewChecksPrintFormAgainstDeclaration: Story = {
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    test: {
+      // Since we cannot test the generated PDF, we can ignore the failed font request
+      dangerouslyIgnoreUnhandledErrors: true
+    },
+    offline: {
+      configs: [eventWithDeclarationDependentPrintField],
+      events: [registeredEventWithApplicantName],
+      drafts: [
+        generator.event.draft({
+          eventId: registeredEventWithApplicantName.id,
+          actionType: ActionType.PRINT_CERTIFICATE,
+          annotation: {
+            [CERT_TEMPLATE_ID]: 'tennis-club-membership-certified-certificate',
+            'collector.requesterId': 'INFORMANT',
+            'collector.identity.verify': true,
+            templateId: 'tennis-club-membership-certified-certificate'
+          }
+        })
+      ]
+    },
+    reactRouter: {
+      router: {
+        initialPath: '/',
+        element: <Outlet />,
+        children: [routesConfig]
+      },
+      initialPath: ROUTES.V2.EVENTS.PRINT_CERTIFICATE.REVIEW.buildPath(
+        { eventId: registeredEventWithApplicantName.id },
+        { templateId: 'tennis-club-membership-certificate' }
+      )
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    // The review page stays open, so its print button shows.
+    await canvas.findByRole(
+      'button',
+      { name: 'Yes, print certificate' },
+      { timeout: 7000 }
+    )
+    await expect(
+      canvas.queryByText('Explain the missing name')
+    ).not.toBeInTheDocument()
   }
 }
