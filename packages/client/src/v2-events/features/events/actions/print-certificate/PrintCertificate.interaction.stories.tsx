@@ -911,8 +911,8 @@ export const LateHttpResponseDoesNotClearPreviousPage: Story = {
 }
 
 const APPLICANT_NAME = { firstname: 'Riku', surname: 'Rouvila' }
+const TEMPLATE_ID = 'test-certificate'
 
-/** A required print field that shows only when the declaration has an applicant name. */
 const configWithPrintFieldShownByDeclaration = generateEventConfig({
   id: 'print-review-test',
   fields: [
@@ -990,14 +990,13 @@ export const ReviewSendsBackForRequiredFieldShownByDeclaration: Story = {
       },
       initialPath: ROUTES.V2.EVENTS.PRINT_CERTIFICATE.REVIEW.buildPath(
         { eventId: registeredEventWithApplicantName.id },
-        { templateId: 'test-certificate' }
+        { templateId: TEMPLATE_ID }
       )
     }
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
-    // The form page shows the required field that is missing.
     await canvas.findByText('Confirm the applicant name')
   }
 }

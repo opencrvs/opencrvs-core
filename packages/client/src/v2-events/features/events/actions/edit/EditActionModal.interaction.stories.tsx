@@ -21,7 +21,6 @@ import {
   generateEventConfig,
   generateEventDocument,
   generateTranslationConfig,
-  getCurrentEventState,
   TestUserRole,
   toVersionedEventConfig
 } from '@opencrvs/commons/client'
@@ -33,7 +32,9 @@ import { Review as ReviewIndex } from './index'
 
 const generator = testDataGenerator()
 
-/** Visible only when the edited declaration has this first name. */
+const ORIGINAL_NAME = { firstname: 'Original', surname: 'Applicant' }
+const EDITED_NAME = { firstname: 'Edited', surname: 'Applicant' }
+
 const fieldShownByEditedDeclaration: FieldConfig = {
   id: 'edit-reason',
   type: FieldType.TEXT,
@@ -44,7 +45,7 @@ const fieldShownByEditedDeclaration: FieldConfig = {
       type: ConditionalType.SHOW,
       conditional: field('applicant.name')
         .get('firstname')
-        .isEqualTo('Editedfirst')
+        .isEqualTo(EDITED_NAME.firstname)
     }
   ]
 }
@@ -76,19 +77,19 @@ const eventConfigurationWithRegisterForm = generateEventConfig({
   ]
 })
 
-// A declared record that can be edited and (by a registrar) directly registered.
 const eventDocument = generateEventDocument({
   configuration: eventConfigurationWithRegisterForm,
-  actions: [{ type: ActionType.CREATE }, { type: ActionType.DECLARE }]
+  actions: [
+    { type: ActionType.CREATE },
+    {
+      type: ActionType.DECLARE,
+      declarationOverrides: { 'applicant.name': ORIGINAL_NAME }
+    }
+  ]
 })
 const eventId = eventDocument.id
 
-// The changed first name enables the "with edits" actions, and the dialog field reads it.
-const editedDeclaration = {
-  ...getCurrentEventState(eventDocument, eventConfigurationWithRegisterForm)
-    .declaration,
-  'applicant.name': { firstname: 'Editedfirst', surname: 'Editedlast' }
-}
+const editedDeclaration = { 'applicant.name': EDITED_NAME }
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
   links: [httpLink({ url: '/api/events' })],
@@ -110,7 +111,6 @@ type Story = StoryObj<typeof ReviewIndex>
 export const DialogValidatesAgainstEditedDeclaration: Story = {
   parameters: {
     chromatic: { disableSnapshot: true },
-    // A registrar can register with edits.
     userRole: TestUserRole.enum.LOCAL_REGISTRAR,
     offline: {
       configs: [eventConfigurationWithRegisterForm],
@@ -141,8 +141,7 @@ export const DialogValidatesAgainstEditedDeclaration: Story = {
     const canvas = within(canvasElement)
 
     await step('Open the dialog of "Register with edits"', async () => {
-      // The edit page loads the declaration into the form on mount, so wait for
-      // it to render, then apply the edited values.
+      // The edit page loads the record into the form on mount, so set the edited values after it renders.
       const actionButton = await canvas.findByRole('button', { name: 'Action' })
       useEventFormData.setState({ formValues: editedDeclaration })
       await userEvent.click(actionButton)

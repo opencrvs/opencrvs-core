@@ -672,7 +672,9 @@ export const EditClearsNumberField: Story = {
   }
 }
 
-/** A register dialog field that shows only when the declaration has this email. */
+const REGISTER_EMAIL_CHECK = 'Email confirmed by phone'
+const CUSTOM_EMAIL_CHECK = 'Email confirmed by letter'
+
 const registerDialogEmailCheckField = {
   id: 'register.dialog.email-check',
   type: FieldType.TEXT,
@@ -711,7 +713,7 @@ const registerActionWithConditionalAnnotation = {
   type: ActionType.REGISTER,
   declaration,
   annotation: {
-    'register.dialog.email-check': 'Email confirmed by phone'
+    'register.dialog.email-check': REGISTER_EMAIL_CHECK
   }
 }
 
@@ -758,7 +760,7 @@ export const RegisteredWithDialogFieldShownByDeclaration: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await canvas.findByText('Email check')
-    await canvas.findByText('Email confirmed by phone')
+    await canvas.findByText(REGISTER_EMAIL_CHECK)
   }
 }
 
@@ -791,7 +793,7 @@ const customActionWithConditionalAnnotation = {
   type: ActionType.CUSTOM,
   customActionType: CONFIRM_EMAIL_ACTION,
   annotation: {
-    'register.dialog.email-check': 'Email confirmed by letter'
+    'register.dialog.email-check': CUSTOM_EMAIL_CHECK
   }
 }
 
@@ -838,6 +840,6 @@ export const CustomActionWithDialogFieldShownByDeclaration: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await canvas.findByText('Email check')
-    await canvas.findByText('Email confirmed by letter')
+    await canvas.findByText(CUSTOM_EMAIL_CHECK)
   }
 }

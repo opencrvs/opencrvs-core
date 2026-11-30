@@ -18,16 +18,14 @@ import {
   generateEventConfig,
   generateEventDocument,
   generateTranslationConfig,
-  getCurrentEventState,
   PageTypes
 } from '@opencrvs/commons/client'
 import { getTestValidatorContext } from '../../../../../../../../.storybook/decorators'
 import { CorrectionDetails } from './CorrectionDetails'
 
-/** The date of birth in the declaration of the record. */
 const APPLICANT_DATE_OF_BIRTH = '2025-01-23'
+const CORRECTION_NOTE = 'The year was wrong'
 
-/** A correction page that shows only when the declaration has this date of birth. */
 const configWithDeclarationDependentCorrectionPage = generateEventConfig({
   id: 'correction-details-test',
   fields: [
@@ -76,10 +74,7 @@ const eventDocument = generateEventDocument({
   ]
 })
 
-const declaration = getCurrentEventState(
-  eventDocument,
-  configWithDeclarationDependentCorrectionPage
-).declaration
+const declaration = { 'applicant.dob': APPLICANT_DATE_OF_BIRTH }
 
 const meta: Meta<typeof CorrectionDetails> = {
   title: 'Correction/CorrectionDetails',
@@ -106,7 +101,7 @@ export const PageVisibilityReadsDeclaration: Story = {
     return (
       <CorrectionDetails
         requesting
-        annotation={{ 'correction.dob-note': 'The year was wrong' }}
+        annotation={{ 'correction.dob-note': CORRECTION_NOTE }}
         conditionalContext={getTestValidatorContext(undefined, {
           event: eventDocument,
           eventConfig: configWithDeclarationDependentCorrectionPage
@@ -120,6 +115,6 @@ export const PageVisibilityReadsDeclaration: Story = {
     const canvas = within(canvasElement)
 
     await canvas.findByText('Note about the date of birth')
-    await canvas.findByText('The year was wrong')
+    await canvas.findByText(CORRECTION_NOTE)
   }
 }

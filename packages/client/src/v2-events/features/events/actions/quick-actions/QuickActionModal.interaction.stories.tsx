@@ -24,10 +24,8 @@ import {
 } from '@opencrvs/commons/client'
 import { useQuickActionModal } from './useQuickActionModal'
 
-/** The date of birth in the declaration of the record. */
 const APPLICANT_DATE_OF_BIRTH = '2025-01-23'
 
-/** Visible only when the declaration that the dialog annotates has this date of birth. */
 const fieldShownByDeclaration: FieldConfig = {
   id: 'missing-document',
   type: FieldType.TEXT,
@@ -70,7 +68,6 @@ const eventDocument = generateEventDocument({
   ]
 })
 
-/** Opens the register quick action dialog for the record. */
 function RegisterQuickAction() {
   const { quickActionModal, onQuickAction } = useQuickActionModal(
     eventConfigurationWithRegisterForm,

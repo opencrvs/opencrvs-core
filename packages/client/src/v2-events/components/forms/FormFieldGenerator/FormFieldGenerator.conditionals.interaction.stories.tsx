@@ -17,6 +17,7 @@ import {
   ConditionalType,
   evaluate,
   EventState,
+  EventStatus,
   field,
   FieldConfig,
   FieldType,
@@ -28,6 +29,12 @@ import {
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { getTestValidatorContext } from '../../../../../.storybook/decorators'
 
+const OTHER_PAGE_VALUE = 'From another page'
+const RURAL = 'RURAL'
+const URBAN = 'URBAN'
+const INTERNATIONAL_COUNTRY = 'ALB'
+const APPLICANT_NAME = 'Riku'
+
 /** A form that keeps all its values in state, like a form with several pages. */
 function FormWithState({
   fields,
@@ -36,7 +43,6 @@ function FormWithState({
 }: {
   fields: FieldConfig[]
   initialValues: EventState
-  /** The default is the context of a form without an event. */
   conditionalContext?: FormConditionalContext
 }) {
   const [formValues, setFormValues] = useState<EventState>(initialValues)
@@ -52,6 +58,12 @@ function FormWithState({
       onFormChange={setFormValues}
     />
   )
+}
+
+/** A text field saves its value when it loses focus. */
+async function typeAndLeave(input: HTMLElement, text: string) {
+  await userEvent.type(input, text)
+  await userEvent.tab()
 }
 
 const meta: Meta<typeof FormWithState> = {
@@ -78,29 +90,24 @@ const syncedValueFields: FieldConfig[] = [
   }
 ]
 
-/**
- * A synced value can read a field on another page.
- * The page shows only the trigger and the copy. The source value is in the form values.
- */
+/** A synced value can read a field that is not on the page. */
 export const SyncedValueReadsAnotherPage: Story = {
   parameters: { chromatic: { disableSnapshot: true } },
   args: {
     fields: syncedValueFields,
-    initialValues: { 'storybook.other-page': 'From another page' }
+    initialValues: { 'storybook.other-page': OTHER_PAGE_VALUE }
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
-    await userEvent.type(
+    await typeAndLeave(
       await canvas.findByTestId('text__storybook____trigger'),
       'Go'
     )
-    // A text field saves its value when it loses focus.
-    await userEvent.tab()
 
     await waitFor(async () =>
       expect(await canvas.findByTestId('text__storybook____copy')).toHaveValue(
-        'From another page'
+        OTHER_PAGE_VALUE
       )
     )
   }
@@ -126,7 +133,7 @@ const addressWithOuterConditionalFields: FieldConfig[] = [
           conditionals: [
             {
               type: ConditionalType.SHOW,
-              conditional: field('storybook.residence').isEqualTo('RURAL')
+              conditional: field('storybook.residence').isEqualTo(RURAL)
             }
           ]
         }
@@ -135,19 +142,16 @@ const addressWithOuterConditionalFields: FieldConfig[] = [
   }
 ]
 
-/**
- * The inner form of an address reads the values of the outer form.
- * A street field can show or hide because of a field outside the address.
- */
+/** A street field of an address can show or hide because of a field outside the address. */
 export const AddressFieldReadsOuterForm: Story = {
   parameters: { chromatic: { disableSnapshot: true } },
   args: {
     fields: addressWithOuterConditionalFields,
     initialValues: {
-      'storybook.residence': 'RURAL',
+      'storybook.residence': RURAL,
       'storybook.address': {
         addressType: AddressType.INTERNATIONAL,
-        country: 'ALB'
+        country: INTERNATIONAL_COUNTRY
       }
     }
   },
@@ -163,9 +167,7 @@ export const AddressFieldReadsOuterForm: Story = {
         'text__storybook____residence'
       )
       await userEvent.clear(residenceInput)
-      await userEvent.type(residenceInput, 'URBAN')
-      // A text field saves its value when it loses focus.
-      await userEvent.tab()
+      await typeAndLeave(residenceInput, URBAN)
 
       await waitFor(async () =>
         expect(canvas.queryByText('Village')).not.toBeInTheDocument()
@@ -179,21 +181,19 @@ const codeDefaultValueFields: FieldConfig[] = [
     id: 'storybook.greeting',
     type: FieldType.TEXT,
     label: generateTranslationConfig('Greeting'),
+    // The function is serialised, so it cannot read constants of this file.
     defaultValue: evaluate(
       (_, ctx) => `Hello ${String(ctx.$form['storybook.name'])}`
     )
   }
 ]
 
-/**
- * A `$$code` default value can read a field on another page.
- * The page shows only the greeting. The name is in the form values.
- */
+/** A `$$code` default value can read a field that is not on the page. */
 export const CodeDefaultValueReadsAnotherPage: Story = {
   parameters: { chromatic: { disableSnapshot: true } },
   args: {
     fields: codeDefaultValueFields,
-    initialValues: { 'storybook.name': 'Riku' }
+    initialValues: { 'storybook.name': APPLICANT_NAME }
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -201,7 +201,7 @@ export const CodeDefaultValueReadsAnotherPage: Story = {
     await waitFor(async () =>
       expect(
         await canvas.findByTestId('text__storybook____greeting')
-      ).toHaveValue('Hello Riku')
+      ).toHaveValue(`Hello ${APPLICANT_NAME}`)
     )
   }
 }
@@ -254,17 +254,15 @@ export const SyncedCodeValueGetsStatus: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
-    await userEvent.type(
+    await typeAndLeave(
       await canvas.findByTestId('text__storybook____trigger'),
       'Go'
     )
-    // A text field saves its value when it loses focus.
-    await userEvent.tab()
 
     await waitFor(async () =>
       expect(
         await canvas.findByTestId('text__storybook____status')
-      ).toHaveValue('REGISTERED')
+      ).toHaveValue(EventStatus.enum.REGISTERED)
     )
   }
 }

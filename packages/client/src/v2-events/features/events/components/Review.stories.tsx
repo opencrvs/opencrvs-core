@@ -910,13 +910,11 @@ export const RejectModalWithFormFields: Story = {
   }
 }
 
-/** The date of birth in the declaration. */
 const APPLICANT_DATE_OF_BIRTH = '2025-01-23'
-
-/** A date of birth that the record does not have. */
 const OTHER_DATE_OF_BIRTH = '1999-01-01'
+const REJECT_REASON = 'Missing supporting documents'
+const MISSING_DOCUMENT = 'Birth certificate'
 
-/** Visible only when the declaration that the dialog annotates has this date of birth. */
 const rejectFieldShownByDeclaration: FieldConfig = {
   id: 'missing-document',
   type: FieldType.TEXT,
@@ -930,7 +928,6 @@ const rejectFieldShownByDeclaration: FieldConfig = {
   ]
 }
 
-/** Hidden, because the declaration has a different date of birth. */
 const rejectFieldHiddenByDeclaration: FieldConfig = {
   id: 'other-note',
   type: FieldType.TEXT,
@@ -1000,7 +997,7 @@ export const RejectModalReadsDeclaration: Story = {
       async () => {
         await userEvent.type(
           await canvas.findByTestId('reject-reason'),
-          'Missing supporting documents'
+          REJECT_REASON
         )
         await expect(confirmButton).toBeDisabled()
       }
@@ -1009,7 +1006,7 @@ export const RejectModalReadsDeclaration: Story = {
     await step('The dialog sends the value of the visible field', async () => {
       await userEvent.type(
         await canvas.findByTestId('text__missing-document'),
-        'Birth certificate'
+        MISSING_DOCUMENT
       )
       await userEvent.tab()
       await expect(confirmButton).toBeEnabled()
@@ -1018,8 +1015,8 @@ export const RejectModalReadsDeclaration: Story = {
 
       await waitFor(async () =>
         expect(rejectModalReadsDeclarationClose).toHaveBeenCalledWith({
-          reason: 'Missing supporting documents',
-          values: { 'missing-document': 'Birth certificate' }
+          reason: REJECT_REASON,
+          values: { 'missing-document': MISSING_DOCUMENT }
         })
       )
     })

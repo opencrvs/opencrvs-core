@@ -169,7 +169,8 @@ export const ShowToastOnDuplicateDetectedOnRegisterQuickAction: Story = {
   }
 }
 
-/** A register dialog field that a conditional on the user shows. */
+const REGISTRAR_NOTE = 'Checked the documents'
+
 const registrarNoteField: FieldConfig = {
   id: 'registrar-note',
   type: FieldType.TEXT,
@@ -285,7 +286,7 @@ export const RegisterQuickActionKeepsAnnotationShownByUser: Story = {
       await userEvent.click(await screen.findByText('Register'))
       await userEvent.type(
         await screen.findByTestId('text__registrar-note'),
-        'Checked the documents'
+        REGISTRAR_NOTE
       )
       await userEvent.tab()
       await userEvent.click(
@@ -297,7 +298,7 @@ export const RegisterQuickActionKeepsAnnotationShownByUser: Story = {
       await waitFor(async () =>
         expect(registerRequest).toHaveBeenCalledWith(
           expect.objectContaining({
-            annotation: { 'registrar-note': 'Checked the documents' }
+            annotation: { 'registrar-note': REGISTRAR_NOTE }
           })
         )
       )
