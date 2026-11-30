@@ -11,8 +11,12 @@
 
 import { randomUUID } from 'crypto'
 import { readFile } from 'fs/promises'
+import { isEqual } from 'lodash'
 import * as z from 'zod/v4'
-import { logger, UUID } from '@opencrvs/commons'
+import { fromZodError } from 'zod-validation-error'
+import { IntegrationConfig, logger, UUID } from '@opencrvs/commons'
+import { env } from '@events/environment'
+import { fetchConfig } from '@events/service/config/config'
 import { getClient } from '@events/storage/postgres/events'
 import {
   createSystemClient,
@@ -22,13 +26,6 @@ import {
   SystemClientSource,
   updateDeclaredSystemClient
 } from '@events/storage/postgres/events/system-clients'
-
-/** An integration that the country configuration declares. */
-export interface DeclaredIntegration {
-  name: string
-  clientId: UUID
-  scopes: string[]
-}
 
 const SecretHashFile = z.record(
   UUID,
@@ -88,7 +85,7 @@ export async function readIntegrationSecretHashes(
  * id in the UI. It never changes a row with `source = 'ui'`.
  */
 export async function syncDeclaredIntegrations(
-  declared: DeclaredIntegration[],
+  declared: IntegrationConfig[],
   secretHashes: Map<UUID, string>
 ) {
   const declaredIds = new Set(declared.map(({ clientId }) => clientId))
@@ -144,12 +141,24 @@ export async function syncDeclaredIntegrations(
           continue
         }
 
+        if (
+          row &&
+          row.name === name &&
+          isEqual(row.scopes, scopes) &&
+          row.secretHash === secretHash &&
+          row.status === 'active'
+        ) {
+          // The sync runs again and again, so it writes only what changed
+          continue
+        }
+
         if (row) {
           await updateDeclaredSystemClient(
             clientId,
             { name, scopes, secretHash },
             trx
           )
+          logger.info(`Updated declared integration "${name}" (${clientId})`)
           result.updated.push(clientId)
           continue
         }
@@ -190,4 +199,57 @@ export async function syncDeclaredIntegrations(
 
       return result
     })
+}
+
+/**
+ * Reads the integrations that the country configuration declares. Returns
+ * `null` if the country configuration does not have the route, for example a
+ * country configuration from 2.1.
+ *
+ * If one item is not valid, this throws and the sync changes nothing. Skipping
+ * only that item is not safe: the sync disables each integration that is not in
+ * the list, so a typo would disable an integration that works now.
+ */
+async function fetchDeclaredIntegrations() {
+  const res = await fetchConfig('/config/integrations')
+
+  if (res.status === 404) {
+    return null
+  }
+
+  if (!res.ok) {
+    throw new Error(
+      `Failed to fetch integrations config: ${res.status} ${res.statusText}`
+    )
+  }
+
+  const result = z.array(IntegrationConfig).safeParse(await res.json())
+  if (!result.success) {
+    throw new Error(
+      `GET /config/integrations returned integrations that are not valid. Events does not change any integration. ${fromZodError(result.error, { prefix: null }).message}`
+    )
+  }
+
+  return result.data
+}
+
+/**
+ * Reads the declared integrations and the hash file, and syncs them. Returns
+ * `null` if the country configuration does not have the route.
+ */
+export async function syncIntegrationsFromCountryConfig(
+  secretHashesPath = env.INTEGRATION_SECRET_HASHES_PATH
+) {
+  const declared = await fetchDeclaredIntegrations()
+
+  if (declared === null) {
+    logger.debug(
+      'The country configuration has no GET /config/integrations. Events does not sync integrations.'
+    )
+    return null
+  }
+
+  const secretHashes = await readIntegrationSecretHashes(secretHashesPath)
+
+  return syncDeclaredIntegrations(declared, secretHashes)
 }

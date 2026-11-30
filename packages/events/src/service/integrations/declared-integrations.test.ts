@@ -12,17 +12,25 @@
 import { mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
-import { UUID, encodeScope, getUUID } from '@opencrvs/commons'
+import { http, HttpResponse } from 'msw'
+import {
+  IntegrationConfig,
+  UUID,
+  encodeScope,
+  getUUID
+} from '@opencrvs/commons'
+import { env } from '@events/environment'
 import { getClient } from '@events/storage/postgres/events'
 import {
   createSystemClient,
   SystemClientSource
 } from '@events/storage/postgres/events/system-clients'
+import { mswServer } from '@events/tests/msw'
 import { createTestClient, setupTestCase } from '@events/tests/utils'
 import {
-  DeclaredIntegration,
   readIntegrationSecretHashes,
-  syncDeclaredIntegrations
+  syncDeclaredIntegrations,
+  syncIntegrationsFromCountryConfig
 } from './declared-integrations'
 
 const SECRET = 'BD41kcXXb1qqzp8ghr8fBp2rW1IHKQfPckRA2XZFjjw'
@@ -33,7 +41,9 @@ const OTHER_SECRET_HASH = // printf '%s' 'other-secret' | sha256sum
 
 const importScope = encodeScope({ type: 'record.import' })
 
-function declare(overrides: Partial<DeclaredIntegration> = {}) {
+function declare(
+  overrides: Partial<IntegrationConfig> = {}
+): IntegrationConfig {
   return {
     name: 'MOSIP',
     clientId: getUUID(),
@@ -146,6 +156,21 @@ describe('syncDeclaredIntegrations', () => {
     })
   })
 
+  test('does not write a declared integration that did not change', async () => {
+    const integration = declare()
+    const hashes = new Map([[integration.clientId, SECRET_HASH]])
+    await syncDeclaredIntegrations([integration], hashes)
+
+    const result = await syncDeclaredIntegrations([integration], hashes)
+
+    expect(result).toEqual({
+      created: [],
+      updated: [],
+      disabled: [],
+      skipped: []
+    })
+  })
+
   test('disables a declared integration that leaves the list, and activates it when it comes back', async () => {
     const integration = declare()
     const hashes = new Map([[integration.clientId, SECRET_HASH]])
@@ -210,7 +235,7 @@ describe('syncDeclaredIntegrations', () => {
     ])
 
     expect(results.flatMap((r) => r.created)).toEqual([integration.clientId])
-    expect(results.flatMap((r) => r.updated)).toEqual([integration.clientId])
+    expect(results.flatMap((r) => r.updated)).toEqual([])
   })
 
   test('keeps the rows that a previous system/ready call made', async () => {
@@ -233,6 +258,79 @@ describe('syncDeclaredIntegrations', () => {
     expect(await getRow(clientId)).toMatchObject({
       status: 'active',
       source: SystemClientSource.enum.ui
+    })
+  })
+})
+
+describe('syncIntegrationsFromCountryConfig', () => {
+  function serveIntegrations(response: () => Response) {
+    mswServer.use(
+      http.get(`${env.COUNTRY_CONFIG_URL}/config/integrations`, response)
+    )
+  }
+
+  async function syncOnce(integration: IntegrationConfig) {
+    serveIntegrations(() => HttpResponse.json([integration]))
+    await syncIntegrationsFromCountryConfig(
+      writeHashFile(JSON.stringify({ [integration.clientId]: SECRET_HASH }))
+    )
+  }
+
+  test('gives the new scopes to an integration when the country configuration changes them', async () => {
+    const integration = declare()
+    await syncOnce(integration)
+    const userScope = encodeScope({ type: 'user.read' })
+
+    await syncOnce({ ...integration, scopes: [userScope] })
+
+    expect(await getRow(integration.clientId)).toMatchObject({
+      scopes: [userScope],
+      status: 'active'
+    })
+  })
+
+  test('changes nothing when the country configuration does not have the route', async () => {
+    const integration = declare()
+    await syncOnce(integration)
+    serveIntegrations(() => new HttpResponse(null, { status: 404 }))
+
+    const result = await syncIntegrationsFromCountryConfig(undefined)
+
+    expect(result).toBeNull()
+    expect(await getRow(integration.clientId)).toMatchObject({
+      status: 'active'
+    })
+  })
+
+  test('changes nothing when the country configuration returns an error', async () => {
+    const integration = declare()
+    await syncOnce(integration)
+    serveIntegrations(() => new HttpResponse(null, { status: 500 }))
+
+    await expect(syncIntegrationsFromCountryConfig(undefined)).rejects.toThrow(
+      /500/
+    )
+    expect(await getRow(integration.clientId)).toMatchObject({
+      status: 'active'
+    })
+  })
+
+  test('changes nothing when one declared integration is not valid', async () => {
+    const integration = declare()
+    await syncOnce(integration)
+    serveIntegrations(() =>
+      HttpResponse.json([
+        integration,
+        { ...declare(), scopes: ['type=not-a-scope'] }
+      ])
+    )
+
+    await expect(syncIntegrationsFromCountryConfig(undefined)).rejects.toThrow(
+      /Invalid scope/
+    )
+    expect(await getRow(integration.clientId)).toMatchObject({
+      status: 'active',
+      scopes: [importScope]
     })
   })
 })

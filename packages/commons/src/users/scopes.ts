@@ -473,6 +473,13 @@ export const decodeScope = (encodedScope: EncodedScope) => {
   return result
 }
 
+/** An encoded scope that decodes to a valid `Scope`. */
+export const ValidEncodedScope = EncodedScope.superRefine((scope, ctx) => {
+  if (!decodeScope(scope)) {
+    ctx.addIssue({ code: 'custom', message: `Invalid scope: "${scope}"` })
+  }
+})
+
 /** If a certain scope option is not set, we use the default value. */
 const DEFAULT_SCOPE_OPTIONS: Partial<AllScopeOptions> = {
   placeOfEvent: JurisdictionFilter.enum.all,

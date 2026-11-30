@@ -161,7 +161,7 @@ export async function listSystemClientsForSync(
 ) {
   return trx
     .selectFrom('systemClients')
-    .select(['id', 'source', 'status'])
+    .select(['id', 'name', 'scopes', 'secretHash', 'source', 'status'])
     .where((eb) =>
       eb.or([
         eb('source', '=', SystemClientSource.enum.config),

@@ -34,7 +34,7 @@ import { env } from '@events/environment'
 import { getCoreSigningKey } from '@events/request-signing'
 
 /** Reads a configuration endpoint of country config, signed as core. */
-async function fetchConfig(path: string) {
+export async function fetchConfig(path: string) {
   const url = new URL(path, env.COUNTRY_CONFIG_URL)
   return fetch(url, withCoreSignature(getCoreSigningKey(), url))
 }
