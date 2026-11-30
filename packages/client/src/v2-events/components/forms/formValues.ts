@@ -28,8 +28,8 @@ export interface FormContextValues {
  */
 export function formForConditionals(
   values: ActionUpdate,
-  annotates: ActionUpdate | null,
-  siblingValues: ActionUpdate = {}
+  annotates: FormContextValues['annotates'],
+  siblingValues: FormContextValues['siblingValues'] = {}
 ): FormValues {
   const editedPart = { ...siblingValues, ...values }
 

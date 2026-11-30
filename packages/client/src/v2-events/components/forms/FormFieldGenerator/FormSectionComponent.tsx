@@ -44,8 +44,7 @@ import {
   omitHiddenPaginatedFields,
   HiddenFieldTypes,
   AttachmentPath,
-  FormConfig,
-  ActionUpdate
+  FormConfig
 } from '@opencrvs/commons/client'
 import {
   makeFormFieldIdFormikCompatible,
@@ -160,8 +159,8 @@ function getParentsOfListenerFields(fields: FieldConfig[]) {
 function getVisibleFieldIds(
   formConfig: FormConfig,
   editedValues: EventState,
-  annotates: ActionUpdate | null,
-  siblingValues: ActionUpdate | undefined,
+  annotates: FormContextValues['annotates'],
+  siblingValues: FormContextValues['siblingValues'],
   conditionalContext: FormConditionalContext
 ): string[] {
   const form = omitHiddenPaginatedFields(
@@ -202,8 +201,8 @@ function applyVisibilityTransitions({
   prevForm: EventState
   currentForm: EventState
   fieldValues: Record<string, FieldValue>
-  annotates: ActionUpdate | null
-  siblingValues: ActionUpdate | undefined
+  annotates: FormContextValues['annotates']
+  siblingValues: FormContextValues['siblingValues']
   conditionalContext: FormConditionalContext
   cacheHiddenFieldValue: (key: string, value: FieldValue) => void
   popHiddenFieldValue: (key: string) => FieldValue | undefined

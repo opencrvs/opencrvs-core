@@ -24,6 +24,7 @@ import {
 } from '@opencrvs/commons/client'
 import { resolveSyncedFieldValue } from '@client/v2-events/components/forms/FormFieldGenerator/utils'
 import {
+  FormContextValues,
   formForConditionals,
   mergeFormValues
 } from '@client/v2-events/components/forms/formValues'
@@ -45,7 +46,7 @@ type GetDefaultValue = (
 function resolveFieldValue(
   field: FieldConfig,
   resolvedValues: EventState,
-  annotates: ActionUpdate | null,
+  annotates: FormContextValues['annotates'],
   siblingValues: ActionUpdate,
   getDefaultValue: GetDefaultValue
 ): FieldValue | undefined {
@@ -100,7 +101,7 @@ function resolveFieldValue(
 export function computeInitialValues(
   fields: FieldConfig[],
   values: EventState,
-  annotates: ActionUpdate | null,
+  annotates: FormContextValues['annotates'],
   siblingValues: ActionUpdate,
   conditionalContext: FormConditionalContext,
   getDefaultValue: GetDefaultValue
@@ -154,8 +155,8 @@ export function useFormInitialValues() {
     getInitialValues: (
       pageFields: FieldConfig[],
       editedValues: EventState,
-      annotates: ActionUpdate | null,
-      siblingValues: ActionUpdate | undefined,
+      annotates: FormContextValues['annotates'],
+      siblingValues: FormContextValues['siblingValues'],
       conditionalContext: FormConditionalContext
     ) =>
       computeInitialValues(

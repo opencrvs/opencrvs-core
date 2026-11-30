@@ -21,10 +21,9 @@ import {
   omitHiddenPaginatedFields,
   FormState,
   flattenFormState,
-  IndexMap,
-  ActionUpdate
+  IndexMap
 } from '@opencrvs/commons/client'
-import { formForConditionals } from './formValues'
+import { FormContextValues, formForConditionals } from './formValues'
 
 interface ErrorMessage {
   message: MessageDescriptor
@@ -66,9 +65,9 @@ export function omitHiddenPaginatedFieldsFromDeclaration(
 export function getValidationErrorsForForm(
   fields: FieldConfig[],
   values: EventState,
-  annotates: ActionUpdate | null,
+  annotates: FormContextValues['annotates'],
   conditionalContext: FormConditionalContext,
-  siblingValues?: ActionUpdate
+  siblingValues?: FormContextValues['siblingValues']
 ) {
   const form = formForConditionals(values, annotates, siblingValues)
 
