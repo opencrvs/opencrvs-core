@@ -8,6 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+import { logger } from '@opencrvs/commons'
 import { getPool } from '@events/storage/postgres/events'
 
 /*
@@ -28,6 +29,8 @@ export class ReindexAlreadyRunningError extends Error {
 
 export async function withReindexLock<T>(fn: () => Promise<T>): Promise<T> {
   const connection = await getPool().connect()
+  // If the unlock fails, the connection is probably broken. The pool then destroys it.
+  let destroyConnection = false
   try {
     const { rows } = await connection.query<{ locked: boolean }>(
       'SELECT pg_try_advisory_lock($1) AS locked',
@@ -41,11 +44,18 @@ export async function withReindexLock<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn()
     } finally {
-      await connection.query('SELECT pg_advisory_unlock($1)', [
-        REINDEX_LOCK_KEY
-      ])
+      /*
+       * An unlock error must not replace the error from fn(). If the
+       * connection is closed, Postgres has already released the lock.
+       */
+      await connection
+        .query('SELECT pg_advisory_unlock($1)', [REINDEX_LOCK_KEY])
+        .catch((unlockErr: unknown) => {
+          destroyConnection = true
+          logger.error('Failed to release the reindex lock', unlockErr)
+        })
     }
   } finally {
-    connection.release()
+    connection.release(destroyConnection)
   }
 }

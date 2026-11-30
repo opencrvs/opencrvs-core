@@ -90,6 +90,11 @@ helm upgrade --install opencrvs oci://ghcr.io/opencrvs/opencrvs-services \
             <td>Enable the Elasticsearch reindex post-deploy hook. The hook runs <code>pnpm reindex:prod</code> in the events image, with the same environment and secrets as the events service. If the reindex fails, the hook fails.</td>
         </tr>
         <tr>
+            <td>elasticsearch.reindex_deadline_seconds</td>
+            <td>10800</td>
+            <td>Maximum time of the Elasticsearch reindex hook, including the retries. If the reindex does not complete in this time, the hook fails.</td>
+        </tr>
+        <tr>
             <td>elasticsearch.cronjob.enabled</td>
             <td>false</td>
             <td>Enable elasticsearch reindex cronjob. Required if database restore is configured.</td>

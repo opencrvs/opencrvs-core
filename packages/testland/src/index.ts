@@ -85,7 +85,6 @@ import {
   onRegisterHandler
 } from './api/registration'
 import { coreRequestAuth } from '@opencrvs/toolkit/request-signing'
-import { getCoreApiToken } from '@countryconfig/api/core-api-token'
 import { env } from './environment'
 
 import { workqueueconfigHandler } from './api/workqueue/handler'

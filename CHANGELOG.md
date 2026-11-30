@@ -161,8 +161,8 @@ The reindex now runs in its own process with the same environment and secrets as
 
 These items are removed:
 
-- `GET /internal/reindexing-token` on auth, and `POST /events/reindex` and `GET /events/reindex` on events. They return 404.
-- The `record.reindex` scope. **Remove `record.reindex` from the roles in `src/api/roles/roles.ts`.** If a role holds it, the events service does not start.
+- `GET /internal/reindexing-token` on auth, and `POST /events/reindex` and `GET /events/reindex` on events.
+- The `record.reindex` scope. If a role holds it, the events service does not start. `opencrvs upgrade` removes it for you: the `remove-reindex-scope` codemod removes `record.reindex` from the roles in `src/api/roles/roles.ts`.
 - Core no longer sends records to `POST /reindex` on country config. If your country config uses this route to fill an analytics database, move to the analytics API ([#14270](https://github.com/opencrvs/opencrvs-core/issues/14270)).
 - If you changed `assets/elasticsearch/reindex.sh` or `.github/workflows/reindex.yml`, move your changes to the new job.
 

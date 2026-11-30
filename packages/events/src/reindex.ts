@@ -41,7 +41,10 @@ async function main() {
 
 main()
   .then(async () => {
-    await resetServer()
+    // The reindex is complete, so an error when the connections close must not fail the job.
+    await resetServer().catch((error: unknown) => {
+      logger.error('Failed to close the database connections', error)
+    })
     process.exit(0)
   })
   .catch((error: unknown) => {
