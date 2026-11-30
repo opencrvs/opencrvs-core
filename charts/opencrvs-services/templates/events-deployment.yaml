@@ -27,7 +27,28 @@ spec:
           image: {{ include "opencrvs.image" (dict "root" . "service" .Values.events) }}
           imagePullPolicy: {{ .Values.events.image.pullPolicy | default .Values.platform.imagePullPolicy }}
           env:
-            {{- include "events.env" . | nindent 12 }}
+          {{- include "render-otel-env-vars" (dict "Values" .Values "Release" .Release) }}
+            - name: AUTH_URL
+              value: "http://auth.{{ .Release.Namespace }}.svc.cluster.local:4040"
+            - name: CERT_PUBLIC_KEY_PATH
+              value: /secrets/public-key.pem
+            - name: CORE_REQUEST_SIGNING_KEY_PATH
+              value: /secrets/core-request-signing-key.pem
+            - name: COUNTRY_CONFIG_URL
+              value: "http://countryconfig.{{ .Release.Namespace }}.svc.cluster.local:3040"
+            - name: DOCUMENTS_URL
+              value: "http://documents.{{ .Release.Namespace }}.svc.cluster.local:9050"
+            - name: ES_URL
+              valueFrom:
+                secretKeyRef:
+                  key: SEARCH_ELASTIC_URL
+                  name: {{ .Values.elasticsearch.urls_secret }}
+            - name: EVENTS_POSTGRES_URL
+              valueFrom:
+                secretKeyRef:
+                  key: events_app_db_url
+                  name: {{ .Values.postgres.urls_secret }}
+          {{- include "render-env-vars" (dict "service_name" "events" "Values" .Values) }}
           {{- include "resources-helper" (dict "service_name" "events" "Values" .Values) | indent 10 }}
           {{- include "probes-helper" (dict "service_name" "events" "Values" .Values) | indent 10 }}
           ports:
