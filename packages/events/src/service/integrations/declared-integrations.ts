@@ -82,7 +82,7 @@ export async function readIntegrationSecretHashes(
  *
  * It skips a declared integration and logs an error if the hash file has no
  * hash for it, or if a National System Admin made a row with the same client
- * id in the UI. It never changes a row with `source = 'ui'`.
+ * id in the UI. It never changes a row with `source = 'api'`.
  */
 export async function syncDeclaredIntegrations(
   declared: IntegrationConfig[],

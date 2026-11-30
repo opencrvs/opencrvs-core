@@ -257,7 +257,7 @@ describe('syncDeclaredIntegrations', () => {
 
     expect(await getRow(clientId)).toMatchObject({
       status: 'active',
-      source: SystemClientSource.enum.ui
+      source: SystemClientSource.enum.api
     })
   })
 })

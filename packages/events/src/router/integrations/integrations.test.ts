@@ -62,7 +62,7 @@ describe('integrations', () => {
 
       expect(rows).toHaveLength(1)
       expect(rows[0].name).toBe('DB Check Integration')
-      expect(rows[0].source).toBe(SystemClientSource.enum.ui)
+      expect(rows[0].source).toBe(SystemClientSource.enum.api)
       expect(rows[0].scopes).toEqual([encodeScope({ type: 'record.import' })])
       expect(rows[0].status).toBe('active')
       expect(rows[0].secretHash).toBeTruthy()
@@ -423,7 +423,7 @@ describe('integrations', () => {
         Object.fromEntries(list.map((row) => [row.id, row.source]))
       ).toEqual({
         [id]: SystemClientSource.enum.config,
-        [created.clientId]: SystemClientSource.enum.ui
+        [created.clientId]: SystemClientSource.enum.api
       })
       expect(get.source).toBe(SystemClientSource.enum.config)
     })

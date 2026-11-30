@@ -18,13 +18,14 @@ import Schema from './schema/Database'
 
 /**
  * Who manages a system client. It also tells the type of `secretHash`:
- * - `ui`: `integrations.create` made it. bcrypt. Usually a National System
- *   Admin made it on the Integrations page. A row can also come from the
- *   country config through `/trigger/system/ready`. #14241 removes that route.
+ * - `api`: `integrations.create` made it. bcrypt. Usually a National System
+ *   Admin made it on the Integrations page. A script can also call the API,
+ *   and the country config can call it through `/trigger/system/ready`.
+ *   #14241 removes that route.
  * - `config`: the deployment declared it through the country configuration.
  *   SHA-256 in hex, with no salt.
  */
-export const SystemClientSource = z.enum(['ui', 'config'])
+export const SystemClientSource = z.enum(['api', 'config'])
 
 function json<T>(object: T): RawBuilder<T> {
   return sql`cast (${JSON.stringify(object)} as jsonb)`
