@@ -10,8 +10,11 @@ metadata:
   name: elasticsearch-reindex
   namespace: {{ .Release.Namespace }}
 spec:
-  # A second run fails on the reindex lock, so a retry cannot help. Fail the hook at once.
-  backoffLimit: 0
+  # A retry gets a new lock, because Postgres releases the lock when the failed pod's connection closes.
+  # Retries let the hook survive a country config that is not ready yet, or a short Elasticsearch error.
+  backoffLimit: 2
+  # Without a deadline, a call that does not return keeps the pod running and blocks `helm upgrade`.
+  activeDeadlineSeconds: {{ .Values.elasticsearch.reindex_deadline_seconds | default 10800 }}
   template:
     metadata:
       labels:

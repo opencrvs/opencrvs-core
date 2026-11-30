@@ -85,7 +85,6 @@ import {
   syncLocationStatistics
 } from './analytics/analytics'
 import { getClient } from './analytics/postgres'
-import { env } from './environment'
 import { Event } from './events/utils/types'
 
 export interface ITokenPayload {

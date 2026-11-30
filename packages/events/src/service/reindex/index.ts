@@ -239,11 +239,21 @@ export async function runReindex() {
   } catch (err) {
     logger.error('Reindex failed', err)
     const errorMessage = err instanceof Error ? err.message : String(err)
-    await failReindexingStatus(runId, errorMessage, new Date().toISOString())
+    // An error here must not replace the original error or stop the cleanup.
+    await failReindexingStatus(
+      runId,
+      errorMessage,
+      new Date().toISOString()
+    ).catch((statusErr) => {
+      logger.error('Failed to write the failed reindex status', statusErr)
+    })
     if (!aliasesMoved) {
       await cleanupTemporaryIndices(timestamp, versionedConfigurations)
     }
     throw err
   }
-  await pruneOldReindexingStatusEntries()
+  // The reindex is complete, so an error here must not fail the job.
+  await pruneOldReindexingStatusEntries().catch((pruneErr) => {
+    logger.error('Failed to prune old reindex status entries', pruneErr)
+  })
 }
