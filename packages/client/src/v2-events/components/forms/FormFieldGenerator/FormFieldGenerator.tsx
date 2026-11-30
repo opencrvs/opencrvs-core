@@ -14,6 +14,7 @@ import { Formik, FormikProps, FormikTouched } from 'formik'
 import { noop, pick } from 'lodash'
 import { useIntl } from 'react-intl'
 import {
+  FormConditionalContext,
   buildFormState,
   EventConfig,
   EventState,
@@ -28,7 +29,6 @@ import {
 } from '@opencrvs/commons/client'
 import { getValidationErrorsForForm } from '@client/v2-events/components/forms/validation'
 import { useFormInitialValues } from '@client/v2-events/hooks/useFormInitialValues'
-import { FormConditionalContext } from '@client/v2-events/components/forms/formConditionalContext'
 import {
   makeFormFieldIdsFormikCompatible,
   makeFormikFieldIdsOpenCRVSCompatible

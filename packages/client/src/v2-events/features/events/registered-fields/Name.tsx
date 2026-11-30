@@ -11,6 +11,7 @@
 import React, { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
+  FormConditionalContext,
   alwaysTrue,
   ConditionalType,
   EventConfig,
@@ -28,7 +29,6 @@ import {
 } from '@opencrvs/commons/client'
 import { mergeWithoutNullsOrUndefined } from '@client/v2-events/utils'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
-import { FormConditionalContext } from '@client/v2-events/components/forms/formConditionalContext'
 
 interface Props {
   configuration?: NameField['configuration']

@@ -26,6 +26,7 @@ import {
   TextArea
 } from '@opencrvs/components'
 import {
+  FormConditionalContext,
   EventConfig,
   EventState,
   FieldConfig,
@@ -53,10 +54,6 @@ import { withSuspense } from '@client/v2-events/components/withSuspense'
 import { buttonMessages } from '@client/i18n/messages'
 import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { omitHiddenPaginatedFieldsFromDeclaration } from '@client/v2-events/components/forms/validation'
-import {
-  FormConditionalContext,
-  toActionFormConditionalContext
-} from '@client/v2-events/components/forms/formConditionalContext'
 import { formForConditionals } from '@client/v2-events/components/forms/formValues'
 import { useDialogFormState } from '@client/v2-events/hooks/useDialogFormState'
 import { Output, isEmptyValue } from './Output'
@@ -246,10 +243,9 @@ function FormReview({
   anchor: PlainDate
 }) {
   const intl = useIntl()
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
 
   const visiblePages = formConfig.pages.filter((page) =>
-    isPageVisible(page, { declaration: form }, actionFormContext)
+    isPageVisible(page, { declaration: form }, conditionalContext)
   )
 
   return (
@@ -261,7 +257,7 @@ function FormReview({
               isFieldDisplayedOnReview(
                 field,
                 { declaration: form },
-                actionFormContext
+                conditionalContext
               )
             )
             .map((field) => {
@@ -295,7 +291,7 @@ function FormReview({
                   field,
                   value: form[field.id],
                   form: { declaration: form },
-                  context: actionFormContext
+                  context: conditionalContext
                 })
               ).flatMap(([, errs]) => errs)
 
@@ -491,8 +487,6 @@ function ReviewComponent({
   const hasAnnotationFieldsToShow =
     annotation !== undefined && reviewFields && reviewFields.length > 0
 
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
-
   // Validation removes the values of hidden fields, so the review page does not show them
   const visibleForm = omitHiddenPaginatedFieldsFromDeclaration(
     formConfig,
@@ -507,7 +501,7 @@ function ReviewComponent({
           isFieldDisplayedOnReview(
             field,
             formForConditionals(annotation, visibleForm),
-            actionFormContext
+            conditionalContext
           )
       )
     : []

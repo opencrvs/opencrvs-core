@@ -8,8 +8,8 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { UserConditionalContext } from '@opencrvs/commons/client'
-import { EventlessFormConditionalContext } from '@client/v2-events/components/forms/formConditionalContext'
+import {
+  EventlessFormConditionalContext, UserConditionalContext } from '@opencrvs/commons/client'
 import { testUserTokenClaims } from './test-users'
 
 const { subject, scope, userType, role } = testUserTokenClaims.legacyDefault
@@ -29,5 +29,5 @@ const defaultTestUser: UserConditionalContext = {
 export function generateTestEventlessConditionalContext(
   user: UserConditionalContext = defaultTestUser
 ): EventlessFormConditionalContext {
-  return { user, leafAdminStructureLocationIds: [] }
+  return { user, leafAdminStructureLocationIds: [], eventDocument: null }
 }

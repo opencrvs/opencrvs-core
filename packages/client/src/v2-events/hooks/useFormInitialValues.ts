@@ -11,6 +11,7 @@
 // @TODO: REREAD
 import { get, pick } from 'lodash'
 import {
+  FormConditionalContext,
   ActionUpdate,
   EventState,
   FieldConfig,
@@ -27,10 +28,6 @@ import {
   formForConditionals,
   mergeFormValues
 } from '@client/v2-events/components/forms/formValues'
-import {
-  FormConditionalContext,
-  toActionFormConditionalContext
-} from '@client/v2-events/components/forms/formConditionalContext'
 import { useDefaultValue } from './useDefaultValue'
 
 type GetDefaultValue = (
@@ -127,7 +124,7 @@ export function computeInitialValues(
       !isFieldVisible(
         field,
         formForConditionals(resolvedValues, annotates, siblingValues),
-        toActionFormConditionalContext(conditionalContext)
+        conditionalContext
       )
     ) {
       return resolvedValues

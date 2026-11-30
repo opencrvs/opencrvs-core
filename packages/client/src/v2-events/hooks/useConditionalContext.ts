@@ -11,6 +11,7 @@
 
 import { useMemo } from 'react'
 import {
+  EventlessFormConditionalContext,
   ActionConditionalContext,
   ActionFormConditionalContext,
   EventConfig,
@@ -20,7 +21,6 @@ import {
   UserConditionalContext
 } from '@opencrvs/commons/client'
 import { useAuthentication } from '../../utils/userUtils'
-import { EventlessFormConditionalContext } from '../components/forms/formConditionalContext'
 import { useSuspenseGetLeafAdministrativeAreaIds } from './useAdministrativeAreas'
 
 /**
@@ -46,7 +46,7 @@ export function useEventlessFormConditionalContext(): EventlessFormConditionalCo
     useSuspenseGetLeafAdministrativeAreaIds()
 
   return useMemo(
-    () => ({ user, leafAdminStructureLocationIds }),
+    () => ({ user, leafAdminStructureLocationIds, eventDocument: null }),
     [user, leafAdminStructureLocationIds]
   )
 }

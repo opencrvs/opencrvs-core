@@ -10,6 +10,7 @@
  */
 import { isEmpty, isEqual, isNil, isUndefined, omitBy, pickBy } from 'lodash'
 import {
+  FormConditionalContext,
   ActionUpdate,
   deepDropNulls,
   deepMerge,
@@ -26,10 +27,6 @@ import {
   omitHiddenFields,
   omitHiddenPaginatedFields
 } from '@opencrvs/commons/client'
-import {
-  FormConditionalContext,
-  toActionFormConditionalContext
-} from '@client/v2-events/components/forms/formConditionalContext'
 import { omitHiddenFieldsFromDeclaration } from '@client/v2-events/components/forms/validation'
 import type { CustomMutationKeys } from './customAction'
 
@@ -52,11 +49,7 @@ export function hasFieldChanged(
   previousFormValues: EventState,
   conditionalContext: FormConditionalContext
 ) {
-  const isVisible = isFieldVisible(
-    f,
-    { declaration: form },
-    toActionFormConditionalContext(conditionalContext)
-  )
+  const isVisible = isFieldVisible(f, { declaration: form }, conditionalContext)
 
   const prevValue = previousFormValues[f.id]
   const currValue = form[f.id]
@@ -211,7 +204,6 @@ export function getChangedDeclarationDiff(
   eventConfiguration: EventConfig,
   conditionalContext: FormConditionalContext
 ): EventState {
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
   // Visibility is decided by the form being edited, e.g. the notification form for a notifier
   const visibleForm = omitHiddenFieldsFromDeclaration(
     fields,
@@ -224,7 +216,7 @@ export function getChangedDeclarationDiff(
       isFieldVisible(
         field,
         { declaration: previousFormValues },
-        actionFormContext
+        conditionalContext
       ) && !isDeeplyEmpty(previousFormValues[field.id])
     const isHiddenNow = !(field.id in visibleForm)
     return wasVisibleAndFilled && isHiddenNow
@@ -269,8 +261,6 @@ export function getCleanedDeclarationDiff({
   declarationDiff?: EventState
   conditionalContext: FormConditionalContext
 }): ActionUpdate | undefined {
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
-
   if (isEmpty(submittedDiff)) {
     return submittedDiff
   }
@@ -292,7 +282,7 @@ export function getCleanedDeclarationDiff({
     return omitHiddenPaginatedFields(
       form,
       { declaration: declarationDiff },
-      actionFormContext,
+      conditionalContext,
       true
     ).declaration
   }
@@ -309,7 +299,7 @@ export function getCleanedDeclarationDiff({
     omitHiddenPaginatedFields(
       form,
       { declaration: merged },
-      actionFormContext,
+      conditionalContext,
       true
     ).declaration
 

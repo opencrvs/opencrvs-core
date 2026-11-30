@@ -13,6 +13,7 @@ import React, { useEffect } from 'react'
 import { FormikProps } from 'formik'
 import { cloneDeep, set, get, omit, unset, isNil, pick } from 'lodash'
 import {
+  FormConditionalContext,
   EventState,
   EventConfig,
   FieldConfig,
@@ -44,10 +45,6 @@ import {
 import { useOnlineStatus } from '@client/utils'
 import { useDefaultValue } from '@client/v2-events/hooks/useDefaultValue'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
-import {
-  FormConditionalContext,
-  toActionFormConditionalContext
-} from '@client/v2-events/components/forms/formConditionalContext'
 import {
   formForConditionals,
   mergeFormValues
@@ -163,7 +160,7 @@ function omitHiddenEditedValues(
   const form = omitHiddenPaginatedFields(
     formConfig,
     formForConditionals(editedValues, annotates, siblingValues),
-    toActionFormConditionalContext(conditionalContext)
+    conditionalContext
   )
   const editedPart = annotates ? form.annotation : form.declaration
 
@@ -270,7 +267,6 @@ export function FormSectionComponent({
   siblingValues,
   conditionalContext
 }: AllProps) {
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
   const form = formForConditionals(ocrvsFullForm, annotates, siblingValues)
 
   // Conditionals need to be able to react to whether the user is online or not
@@ -368,7 +364,7 @@ export function FormSectionComponent({
     // A null for a field that is not part of the action (e.g. a correction
     // field in a declare payload) corrupts the event state.
     // JSON leaves out undefined values, so undefined is safe.
-    if (!isFieldVisible(listenerField, fieldForm, actionFormContext)) {
+    if (!isFieldVisible(listenerField, fieldForm, conditionalContext)) {
       set(fieldValues, formikCompatibleListenerFieldPath, undefined)
       return
     }
@@ -547,12 +543,12 @@ export function FormSectionComponent({
   return (
     <section className={className}>
       {pageFields.map((field) => {
-        if (!isFieldVisible(field, form, actionFormContext)) {
+        if (!isFieldVisible(field, form, conditionalContext)) {
           return null
         }
         const formikFieldId = makeFormFieldIdFormikCompatible(field.id)
         const isDisabled =
-          !isFieldEnabled(field, form, actionFormContext) ||
+          !isFieldEnabled(field, form, conditionalContext) ||
           (isCorrection && field.uncorrectable)
 
         return (

@@ -9,15 +9,12 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import {
+  FormConditionalContext,
   EventState,
   isPageVisible,
   PageConfig,
   ActionUpdate
 } from '@opencrvs/commons/client'
-import {
-  FormConditionalContext,
-  toActionFormConditionalContext
-} from '@client/v2-events/components/forms/formConditionalContext'
 import { formForConditionals } from '@client/v2-events/components/forms/formValues'
 
 /**
@@ -51,7 +48,7 @@ export function getFormBackAction({
     isPageVisible(
       page,
       formForConditionals(formData, annotates),
-      toActionFormConditionalContext(conditionalContext)
+      conditionalContext
     )
   )
   const pageIdx = visiblePages.findIndex((p) => p.id === pageId)

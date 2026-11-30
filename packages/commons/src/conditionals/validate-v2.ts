@@ -180,10 +180,60 @@ export function buildActionFormConditionalParameters(
   return {
     ...buildEventIndexConditionalParameters(form, context),
     // TODO: this should not affect all $events. https://github.com/opencrvs/opencrvs-core/issues/14485
-    // A client form without an event reaches this through a cast, so the document can be missing.
-    $event: context.eventDocument
-      ? getEventWithCompleteAcceptedActions(context.eventDocument)
-      : context.eventDocument,
+    $event: getEventWithCompleteAcceptedActions(context.eventDocument),
+    $user: context.user,
+    $leafAdminStructureLocationIds: context.leafAdminStructureLocationIds
+  }
+}
+
+/**
+ * The context for a form that has no event, e.g. the user form or the advanced search form.
+ * `eventDocument` is `null` and not optional. A caller must write it, so the caller cannot forget the event by accident.
+ */
+export type EventlessFormConditionalContext =
+  UserAndLocationsConditionalContext & {
+    eventDocument: null
+    eventConfig?: never
+    eventIndex?: never
+  }
+
+/**
+ * The context for field visibility, field validation and page visibility in any form.
+ * Use `ActionFormConditionalContext` when the form always has an event.
+ */
+export type FormConditionalContext =
+  | ActionFormConditionalContext
+  | EventlessFormConditionalContext
+
+export type EventlessFormConditionalParameters = Omit<
+  EventIndexConditionalParameters,
+  '$status'
+> & {
+  $status: undefined
+  $event: undefined
+  $user: UserConditionalContext
+  $leafAdminStructureLocationIds: Array<{ id: UUID }>
+}
+
+/**
+ * Returns the parameters for the conditionals of a form.
+ * A form without an event has no flags, no status and no `$event`.
+ */
+export function buildFormConditionalParameters(
+  form: FormValues,
+  context: FormConditionalContext
+): ActionFormConditionalParameters | EventlessFormConditionalParameters {
+  if (context.eventDocument !== null) {
+    return buildActionFormConditionalParameters(form, context)
+  }
+
+  return {
+    $form: { ...form.declaration, ...form.annotation },
+    $flags: [],
+    $status: undefined,
+    $now: todayISO(),
+    $online: isOnline(),
+    $event: undefined,
     $user: context.user,
     $leafAdminStructureLocationIds: context.leafAdminStructureLocationIds
   }

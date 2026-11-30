@@ -58,9 +58,9 @@ import { SystemVariables } from '../events/TemplateConfig'
 import { isPlainDate } from '../events/PlainDate'
 import {
   ActionConditionalContext,
-  ActionFormConditionalContext,
+  FormConditionalContext,
   buildActionConditionalParameters,
-  buildActionFormConditionalParameters,
+  buildFormConditionalParameters,
   buildCertificateTemplateConditionalParameters,
   buildEventIndexConditionalParameters,
   CertificateTemplateConditionalContext,
@@ -488,12 +488,9 @@ export function validateValue(schema: JSONSchema, data: unknown) {
 export function isConditionMet(
   conditional: JSONSchema,
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
-  return validate(
-    conditional,
-    buildActionFormConditionalParameters(form, context)
-  )
+  return validate(conditional, buildFormConditionalParameters(form, context))
 }
 
 function getConditionalActionsForField(
@@ -549,7 +546,7 @@ function isFieldConditionMet(
   field: FieldConfig,
   form: FormValues,
   conditionalType: ConditionalType,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
   const hasRule = (field.conditionals ?? []).some(
     (conditional) => conditional.type === conditionalType
@@ -561,7 +558,7 @@ function isFieldConditionMet(
 
   const validConditionals = getConditionalActionsForField(
     field,
-    buildActionFormConditionalParameters(form, context)
+    buildFormConditionalParameters(form, context)
   )
 
   return validConditionals.includes(conditionalType)
@@ -570,7 +567,7 @@ function isFieldConditionMet(
 export function isFieldVisible(
   field: FieldConfig,
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
   return isFieldConditionMet(field, form, ConditionalType.SHOW, context)
 }
@@ -591,7 +588,7 @@ function isFieldEmptyAndNotRequired(field: FieldConfig, form: ActionUpdate) {
 export function isFieldEnabled(
   field: FieldConfig,
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
   return isFieldConditionMet(field, form, ConditionalType.ENABLE, context)
 }
@@ -600,7 +597,7 @@ export function isFieldEnabled(
 export function isFieldDisplayedOnReview(
   field: FieldConfig,
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
   return (
     isFieldVisible(field, form, context) &&
@@ -855,10 +852,10 @@ export function runStructuralValidations({
 }: {
   field: FieldConfig
   form: FormValues
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
   actionType?: ActionType
 }) {
-  const { $form: values } = buildActionFormConditionalParameters(form, context)
+  const { $form: values } = buildFormConditionalParameters(form, context)
   if (
     !isFieldVisible(field, form, context) ||
     isFieldEmptyAndNotRequired(field, values)
@@ -884,7 +881,7 @@ export function runFieldValidations({
   field: FieldConfig
   value: FieldUpdateValue
   form: FormValues
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 }): FormState<Array<{ message: TranslationConfig }>> {
   const field = { config, value }
   if (!isFieldVisible(field.config, form, context)) {
@@ -894,10 +891,7 @@ export function runFieldValidations({
    * The caller must narrow `context.leafAdminStructureLocationIds`, e.g. to the admin scope of the user.
    * A country can have hundreds of thousands of locations. If all of them are in memory, the app becomes slow.
    */
-  const conditionalParameters = buildActionFormConditionalParameters(
-    form,
-    context
-  )
+  const conditionalParameters = buildFormConditionalParameters(form, context)
 
   if (isFieldGroupFieldType(field)) {
     const subfieldErrors: FormState<Array<{ message: TranslationConfig }>> =

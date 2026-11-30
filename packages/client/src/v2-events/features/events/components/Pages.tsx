@@ -13,6 +13,7 @@ import React, { useEffect, useRef } from 'react'
 import { defineMessages, useIntl } from 'react-intl'
 import { omit } from 'lodash'
 import {
+  FormConditionalContext,
   EventState,
   EventConfig,
   isPageVisible,
@@ -29,10 +30,6 @@ import {
 } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { useClearFormModal } from '@client/v2-events/components/ClearFormModal'
 import { useDefaultValue } from '@client/v2-events/hooks/useDefaultValue'
-import {
-  FormConditionalContext,
-  toActionFormConditionalContext
-} from '@client/v2-events/components/forms/formConditionalContext'
 import { formForConditionals } from '@client/v2-events/components/forms/formValues'
 import { useEventFormData } from '../useEventFormData'
 import { VerificationWizard } from './VerificationWizard'
@@ -84,12 +81,11 @@ export function Pages({
   conditionalContext
 }: PagesProps) {
   const intl = useIntl()
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
   const visiblePages = formPages.filter((page) =>
     isPageVisible(
       page,
       formForConditionals(formData, annotates),
-      actionFormContext
+      conditionalContext
     )
   )
 
@@ -114,7 +110,7 @@ export function Pages({
       isPageVisible(
         p,
         formForConditionals(formValues, annotates),
-        actionFormContext
+        conditionalContext
       )
     )
     const currentPageIdx = currentVisiblePages.findIndex((p) => p.id === pageId)

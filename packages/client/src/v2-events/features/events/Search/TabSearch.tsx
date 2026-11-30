@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { Accordion, Icon, Button } from '@opencrvs/components'
 import {
+  FormConditionalContext,
   EventConfig,
   FieldConfig,
   FieldType,
@@ -31,10 +32,6 @@ import { FormFieldGenerator } from '@client/v2-events/components/forms/FormField
 import { filterEmptyValues } from '@client/v2-events/utils'
 import { ROUTES } from '@client/v2-events/routes'
 import { useEventlessFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
-import {
-  FormConditionalContext,
-  toActionFormConditionalContext
-} from '@client/v2-events/components/forms/formConditionalContext'
 import { useDefaultValue } from '@client/v2-events/hooks/useDefaultValue'
 import { useAdminStructure } from '@client/v2-events/hooks/useAdminStructure'
 import { useSearchableFields } from '@client/v2-events/features/events/useEventConfiguration'
@@ -184,11 +181,7 @@ export function TabSearch({
   })
 
   const isSearchFieldVisible = (field: FieldConfig) =>
-    isFieldVisible(
-      field,
-      { declaration: formValues },
-      toActionFormConditionalContext(conditionalContext)
-    )
+    isFieldVisible(field, { declaration: formValues }, conditionalContext)
 
   const prevEventId = useRef(currentEvent.id)
 

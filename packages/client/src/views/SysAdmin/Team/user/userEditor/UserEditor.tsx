@@ -23,6 +23,7 @@ import { useRoles } from '@client/v2-events/hooks/useRoles'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
 import { ROUTES } from '@client/v2-events/routes/routes'
 import {
+  EventlessFormConditionalContext,
   FieldValue,
   FileFieldValue,
   getDeclaration,
@@ -61,7 +62,6 @@ import toast from 'react-hot-toast'
 import { showToast } from '@client/v2-events/features/events/useToastAndRedirect'
 import { messages as notificationMessages } from '@client/i18n/messages/views/notifications'
 import { getFormBackAction } from '@client/v2-events/layouts/form/FormBackAction'
-import { EventlessFormConditionalContext } from '@client/v2-events/components/forms/formConditionalContext'
 import { useUser } from '@client/v2-events/hooks/useConditionalContext'
 import { useUserEditConfig } from '@client/hooks/useUserEditConfig'
 import { useUserFormState } from './useUserFormState'
@@ -74,7 +74,10 @@ import { useUserEditorRoutes } from './useUserEditorRoutes'
 function useUserEditorConditionalContext(): EventlessFormConditionalContext {
   const user = useUser()
 
-  return useMemo(() => ({ user, leafAdminStructureLocationIds: [] }), [user])
+  return useMemo(
+    () => ({ user, leafAdminStructureLocationIds: [], eventDocument: null }),
+    [user]
+  )
 }
 
 const Container = styled.div`

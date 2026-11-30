@@ -11,6 +11,7 @@
 // @TODO: REREAD
 import { MessageDescriptor } from 'react-intl'
 import {
+  FormConditionalContext,
   FieldConfig,
   EventState,
   isPageVisible,
@@ -25,10 +26,6 @@ import {
   ActionUpdate
 } from '@opencrvs/commons/client'
 import { formForConditionals } from './formValues'
-import {
-  FormConditionalContext,
-  toActionFormConditionalContext
-} from './formConditionalContext'
 
 interface ErrorMessage {
   message: MessageDescriptor
@@ -42,11 +39,7 @@ export function omitHiddenFieldsFromDeclaration(
   declaration: EventState,
   conditionalContext: FormConditionalContext
 ): EventState {
-  const form = omitHiddenFields(
-    fields,
-    { declaration },
-    toActionFormConditionalContext(conditionalContext)
-  )
+  const form = omitHiddenFields(fields, { declaration }, conditionalContext)
   // omitHiddenFields only removes values, so the values keep their type
   return form.declaration as EventState
 }
@@ -60,7 +53,7 @@ export function omitHiddenPaginatedFieldsFromDeclaration(
   const form = omitHiddenPaginatedFields(
     formConfig,
     { declaration },
-    toActionFormConditionalContext(conditionalContext)
+    conditionalContext
   )
   // omitHiddenPaginatedFields only removes values, so the values keep their type
   return form.declaration as EventState
@@ -79,7 +72,6 @@ export function getValidationErrorsForForm(
   siblingValues?: ActionUpdate
 ) {
   const form = formForConditionals(values, annotates, siblingValues)
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
 
   return fields.reduce((errorsForAllFields: IntlErrors, field) => {
     if (flattenFormState(errorsForAllFields[field.id] ?? []).length > 0) {
@@ -92,7 +84,7 @@ export function getValidationErrorsForForm(
         field,
         value: values[field.id],
         form,
-        context: actionFormContext
+        context: conditionalContext
       })
     }
   }, {})
@@ -103,8 +95,6 @@ export function getStructuralValidationErrorsForForm(
   values: EventState,
   conditionalContext: FormConditionalContext
 ) {
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
-
   return fields.reduce((errorsForAllFields: IntlErrors, field) => {
     if (flattenFormState(errorsForAllFields[field.id] ?? []).length > 0) {
       return errorsForAllFields
@@ -115,7 +105,7 @@ export function getStructuralValidationErrorsForForm(
       [field.id]: runStructuralValidations({
         field,
         form: { declaration: values },
-        context: actionFormContext
+        context: conditionalContext
       })
     }
   }, {})
@@ -137,14 +127,13 @@ export function validationErrorsInActionFormExist({
   annotation?: EventState
   reviewFields?: FieldConfig[]
 }): boolean {
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
   const formValues = formForConditionals(form, annotates)
 
   // Do not validate hidden fields
   const visibleFormValues = omitHiddenPaginatedFields(
     formConfig,
     formValues,
-    actionFormContext
+    conditionalContext
   )
   // The function only removes values, so the values keep the type of `form`.
   const formWithoutHiddenFields = ((annotates
@@ -155,11 +144,11 @@ export function validationErrorsInActionFormExist({
   const visibleAnnotationFields = (omitHiddenFields(
     reviewFields,
     { declaration: formWithoutHiddenFields, annotation: annotation ?? {} },
-    actionFormContext
+    conditionalContext
   ).annotation ?? {}) as EventState
 
   const hasValidationErrors = formConfig.pages
-    .filter((page) => isPageVisible(page, formValues, actionFormContext))
+    .filter((page) => isPageVisible(page, formValues, conditionalContext))
     .some((page) => {
       const formErrors = getValidationErrorsForForm(
         page.fields,

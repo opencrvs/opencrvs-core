@@ -13,6 +13,7 @@ import { isArray, isNil, isPlainObject, isString } from 'lodash'
 import { parse as parseQuery, stringify } from 'qs'
 import { validate as validateEmail } from 'email-validator'
 import {
+  FormConditionalContext,
   EventConfig,
   FieldConfig,
   AdministrativeAreas,
@@ -58,7 +59,6 @@ import {
   getStructuralValidationErrorsForForm
 } from '@client/v2-events/components/forms/validation'
 import { toLocationId } from '@client/v2-events/utils'
-import { FormConditionalContext } from '@client/v2-events/components/forms/formConditionalContext'
 import { statusOptions, timePeriodOptions } from './EventMetadataSearchOptions'
 
 function isNameFieldValue(value: unknown): value is NameFieldValue {

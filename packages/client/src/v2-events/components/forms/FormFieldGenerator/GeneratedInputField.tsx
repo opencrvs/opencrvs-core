@@ -17,6 +17,7 @@ import { get, omit } from 'lodash'
 import styled, { keyframes } from 'styled-components'
 import { useField, useFormikContext } from 'formik'
 import {
+  FormConditionalContext,
   EventState,
   FieldConfig,
   FieldValue,
@@ -82,7 +83,6 @@ import {
   todayISO,
   AttachmentPath,
   EventDocument,
-  ActionFormConditionalContext,
   ActionUpdate,
   FormValues
 } from '@opencrvs/commons/client'
@@ -131,11 +131,6 @@ import { Hidden } from '@client/v2-events/features/events/registered-fields/Hidd
 import { TextArea } from '@client/v2-events/features/events/registered-fields/TextArea'
 import { Autocomplete } from '@client/v2-events/features/events/registered-fields/Autocomplete'
 import { liveAnchorDate } from '@client/v2-events/utils'
-import {
-  FormConditionalContext,
-  findEventDocument,
-  toActionFormConditionalContext
-} from '@client/v2-events/components/forms/formConditionalContext'
 import {
   formForConditionals,
   mergeFormValues
@@ -222,7 +217,7 @@ function requireAttachmentPath(
  * rather than merely empty.
  */
 function requireEvent(
-  event: EventDocument | undefined,
+  event: EventDocument | null,
   fieldId: string
 ): EventDocument {
   if (!event) {
@@ -237,7 +232,7 @@ function requireEvent(
 function resolveOptions(
   options: SelectOption[],
   form: FormValues,
-  actionFormContext: ActionFormConditionalContext
+  conditionalContext: FormConditionalContext
 ) {
   return options
     .filter((option) => {
@@ -248,7 +243,7 @@ function resolveOptions(
         return true
       }
       return showConditionals.some((c) =>
-        isConditionMet(c.conditional, form, actionFormContext)
+        isConditionMet(c.conditional, form, conditionalContext)
       )
     })
     .map(({ conditionals, ...option }) => {
@@ -259,7 +254,7 @@ function resolveOptions(
         return option
       }
       const isEnabled = enableConditionals.some((c) =>
-        isConditionMet(c.conditional, form, actionFormContext)
+        isConditionMet(c.conditional, form, conditionalContext)
       )
       return { ...option, disabled: !isEnabled }
     })
@@ -288,7 +283,6 @@ export const GeneratedInputField = <T extends FieldConfig>(
   const form = formForConditionals(ocrvsFullForm, annotates, siblingValues)
   // The inner form of a field, e.g. a name or an address, reads the values around the field.
   const innerFormSiblingValues = { ...siblingValues, ...ocrvsFullForm }
-  const actionFormContext = toActionFormConditionalContext(conditionalContext)
   const intl = useIntl()
   const [input, meta] = useField<FieldValue>(name)
   const { touched: allTouched } = useFormikContext<EventState>()
@@ -335,7 +329,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
     return liveAnchorDate({
       dateOfEvent: eventConfig?.dateOfEvent,
       form: mergeFormValues(form),
-      createdAt: findEventDocument(conditionalContext)?.createdAt ?? todayISO()
+      createdAt: conditionalContext.eventDocument?.createdAt ?? todayISO()
     })
   }
 
@@ -402,7 +396,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
             !isFieldVisible(
               subfield,
               formForConditionals(groupScope, annotates, siblingValues),
-              actionFormContext
+              conditionalContext
             )
           ) {
             return null
@@ -660,7 +654,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
     const resolvedOptions = resolveOptions(
       field.config.options,
       form,
-      actionFormContext
+      conditionalContext
     )
     return (
       <InputField {...inputFieldProps}>
@@ -753,7 +747,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
     const resolvedOptions = resolveOptions(
       field.config.options,
       form,
-      actionFormContext
+      conditionalContext
     )
 
     return (
@@ -778,7 +772,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
               : country
           }),
           form,
-          actionFormContext
+          conditionalContext
         )
       : undefined
 
@@ -806,7 +800,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
     const resolvedOptions = resolveOptions(
       field.config.options,
       form,
-      actionFormContext
+      conditionalContext
     )
     return (
       <InputField {...inputFieldProps}>
@@ -920,7 +914,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
     const resolvedOptions = resolveOptions(
       field.config.options,
       form,
-      actionFormContext
+      conditionalContext
     )
     return (
       <InputField {...inputFieldProps}>
@@ -956,7 +950,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
       <AlphaPrintButton.Input
         buttonLabel={field.config.configuration.buttonLabel}
         disabled={disabled}
-        event={requireEvent(findEventDocument(conditionalContext), name)}
+        event={requireEvent(conditionalContext.eventDocument, name)}
         id={name}
         template={field.config.configuration.template}
         onChange={(val) => onFieldValueChange(name, val)}

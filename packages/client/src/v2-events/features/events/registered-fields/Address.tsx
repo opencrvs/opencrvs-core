@@ -12,6 +12,7 @@ import React from 'react'
 import { IntlShape } from 'react-intl'
 import { useSelector } from 'react-redux'
 import {
+  FormConditionalContext,
   EventState,
   AddressFieldUpdateValue,
   and,
@@ -38,10 +39,6 @@ import {
   ActionUpdate
 } from '@opencrvs/commons/client'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
-import {
-  FormConditionalContext,
-  toActionFormConditionalContext
-} from '@client/v2-events/components/forms/formConditionalContext'
 import { Output } from '@client/v2-events/features/events/components/Output'
 import { getFormDataStringifier } from '@client/v2-events/hooks/useFormDataStringifier'
 import { getOfflineData } from '@client/offline/selectors'
@@ -636,9 +633,7 @@ function AddressOutput({
   anchor: PlainDate
 }) {
   // The conditionals of the address subfields read only the address value, so they need no event
-  const conditionalContext = toActionFormConditionalContext(
-    useEventlessFormConditionalContext()
-  )
+  const conditionalContext = useEventlessFormConditionalContext()
   const { getAdministrativeAreas } = useAdministrativeAreas()
   const administrativeAreas = getAdministrativeAreas.useSuspenseQuery()
   const { config } = useSelector(getOfflineData)

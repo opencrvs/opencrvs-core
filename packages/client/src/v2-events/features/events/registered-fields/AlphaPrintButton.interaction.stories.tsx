@@ -16,6 +16,7 @@ import styled from 'styled-components'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import superjson from 'superjson'
 import {
+  FormConditionalContext,
   ActionType,
   and,
   ConditionalType,
@@ -35,7 +36,6 @@ import { FormFieldGenerator } from '@client/v2-events/components/forms/FormField
 import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
 import { createTemporaryId } from '@client/v2-events/utils'
 
-import { FormConditionalContext } from '@client/v2-events/components/forms/formConditionalContext'
 import { tennisClubMembershipEventDocument } from '../fixtures'
 import { getTestValidatorContext } from '../../../../../.storybook/decorators'
 

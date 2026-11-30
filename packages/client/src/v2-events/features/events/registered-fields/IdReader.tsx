@@ -11,6 +11,7 @@
 import React from 'react'
 import styled from 'styled-components'
 import {
+  FormConditionalContext,
   EventState,
   IdReaderField,
   IdReaderFieldValue,
@@ -18,7 +19,6 @@ import {
   isQrReaderFieldType,
   ActionUpdate
 } from '@opencrvs/commons/client'
-import { FormConditionalContext } from '@client/v2-events/components/forms/formConditionalContext'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 
 const SubComponentStack = styled.div`
