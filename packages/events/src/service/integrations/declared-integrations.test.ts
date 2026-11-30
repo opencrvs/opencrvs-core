@@ -70,14 +70,14 @@ function writeHashFile(content: string) {
 }
 
 describe('readIntegrationSecretHashes', () => {
-  test('returns no hashes when no path is set', async () => {
-    expect(await readIntegrationSecretHashes(undefined)).toEqual(new Map())
+  test('returns null when no path is set', async () => {
+    expect(await readIntegrationSecretHashes(undefined)).toBeNull()
   })
 
-  test('returns no hashes when the file does not exist', async () => {
+  test('returns null when the file does not exist', async () => {
     const filePath = path.join(tmpdir(), `missing-${getUUID()}.json`)
 
-    expect(await readIntegrationSecretHashes(filePath)).toEqual(new Map())
+    expect(await readIntegrationSecretHashes(filePath)).toBeNull()
   })
 
   test('returns the hash of each client id in the file', async () => {
@@ -187,6 +187,55 @@ describe('syncDeclaredIntegrations', () => {
 
     expect(await getRow(integration.clientId)).toMatchObject({
       status: 'active'
+    })
+  })
+
+  test('disables a declared integration when the hash file no longer has its hash, and activates it when the hash comes back', async () => {
+    const { user } = await setupTestCase()
+    const client = createTestClient(user, [])
+    const integration = declare()
+    const hashes = new Map([[integration.clientId, SECRET_HASH]])
+    await syncDeclaredIntegrations([integration], hashes)
+
+    const revoked = await syncDeclaredIntegrations([integration], new Map())
+
+    expect(revoked.disabled).toEqual([integration.clientId])
+    expect(await getRow(integration.clientId)).toMatchObject({
+      status: 'disabled',
+      secretHash: SECRET_HASH
+    })
+    const authenticated = await client.integrations.authenticate({
+      client_id: integration.clientId,
+      client_secret: SECRET
+    })
+    expect(authenticated.status).toBe('disabled')
+
+    const restored = await syncDeclaredIntegrations([integration], hashes)
+
+    expect(restored.updated).toEqual([integration.clientId])
+    expect(await getRow(integration.clientId)).toMatchObject({
+      status: 'active'
+    })
+  })
+
+  test('does not disable a declared integration when events cannot read the hash file', async () => {
+    const integration = declare()
+    await syncDeclaredIntegrations(
+      [integration],
+      new Map([[integration.clientId, SECRET_HASH]])
+    )
+
+    const result = await syncDeclaredIntegrations([integration], null)
+
+    expect(result).toEqual({
+      created: [],
+      updated: [],
+      disabled: [],
+      skipped: [integration.clientId]
+    })
+    expect(await getRow(integration.clientId)).toMatchObject({
+      status: 'active',
+      secretHash: SECRET_HASH
     })
   })
 

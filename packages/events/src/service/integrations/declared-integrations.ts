@@ -40,18 +40,19 @@ function isFileNotFound(error: unknown) {
  * Reads the file that maps the client id of each declared integration to the
  * SHA-256 hash of its secret.
  *
- * A deployment from 2.1 has no such file. Then this returns an empty map, so
- * events still starts and the sync makes no declared integration. A file that
- * exists but is not valid is a fault in the deployment, so this throws.
+ * A deployment from 2.1 has no such file. Then this returns `null`, so events
+ * still starts, and the sync makes no declared integration and disables none.
+ * A file that exists but is not valid is a fault in the deployment, so this
+ * throws.
  */
 export async function readIntegrationSecretHashes(
   filePath: string | undefined
-): Promise<Map<UUID, string>> {
+): Promise<Map<UUID, string> | null> {
   if (!filePath) {
     logger.warn(
       'INTEGRATION_SECRET_HASHES_PATH is not set. Events cannot make the integrations that the country configuration declares.'
     )
-    return new Map()
+    return null
   }
 
   let content: string
@@ -62,7 +63,7 @@ export async function readIntegrationSecretHashes(
       logger.warn(
         `The integration secret hash file ${filePath} does not exist. Events cannot make the integrations that the country configuration declares.`
       )
-      return new Map()
+      return null
     }
     throw error
   }
@@ -79,10 +80,16 @@ export async function readIntegrationSecretHashes(
  *   hash, and activate the row again if a previous sync disabled it.
  * - A row with `source = 'config'` that is not declared: disable it. Do not
  *   delete it, because the audit log refers to it.
- *
  * - A declared integration with a row that `/trigger/system/ready` made
  *   (`source = 'api'` and no `created_by`): take over the row. Set
  *   `source = 'config'` and replace the bcrypt hash with the SHA-256 hash.
+ * - A declared integration with a row with `source = 'config'`, but the hash
+ *   file has no hash for it: disable the row, so that a revoked secret stops
+ *   working. When the file has the hash again, activate the row again.
+ *
+ * `secretHashes` is `null` if events could not read the hash file. Then the
+ * sync does not disable a row because it has no hash. A deployment that lost
+ * the file must not disable every integration.
  *
  * It skips a declared integration and logs an error if the hash file has no
  * hash for it, or if a National System Admin made a row with the same client
@@ -90,11 +97,11 @@ export async function readIntegrationSecretHashes(
  */
 export async function syncDeclaredIntegrations(
   declared: IntegrationConfig[],
-  secretHashes: Map<UUID, string>
+  secretHashes: Map<UUID, string> | null
 ) {
   const declaredIds = new Set(declared.map(({ clientId }) => clientId))
 
-  for (const clientId of secretHashes.keys()) {
+  for (const clientId of secretHashes?.keys() ?? []) {
     if (!declaredIds.has(clientId)) {
       logger.warn(
         `The integration secret hash file has a hash for client id ${clientId}, but the country configuration does not declare it. Events ignores the hash.`
@@ -126,8 +133,21 @@ export async function syncDeclaredIntegrations(
         }
         seen.add(clientId)
 
-        const secretHash = secretHashes.get(clientId)
+        const secretHash = secretHashes?.get(clientId)
         const row = rowsById.get(clientId)
+
+        if (
+          !secretHash &&
+          secretHashes !== null &&
+          row?.source === SystemClientSource.enum.config &&
+          row.status === 'active'
+        ) {
+          logger.error(
+            `The integration secret hash file has no hash for integration "${name}" (client id ${clientId}). Events disables it, so that its old secret does not work.`
+          )
+          result.disabled.push(clientId)
+          continue
+        }
 
         if (!secretHash) {
           logger.error(
@@ -194,7 +214,7 @@ export async function syncDeclaredIntegrations(
         result.created.push(clientId)
       }
 
-      result.disabled = rows
+      const undeclared = rows
         .filter(
           (row) =>
             row.source === SystemClientSource.enum.config &&
@@ -202,13 +222,15 @@ export async function syncDeclaredIntegrations(
             !declaredIds.has(row.id)
         )
         .map((row) => row.id)
-      await disableSystemClients(result.disabled, trx)
 
-      for (const id of result.disabled) {
+      for (const id of undeclared) {
         logger.info(
           `Disabled integration ${id}, because the country configuration does not declare it any more`
         )
       }
+
+      result.disabled.push(...undeclared)
+      await disableSystemClients(result.disabled, trx)
 
       return result
     })
