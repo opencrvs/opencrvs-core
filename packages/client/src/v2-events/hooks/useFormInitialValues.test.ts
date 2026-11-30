@@ -199,9 +199,13 @@ describe('computeInitialValues', () => {
     }
     const formValues = { pet: { name: 'Rex' } } as EventState
 
+    // 1. Previously computing initial values mutated formValues.
     const result = run([pet], formValues)
 
+    // 2. ensure the returned result gets the formValues.
     expect(result).toEqual({ pet: { name: 'Rex', species: 'dog' } })
+
+    // 3. ensure object was not ,mutated.
     expect(formValues).toEqual({ pet: { name: 'Rex' } })
   })
 })
