@@ -10,14 +10,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import {
-  fireEvent,
-  within,
-  expect,
-  fn,
-  userEvent,
-  waitFor
-} from 'storybook/test'
+import { within, expect, fn, userEvent, waitFor } from 'storybook/test'
 import React from 'react'
 import superjson from 'superjson'
 import { noop } from 'lodash'
@@ -917,6 +910,12 @@ export const RejectModalWithFormFields: Story = {
   }
 }
 
+/** The date of birth in the declaration. */
+const APPLICANT_DATE_OF_BIRTH = '2025-01-23'
+
+/** A date of birth that the record does not have. */
+const OTHER_DATE_OF_BIRTH = '1999-01-01'
+
 /** Visible only when the declaration that the dialog annotates has this date of birth. */
 const rejectFieldShownByDeclaration: FieldConfig = {
   id: 'missing-document',
@@ -926,7 +925,7 @@ const rejectFieldShownByDeclaration: FieldConfig = {
   conditionals: [
     {
       type: ConditionalType.SHOW,
-      conditional: field('applicant.dob').isEqualTo('2025-01-23')
+      conditional: field('applicant.dob').isEqualTo(APPLICANT_DATE_OF_BIRTH)
     }
   ]
 }
@@ -939,7 +938,7 @@ const rejectFieldHiddenByDeclaration: FieldConfig = {
   conditionals: [
     {
       type: ConditionalType.SHOW,
-      conditional: field('applicant.dob').isEqualTo('1999-01-01')
+      conditional: field('applicant.dob').isEqualTo(OTHER_DATE_OF_BIRTH)
     }
   ]
 }
@@ -961,7 +960,7 @@ const rejectDialogEvent = generateEventDocument({
     { type: ActionType.CREATE },
     {
       type: ActionType.DECLARE,
-      declarationOverrides: { 'applicant.dob': '2025-01-23' }
+      declarationOverrides: { 'applicant.dob': APPLICANT_DATE_OF_BIRTH }
     }
   ]
 })

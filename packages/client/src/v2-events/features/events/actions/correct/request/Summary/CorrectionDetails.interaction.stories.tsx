@@ -10,7 +10,7 @@
  */
 import React from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, within } from 'storybook/test'
+import { within } from 'storybook/test'
 import {
   ActionType,
   field,
@@ -23,6 +23,9 @@ import {
 } from '@opencrvs/commons/client'
 import { getTestValidatorContext } from '../../../../../../../../.storybook/decorators'
 import { CorrectionDetails } from './CorrectionDetails'
+
+/** The date of birth in the declaration of the record. */
+const APPLICANT_DATE_OF_BIRTH = '2025-01-23'
 
 /** A correction page that shows only when the declaration has this date of birth. */
 const configWithDeclarationDependentCorrectionPage = generateEventConfig({
@@ -45,7 +48,9 @@ const configWithDeclarationDependentCorrectionPage = generateEventConfig({
             id: 'correction-date-of-birth',
             type: PageTypes.enum.FORM,
             title: generateTranslationConfig('Date of birth'),
-            conditional: field('applicant.dob').isEqualTo('2025-01-23'),
+            conditional: field('applicant.dob').isEqualTo(
+              APPLICANT_DATE_OF_BIRTH
+            ),
             fields: [
               {
                 id: 'correction.dob-note',
@@ -66,7 +71,7 @@ const eventDocument = generateEventDocument({
     { type: ActionType.CREATE },
     {
       type: ActionType.DECLARE,
-      declarationOverrides: { 'applicant.dob': '2025-01-23' }
+      declarationOverrides: { 'applicant.dob': APPLICANT_DATE_OF_BIRTH }
     }
   ]
 })

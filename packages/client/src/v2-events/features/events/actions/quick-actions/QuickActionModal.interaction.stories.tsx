@@ -24,6 +24,9 @@ import {
 } from '@opencrvs/commons/client'
 import { useQuickActionModal } from './useQuickActionModal'
 
+/** The date of birth in the declaration of the record. */
+const APPLICANT_DATE_OF_BIRTH = '2025-01-23'
+
 /** Visible only when the declaration that the dialog annotates has this date of birth. */
 const fieldShownByDeclaration: FieldConfig = {
   id: 'missing-document',
@@ -33,7 +36,7 @@ const fieldShownByDeclaration: FieldConfig = {
   conditionals: [
     {
       type: ConditionalType.SHOW,
-      conditional: field('applicant.dob').isEqualTo('2025-01-23')
+      conditional: field('applicant.dob').isEqualTo(APPLICANT_DATE_OF_BIRTH)
     }
   ]
 }
@@ -62,7 +65,7 @@ const eventDocument = generateEventDocument({
     { type: ActionType.CREATE },
     {
       type: ActionType.DECLARE,
-      declarationOverrides: { 'applicant.dob': '2025-01-23' }
+      declarationOverrides: { 'applicant.dob': APPLICANT_DATE_OF_BIRTH }
     }
   ]
 })
@@ -98,7 +101,7 @@ type Story = StoryObj<typeof RegisterQuickAction>
 
 /**
  * The fields of a quick action dialog annotate the declaration.
- * The validation that enables the confirm button must also read the declaration.
+ * The validation that enables the confirm button must also have declaration in context. Previously only annotation was available.
  */
 export const ValidatesAgainstDeclaration: Story = {
   parameters: {

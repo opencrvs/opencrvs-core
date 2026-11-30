@@ -196,8 +196,6 @@ const eventConfigWithRegistrarNote = generateEventConfig({
 
 const registrarId = testDataGenerator().user.id.localRegistrar
 
-// A declared record, assigned to and downloaded by the local registrar, so the
-// "Register" quick action is available.
 const eventWithRegistrarNote = generateEventDocument({
   configuration: eventConfigWithRegistrarNote,
   actions: [
@@ -217,7 +215,7 @@ const eventWithRegistrarNote = generateEventDocument({
 const registerRequest = fn()
 
 /**
- * Before the action is sent, the client removes the values of hidden annotation fields.
+ * Before the action is sent, the client removes the values of hidden annotation fields. Previously user was not passed.
  * That check must know the user and the event, so a field that the user's role shows keeps its value.
  */
 export const RegisterQuickActionKeepsAnnotationShownByUser: Story = {

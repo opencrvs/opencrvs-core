@@ -680,7 +680,9 @@ const registerDialogEmailCheckField = {
   conditionals: [
     {
       type: ConditionalType.SHOW,
-      conditional: field('applicant.email').isEqualTo('foo@bar.fi')
+      conditional: field('applicant.email').isEqualTo(
+        declaration['applicant.email']
+      )
     }
   ]
 }
@@ -760,9 +762,9 @@ export const RegisteredWithDialogFieldShownByDeclaration: Story = {
   }
 }
 
-const CONFIRM_EMAIL_ACTION = 'ConfirmEmail'
+const CONFIRM_EMAIL_ACTION = 'CONFIRM_EMAIL'
 
-/** A custom action whose dialog field shows only when the declaration has this email. */
+/** A custom action whose dialog field shows only when the declaration has the specific email. */
 const eventConfigurationWithConditionalCustomAction = generateEventConfig({
   id: 'history-custom-action-test',
   fields: [
@@ -814,8 +816,8 @@ const eventWithConditionalCustomAnnotation = {
 }
 
 /**
+ * Previously dialog fields reads only the annotation for the context.
  * The history shows the dialog values of a custom action that the declaration makes visible.
- * The visibility of the dialog fields reads the declaration and the annotation.
  */
 export const CustomActionWithDialogFieldShownByDeclaration: Story = {
   args: {
