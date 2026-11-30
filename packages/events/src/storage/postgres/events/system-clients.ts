@@ -162,7 +162,15 @@ export async function listSystemClientsForSync(
 ) {
   return trx
     .selectFrom('systemClients')
-    .select(['id', 'name', 'scopes', 'secretHash', 'source', 'status'])
+    .select([
+      'id',
+      'name',
+      'scopes',
+      'secretHash',
+      'source',
+      'status',
+      'createdBy'
+    ])
     .where((eb) =>
       eb.or([
         eb('source', '=', SystemClientSource.enum.config),
@@ -173,6 +181,14 @@ export async function listSystemClientsForSync(
     .execute()
 }
 
+/**
+ * Writes the name, the scopes and the SHA-256 hash from the hash file. It also
+ * sets `source = 'config'` and removes the bcrypt salt, so that the sync can
+ * take over a row that `/trigger/system/ready` made. `authenticate` selects the
+ * hash method from `source`. Thus, this one update changes both the hash and
+ * `source`. If an update changed only one of them, the integration could not
+ * log in.
+ */
 export async function updateDeclaredSystemClient(
   id: UUID,
   data: { name: string; scopes: string[]; secretHash: string },
@@ -184,6 +200,8 @@ export async function updateDeclaredSystemClient(
       name: data.name,
       scopes: json(data.scopes),
       secretHash: data.secretHash,
+      salt: null,
+      source: SystemClientSource.enum.config,
       status: 'active'
     })
     .where('id', '=', id)

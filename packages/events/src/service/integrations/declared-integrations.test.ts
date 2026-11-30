@@ -260,6 +260,47 @@ describe('syncDeclaredIntegrations', () => {
       source: SystemClientSource.enum.api
     })
   })
+
+  test('takes over a row that system/ready made when the country configuration declares its client id', async () => {
+    const { user } = await setupTestCase()
+    const systemClient = createTestClient(user, [
+      encodeScope({ type: 'integration.create' })
+    ])
+    const integration = declare()
+    // The country configuration calls integrations.create with a system
+    // token and a pre-shared client id, so the row has no creator
+    await createSystemClient({
+      id: integration.clientId,
+      name: 'Legacy MOSIP',
+      scopes: [],
+      createdBy: null,
+      secretHash: '$2a$10$legacy',
+      salt: '$2a$10$',
+      shaSecret: getUUID()
+    })
+
+    const result = await syncDeclaredIntegrations(
+      [integration],
+      new Map([[integration.clientId, SECRET_HASH]])
+    )
+
+    expect(result.updated).toEqual([integration.clientId])
+    expect(await getRow(integration.clientId)).toMatchObject({
+      name: 'MOSIP',
+      scopes: [importScope],
+      status: 'active',
+      source: SystemClientSource.enum.config,
+      secretHash: SECRET_HASH,
+      salt: null,
+      createdBy: null
+    })
+
+    const authenticated = await systemClient.integrations.authenticate({
+      client_id: integration.clientId,
+      client_secret: SECRET
+    })
+    expect(authenticated.scope).toEqual([importScope])
+  })
 })
 
 describe('syncIntegrationsFromCountryConfig', () => {

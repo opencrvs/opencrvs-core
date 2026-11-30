@@ -80,9 +80,13 @@ export async function readIntegrationSecretHashes(
  * - A row with `source = 'config'` that is not declared: disable it. Do not
  *   delete it, because the audit log refers to it.
  *
+ * - A declared integration with a row that `/trigger/system/ready` made
+ *   (`source = 'api'` and no `created_by`): take over the row. Set
+ *   `source = 'config'` and replace the bcrypt hash with the SHA-256 hash.
+ *
  * It skips a declared integration and logs an error if the hash file has no
  * hash for it, or if a National System Admin made a row with the same client
- * id in the UI. It never changes a row with `source = 'api'`.
+ * id in the UI. It never changes a row that a user made.
  */
 export async function syncDeclaredIntegrations(
   declared: IntegrationConfig[],
@@ -133,7 +137,11 @@ export async function syncDeclaredIntegrations(
           continue
         }
 
-        if (row && row.source !== SystemClientSource.enum.config) {
+        if (
+          row &&
+          row.source !== SystemClientSource.enum.config &&
+          row.createdBy !== null
+        ) {
           logger.error(
             `Integration "${name}" has client id ${clientId}, but an integration that a user made already has this id. Events does not change it.`
           )
@@ -143,6 +151,7 @@ export async function syncDeclaredIntegrations(
 
         if (
           row &&
+          row.source === SystemClientSource.enum.config &&
           row.name === name &&
           isEqual(row.scopes, scopes) &&
           row.secretHash === secretHash &&
@@ -158,7 +167,11 @@ export async function syncDeclaredIntegrations(
             { name, scopes, secretHash },
             trx
           )
-          logger.info(`Updated declared integration "${name}" (${clientId})`)
+          logger.info(
+            row.source === SystemClientSource.enum.config
+              ? `Updated declared integration "${name}" (${clientId})`
+              : `Took over integration "${name}" (${clientId}) that /trigger/system/ready made. The country configuration now manages it.`
+          )
           result.updated.push(clientId)
           continue
         }
