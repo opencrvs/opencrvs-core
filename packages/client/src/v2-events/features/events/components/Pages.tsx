@@ -20,8 +20,7 @@ import {
   isNonInteractiveFieldType,
   PageTypes,
   PageConfig,
-  AttachmentPath,
-  ActionUpdate
+  AttachmentPath
 } from '@opencrvs/commons/client'
 import { MAIN_CONTENT_ANCHOR_ID, Button } from '@opencrvs/components'
 import {
@@ -30,7 +29,10 @@ import {
 } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { useClearFormModal } from '@client/v2-events/components/ClearFormModal'
 import { useDefaultValue } from '@client/v2-events/hooks/useDefaultValue'
-import { formForConditionals } from '@client/v2-events/components/forms/formValues'
+import {
+  FormContextValues,
+  formForConditionals
+} from '@client/v2-events/components/forms/formValues'
 import { useEventFormData } from '../useEventFormData'
 import { VerificationWizard } from './VerificationWizard'
 import { FormWizard } from './FormWizard'
@@ -45,8 +47,7 @@ const messages = defineMessages({
 
 interface PagesProps {
   formData: EventState
-  /** The declaration that the pages annotate, or `null` when the pages edit a declaration. */
-  annotates: ActionUpdate | null
+  annotates: FormContextValues['annotates']
   setFormData: (form: EventState) => void
   pageId: string
   hideBackToReview?: boolean

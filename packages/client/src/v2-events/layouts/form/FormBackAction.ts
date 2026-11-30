@@ -12,10 +12,12 @@ import {
   FormConditionalContext,
   EventState,
   isPageVisible,
-  PageConfig,
-  ActionUpdate
+  PageConfig
 } from '@opencrvs/commons/client'
-import { formForConditionals } from '@client/v2-events/components/forms/formValues'
+import {
+  FormContextValues,
+  formForConditionals
+} from '@client/v2-events/components/forms/formValues'
 
 /**
  * Derives the form header's Back action from the current pagination state.
@@ -38,8 +40,7 @@ export function getFormBackAction({
 }: {
   formPages: PageConfig[]
   formData: EventState
-  /** See `formForConditionals`. */
-  annotates: ActionUpdate | null
+  annotates: FormContextValues['annotates']
   conditionalContext: FormConditionalContext
   pageId: string
   onNavigateToPage: (nextPageId: string) => void

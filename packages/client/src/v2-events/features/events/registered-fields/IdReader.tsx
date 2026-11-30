@@ -16,10 +16,10 @@ import {
   IdReaderField,
   IdReaderFieldValue,
   QrReaderFieldValue,
-  isQrReaderFieldType,
-  ActionUpdate
+  isQrReaderFieldType
 } from '@opencrvs/commons/client'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
+import { FormContextValues } from '@client/v2-events/components/forms/formValues'
 
 const SubComponentStack = styled.div`
   & > section {
@@ -52,14 +52,10 @@ function IdReaderInput({
 }: {
   id: string
   methods: IdReaderField['methods']
-  /** See `formForConditionals`. */
-  annotates: ActionUpdate | null
-  /** See `formForConditionals`. */
-  siblingValues?: ActionUpdate
   /** The context of the form that the field is in. */
   conditionalContext: FormConditionalContext
   onChange: (data: IdReaderFieldValue) => void
-}) {
+} & FormContextValues) {
   return (
     <SubComponentStack>
       <FormFieldGenerator

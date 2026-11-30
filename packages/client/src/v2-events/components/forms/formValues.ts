@@ -10,12 +10,21 @@
  */
 import { ActionUpdate, EventState, FormValues } from '@opencrvs/commons/client'
 
+/** The values that the conditionals of a form read, but that the form does not edit. */
+export interface FormContextValues {
+  /** The declaration that the form annotates, or `null` when the form edits a declaration. */
+  annotates: ActionUpdate | null
+  /**
+  /** Used only by recursive forms. e.g. allows Address to refer to the address type. The field sets them for its inner form. Leave them out for a top-level form. */
+  siblingValues?: ActionUpdate
+}
+
 /**
  * Returns the `$form` that the conditionals of a form read.
  *
  * @param values the values that the form edits.
- * @param annotates the declaration that the form annotates, or `null` when the form edits a declaration.
- * @param siblingValues the values that the form does not edit, but its conditionals read, e.g. the values of the outer form around the inner form of a field.
+ * @param annotates see `FormContextValues`.
+ * @param siblingValues see `FormContextValues`.
  */
 export function formForConditionals(
   values: ActionUpdate,

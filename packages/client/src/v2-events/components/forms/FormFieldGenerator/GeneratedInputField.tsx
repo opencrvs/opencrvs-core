@@ -83,7 +83,6 @@ import {
   todayISO,
   AttachmentPath,
   EventDocument,
-  ActionUpdate,
   FormValues
 } from '@opencrvs/commons/client'
 import { InputField } from '@client/components/form/InputField'
@@ -132,6 +131,7 @@ import { TextArea } from '@client/v2-events/features/events/registered-fields/Te
 import { Autocomplete } from '@client/v2-events/features/events/registered-fields/Autocomplete'
 import { liveAnchorDate } from '@client/v2-events/utils'
 import {
+  FormContextValues,
   formForConditionals,
   mergeFormValues
 } from '@client/v2-events/components/forms/formValues'
@@ -155,7 +155,8 @@ export const FormItem = styled.div<{
     ignoreBottomMargin ? '0px' : '22px'};
 `
 
-interface GeneratedInputFieldProps<T extends FieldConfig> {
+interface GeneratedInputFieldProps<T extends FieldConfig>
+  extends FormContextValues {
   /**
    * a formik compatible name where '.' means a nested object
    */
@@ -177,10 +178,6 @@ interface GeneratedInputFieldProps<T extends FieldConfig> {
     values: Array<{ name: string; value: FieldValue | undefined }>
   ) => void
   ocrvsFullForm: EventState
-  /** See `formForConditionals`. */
-  annotates: ActionUpdate | null
-  /** See `formForConditionals`. */
-  siblingValues?: ActionUpdate
   /**
    * onBlur is used to set the touched state of the field
    */

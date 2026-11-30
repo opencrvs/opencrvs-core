@@ -24,13 +24,13 @@ import {
   NameField,
   NameFieldValue,
   not,
-  TextField,
-  ActionUpdate
+  TextField
 } from '@opencrvs/commons/client'
 import { mergeWithoutNullsOrUndefined } from '@client/v2-events/utils'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
+import { FormContextValues } from '@client/v2-events/components/forms/formValues'
 
-interface Props {
+interface Props extends FormContextValues {
   configuration?: NameField['configuration']
   disabled?: boolean
   eventConfig?: EventConfig
@@ -38,10 +38,6 @@ interface Props {
   name: string
   onBlur: (formikFieldId: string, newTouched: FormState<boolean>) => void
   onChange: (newValue: NameFieldValue) => void
-  /** See `formForConditionals`. */
-  annotates: ActionUpdate | null
-  /** See `formForConditionals`. */
-  siblingValues?: ActionUpdate
   touched: IndexMap<FormState<boolean>> | undefined
   validation: FieldConfig['validation']
   conditionalContext: FormConditionalContext

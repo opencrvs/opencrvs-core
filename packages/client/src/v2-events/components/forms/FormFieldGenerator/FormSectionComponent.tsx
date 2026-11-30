@@ -55,6 +55,7 @@ import { useOnlineStatus } from '@client/utils'
 import { useDefaultValue } from '@client/v2-events/hooks/useDefaultValue'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
 import {
+  FormContextValues,
   formForConditionals,
   mergeFormValues
 } from '@client/v2-events/components/forms/formValues'
@@ -69,9 +70,6 @@ type AllProps = {
   fields: FieldConfig[]
   /** All the edited values, with the changes on the page. */
   ocrvsFullForm: EventState
-  /** See `formForConditionals`. */
-  annotates: ActionUpdate | null
-  siblingValues?: ActionUpdate
   className?: string
   readonlyMode?: boolean
   searchMode?: boolean
@@ -93,7 +91,8 @@ type AllProps = {
    */
   isCorrection?: boolean
   conditionalContext: FormConditionalContext
-} & UsedFormikProps
+} & FormContextValues &
+  UsedFormikProps
 
 /**
  * Fields are explicitly defined here to avoid confusion between what is actually used out of all the passed props.

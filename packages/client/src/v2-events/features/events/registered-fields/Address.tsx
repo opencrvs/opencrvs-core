@@ -35,10 +35,10 @@ import {
   FormState,
   FieldConfig,
   UUID,
-  PlainDate,
-  ActionUpdate
+  PlainDate
 } from '@opencrvs/commons/client'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
+import { FormContextValues } from '@client/v2-events/components/forms/formValues'
 import { Output } from '@client/v2-events/features/events/components/Output'
 import { getFormDataStringifier } from '@client/v2-events/hooks/useFormDataStringifier'
 import { getOfflineData } from '@client/offline/selectors'
@@ -52,7 +52,7 @@ import { withSuspense } from '@client/v2-events/components/withSuspense'
 
 type AddressFieldValue = NonNullable<AddressFieldUpdateValue>
 
-interface Props {
+interface Props extends FormContextValues {
   id: string
   name: string
   onBlur: (formikFieldId: string, newTouched: FormState<boolean>) => void
@@ -61,10 +61,6 @@ interface Props {
   value?: AddressFieldValue
   config: AddressField
   disabled?: boolean
-  /** See `formForConditionals`. */
-  annotates: ActionUpdate | null
-  /** The values around the address field. */
-  siblingValues?: ActionUpdate
   conditionalContext: FormConditionalContext
   eventConfig?: EventConfig
 }

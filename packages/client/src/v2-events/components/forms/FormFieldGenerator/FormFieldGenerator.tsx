@@ -24,11 +24,11 @@ import {
   FormState,
   IndexMap,
   mapFormState,
-  AttachmentPath,
-  ActionUpdate
+  AttachmentPath
 } from '@opencrvs/commons/client'
 import { getValidationErrorsForForm } from '@client/v2-events/components/forms/validation'
 import { useFormInitialValues } from '@client/v2-events/hooks/useFormInitialValues'
+import { FormContextValues } from '@client/v2-events/components/forms/formValues'
 import {
   makeFormFieldIdsFormikCompatible,
   makeFormikFieldIdsOpenCRVSCompatible
@@ -51,7 +51,7 @@ export interface FormFieldGeneratorHandle {
   submit: (extraValues?: EventState) => string[]
 }
 
-export interface FormFieldGeneratorPropsWithoutRef {
+export interface FormFieldGeneratorPropsWithoutRef extends FormContextValues {
   /** form id */
   id: string
   readonlyMode?: boolean
@@ -68,10 +68,6 @@ export interface FormFieldGeneratorPropsWithoutRef {
   eventConfig?: EventConfig
   /** Full form values, the page values are plucked out of it, and the form writes them back with `onFormChange` */
   formValues?: EventState
-  /** The declaration that the form annotates, or `null` when the form edits a declaration. */
-  annotates: ActionUpdate | null
-  /** Used only by recursive forms. e.g. allows Address to refer to the address type. Passed internally. */
-  siblingValues?: ActionUpdate
   /** Full form touched values, the page touched values are plucked out of it */
   formTouched?: IndexMap<FormState<boolean>>
   onFormChange?: (values: EventState) => void
