@@ -24,9 +24,9 @@ import { useAuthentication } from '../../utils/userUtils'
 import { useSuspenseGetLeafAdministrativeAreaIds } from './useAdministrativeAreas'
 
 /**
- * Returns the user of the session. The user is authenticated, so the token is valid. Another process throws an error when the token becomes invalid.
- * NOTE: The hook memoizes the result. Without memoization, it decodes the token on each call.
- * Decoding the token is synchronous and blocks the main thread for a short time. The app calls this hook in many places, so the time adds up.
+ * Hook for reading user details. Since the user is authenticated, we can assume the token is valid, and some other process throws an error when it becomes invalid.
+ * NOTE: Without memoization, this will decode the token on every call, running the application to a halt.
+ * decoding token is synchronous process, which blocks the main thread for a very short time. Since this is called all-around the app, it cascades.
  */
 export function useUser(): UserConditionalContext {
   const maybeAuth = useAuthentication()

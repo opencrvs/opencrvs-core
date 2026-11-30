@@ -132,7 +132,6 @@ function QuickActionModal({
     eventConfiguration
   )
 
-  // The dialog annotates the declaration.
   const annotationForm = formForConditionals(modalValues, event.declaration)
 
   const errorsOnField = (config.fields ?? []).flatMap((field) =>

@@ -487,7 +487,7 @@ function ReviewComponent({
   const hasAnnotationFieldsToShow =
     annotation !== undefined && reviewFields && reviewFields.length > 0
 
-  // Validation removes the values of hidden fields, so the review page does not show them
+  // Values of hidden fields must not drive what the review page shows, as validation strips them
   const visibleForm = omitHiddenPaginatedFieldsFromDeclaration(
     formConfig,
     form,
@@ -760,7 +760,6 @@ function RejectActionModal({
     getCurrentEventState(event, eventConfiguration).declaration,
     conditionalContext
   )
-  // The dialog annotates the declaration.
   const annotationForm = formForConditionals(modalValues, visibleDeclaration)
 
   const errorsOnField = fields.flatMap((field) =>

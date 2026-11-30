@@ -52,7 +52,6 @@ function IdReaderInput({
 }: {
   id: string
   methods: IdReaderField['methods']
-  /** The context of the form that the field is in. */
   conditionalContext: FormConditionalContext
   onChange: (data: IdReaderFieldValue) => void
 } & FormContextValues) {

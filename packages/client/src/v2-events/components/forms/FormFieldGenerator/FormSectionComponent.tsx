@@ -68,7 +68,6 @@ import { FormItem, GeneratedInputField } from './GeneratedInputField'
 type AllProps = {
   eventConfig?: EventConfig
   fields: FieldConfig[]
-  /** All the edited values, with the changes on the page. */
   ocrvsFullForm: EventState
   className?: string
   readonlyMode?: boolean
@@ -365,11 +364,12 @@ export function FormSectionComponent({
     // pollute the form state for fields that aren't currently relevant.
 
     // Must be undefined, never null:
-    // In the declaration payload, null means that the user cleared the field.
-    // getCleanedDeclarationDiff sends null values, also for hidden fields.
-    // A null for a field that is not part of the action (e.g. a correction
-    // field in a declare payload) corrupts the event state.
-    // JSON leaves out undefined values, so undefined is safe.
+    // null has a specific semantic in the declaration payload — it signals an
+    // intentional field removal and is preserved by getCleanedDeclarationDiff
+    // (via omitHiddenPaginatedFields with retainNullValues=true). Sending null
+    // for fields that were never part of the current action (e.g. correction
+    // form fields appearing in a declare payload) corrupts the event state.
+    // undefined is omitted from JSON serialisation and is therefore safe.
     if (!isFieldVisible(listenerField, fieldForm, conditionalContext)) {
       set(fieldValues, formikCompatibleListenerFieldPath, undefined)
       return

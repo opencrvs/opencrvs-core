@@ -583,7 +583,8 @@ function AddressInput(props: Props) {
 
   const fields = [countryField, ...domesticFields, ...streetAddressFields]
 
-  // Conditionals refer to addressType, but no field in the inner address form has it
+  // addressType is passed as context to the nested form due to the value
+  // being referred in conditionals but not having any associated field
   const siblingValuesWithAddressType = {
     ...siblingValues,
     addressType: value.addressType

@@ -511,7 +511,7 @@ function generateActionAnnotationInput(
 
   const annotation = fieldConfigsToActionPayload(annotationFields, rng)
 
-  // The annotation is generated without a declaration.
+  // The annotation is generated without a declaration, as before.
   const form = { declaration: {}, annotation }
   const context = generateEmptyTestConditionalContext(configuration)
 

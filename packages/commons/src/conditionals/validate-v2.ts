@@ -32,13 +32,13 @@ export type AnnotationFormValues = {
 }
 
 /**
- * `$form` merges the declaration and the annotation.
- * When you edit a declaration, merge the changes into it first.
+ * Conditional parameter $form is a combination of declaration and annotation.
+ * If you are editing existing event declaration, include a version where current changes are merged in.
  */
 export type FormValues = DeclarationFormValues | AnnotationFormValues
 
 export type UserConditionalContext = {
-  /** Internal service tokens have no UUID, so `sub` is a string. */
+  /** In system-wide context internal service tokens do not have UUID. */
   sub: string
   scope: EncodedScope[]
   role?: string
@@ -65,8 +65,9 @@ export type EventIndexConditionalContext = {
 }
 
 /**
- * Use @see EventDocumentConditionalContext when you can.
- * The event summary and the action menu use the event index from `event.search`. That index has no secured fields.
+ *  NOTE: Always prefer @see EventDocumentConditionalContext over @see EventIndexConditionalContext.
+ *  Some functionality like Event summary and action menu depend on declaration coming from event.search endpoint.
+ *  event.search might not have all the properties available when field has secured: true.
  */
 export type EventConditionalContext =
   | EventDocumentConditionalContext
@@ -120,9 +121,9 @@ export function resolveEventState(
   return getCachedEventIndex(context.eventDocument, context.eventConfig)
 }
 
-/** The parameters that every builder gives. */
+/** Parameters that every context has. */
 export type EventIndexConditionalParameters = {
-  /** The declaration and the annotation, merged. The annotation values win. */
+  /** Combination of previous declaration (if available), current declaration and annotation (if available) */
   $form: ActionUpdate
   $flags: EventIndex['flags']
   $status: EventIndex['status']
@@ -131,12 +132,10 @@ export type EventIndexConditionalParameters = {
 }
 
 /**
- * The parameters that every builder gives: the form, the event state and the time.
- * Use this function when a conditional reads only these, e.g. to decide whether a field is secured.
- * The declaration of an event index from `event.search` has no secured fields, so these conditionals must not read them.
- * @see buildActionFormConditionalParameters for the form of an action.
- * @see buildActionConditionalParameters to decide whether an action is available.
- * @see buildCertificateTemplateConditionalParameters to decide which certificate templates are available.
+ * Build Conditional parameters based on your need.
+ * @see buildActionFormConditionalParameters when user is performing actions
+ * @see buildActionConditionalParameters when deciding if action is available
+ * @see buildCertificateTemplateConditionalParameters when evaluating which templates are available.
  */
 export function buildEventIndexConditionalParameters(
   form: FormValues,
@@ -159,9 +158,8 @@ export type UserAndLocationsConditionalContext = {
   leafAdminStructureLocationIds: Array<{ id: UUID }>
 }
 
-/**
- * The context for field visibility, field validation and page visibility in the form of an action.
- * Declaration actions and annotation actions use it.
+/*
+ * ActionForm: field visibility, field validation and page visibility in the form of one action. Used by declaration and annotation actions.
  */
 export type ActionFormConditionalContext = EventDocumentConditionalContext &
   UserAndLocationsConditionalContext
@@ -240,17 +238,13 @@ export function buildFormConditionalParameters(
 }
 
 /**
- * The context to decide whether an action is visible or enabled. `field()` reads the declaration of the current event state.
- *
- * The event can be an event index, e.g. in a workqueue where the event is not downloaded.
- * Then `$event` is not available. Pass a real event index, and put any changed values in the form, not in the index.
+ * ActionConditional: whether an action is visible or enabled. field('..') targets current state declaration.
  */
 export type ActionConditionalContext = EventConditionalContext & {
   user: UserConditionalContext
 }
 
 export type ActionConditionalParameters = EventIndexConditionalParameters & {
-  /** The event document, or `undefined` when the context has only an event index. The key is required, so a builder cannot leave it out. */
   $event: EventDocument | undefined
   $user: UserConditionalContext
 }
@@ -270,7 +264,7 @@ export function buildActionConditionalParameters(
 }
 
 /**
- * The context to decide which certificate templates are available for printing.
+ * CertificateTemplate: which certificate templates are available for printing.
  */
 export type CertificateTemplateConditionalContext =
   EventDocumentConditionalContext

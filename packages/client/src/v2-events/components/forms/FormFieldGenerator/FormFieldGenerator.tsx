@@ -66,7 +66,7 @@ export interface FormFieldGeneratorPropsWithoutRef extends FormContextValues {
   /** Which fields are generated */
   fields: FieldConfig[]
   eventConfig?: EventConfig
-  /** Full form values, the page values are plucked out of it, and the form writes them back with `onFormChange` */
+  /** Full form values, the page values are plucked out of it */
   formValues?: EventState
   /** Full form touched values, the page touched values are plucked out of it */
   formTouched?: IndexMap<FormState<boolean>>
@@ -152,7 +152,7 @@ export const FormFieldGenerator = forwardRef<
           ...extraValues
         }
         onFormChange?.(updatedFormValues)
-        //  validate the form values immediately, otherwise we might refer to the previous form.
+        // Validate the updated values here. The errors in Formik can still be for the previous values.
         const currentErrors = flattenFormState(
           getValidationErrorsForForm(
             pageFields,

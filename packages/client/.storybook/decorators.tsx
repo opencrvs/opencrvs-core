@@ -28,7 +28,7 @@ const generator = testDataGenerator(1337)
 
 /**
  *
- * @returns Storybook decorator that provides the context for conditionals in a form, based on the user role in the story parameters.
+ * @returns Stroybook decorator that provides a validator context based on the user role specified in the story parameters.
  *
  * @example Setting up meta for a story:
  *
@@ -84,10 +84,6 @@ function getTestUser(userRole?: TestUserRole) {
   )
 }
 
-/**
- * Returns the context for conditionals in a form, for the given user role and event.
- * Without an event, the result is the context for a user form.
- */
 export function getTestValidatorContext(
   userRole?: TestUserRole
 ): EventlessFormConditionalContext

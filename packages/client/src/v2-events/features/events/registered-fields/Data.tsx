@@ -122,7 +122,6 @@ function DataInput({
 }: FieldProps<'DATA'> & {
   formData: EventState
   allKnownFields: FieldConfig[]
-  /** The context of the form that the field is in. */
   conditionalContext: FormConditionalContext
   onChange: (value: DataFieldValue) => void
 }) {

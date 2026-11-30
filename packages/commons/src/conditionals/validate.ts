@@ -175,13 +175,9 @@ export type ClientFunctionContext = {
   $user?: UserConditionalContext
   $event?: EventDocument
   $leafAdminStructureLocationIds: Array<{ id: UUID }>
-  /** The profile of the user. Only `$$code` default values get it. */
   user?: SystemVariables['user']
-  /** The location of the browser window. Only `$$code` default values get it. */
   $window?: SystemVariables['$window']
-  /** No caller sets it at the moment, so it is always `undefined`. */
   locations?: Location[]
-  /** The ids of the levels of the administrative structure. Only `$$code` default values get it. */
   adminLevelIds?: string[]
   $flags?: string[]
   $status?: string
@@ -505,10 +501,6 @@ function getConditionalActionsForField(
     .map((conditional) => conditional.type)
 }
 
-/**
- * Returns whether all the conditions are met, e.g. for the banners and fields of the event summary.
- * The event can be an event index, e.g. when the event is not downloaded.
- */
 export function areConditionsMet(
   conditions: FieldConditional[],
   form: FormValues,
@@ -887,8 +879,15 @@ export function runFieldValidations({
     return []
   }
   /**
-   * The caller must narrow `context.leafAdminStructureLocationIds`, e.g. to the admin scope of the user.
-   * A country can have hundreds of thousands of locations. If all of them are in memory, the app becomes slow.
+   * Built via the shared helper so every site that compiles a serialised
+   * client function (AJV `customClientValidator`, sync-listener evaluator,
+   * default-value evaluator, HTTP field-param resolver) feeds the function
+   * the same {@link ClientFunctionContext} shape.
+   *
+   * Note on locations: `context.leafAdminStructureLocationIds` must
+   * already be narrowed (e.g. to the user's admin scope) by the caller — there
+   * can be hundreds of thousands of locations in real deployments and
+   * loading them all into memory chokes the app.
    */
   const conditionalParameters = buildFormConditionalParameters(form, context)
 

@@ -22,9 +22,10 @@ import { IconWithName } from './IconWithName'
 import { IconWithNameEvent } from './IconWithNameEvent'
 
 /**
- * Returns the name of the first icon (in definition order) whose conditional matches the event.
- * Returns `undefined` when the event configuration has no icons or no conditional matches.
- * Then the caller shows the default icon.
+ * Given an EventConfig's `icon` map (icon name -> conditional) and a real
+ * event, returns the name of the first icon (in definition order) whose
+ * conditional matches, or `undefined` if there's no icon config or nothing
+ * matches — callers should fall back to a default icon in that case.
  */
 function resolveEventIcon(
   iconConfig: EventConfig['icon'],

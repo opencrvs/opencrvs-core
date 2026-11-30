@@ -127,7 +127,6 @@ function EditActionModal({
   )
   const dialogForm = useDialogFormState()
   const modalValues = dialogForm.formValues
-  // The dialog annotates the declaration.
   const annotationForm = formForConditionals(modalValues, declaration)
 
   const errorsOnField = fields.flatMap((field) =>

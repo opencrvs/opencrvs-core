@@ -128,7 +128,7 @@ export function validationErrorsInActionFormExist({
 }): boolean {
   const formValues = formForConditionals(form, annotates)
 
-  // Do not validate hidden fields
+  // We don't want to validate hidden fields
   const visibleFormValues = omitHiddenPaginatedFields(
     formConfig,
     formValues,
