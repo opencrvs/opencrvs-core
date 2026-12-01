@@ -30,6 +30,7 @@ export default interface SystemClientsTable {
 
   createdAt: ColumnType<string, string | undefined, string>
 
+  /** Who manages the system client: 'api' (made by integrations.create, bcrypt secret hash) or 'config' (the country configuration, SHA-256 secret hash). */
   source: ColumnType<string, string | undefined, string>
 }
 
