@@ -11,6 +11,7 @@
 
 import { randomUUID } from 'crypto'
 import { readFile } from 'fs/promises'
+import { Kysely } from 'kysely'
 import { isEqual } from 'lodash'
 import * as z from 'zod/v4'
 import { fromZodError } from 'zod-validation-error'
@@ -18,6 +19,7 @@ import { IntegrationConfig, logger, UUID } from '@opencrvs/commons'
 import { env } from '@events/environment'
 import { fetchConfig } from '@events/service/config/config'
 import { getClient } from '@events/storage/postgres/events'
+import Schema from '@events/storage/postgres/events/schema/Database'
 import {
   createSystemClient,
   disableSystemClients,
@@ -72,35 +74,35 @@ export async function readIntegrationSecretHashes(
   return new Map(Object.entries(hashes) as [UUID, string][])
 }
 
+type SystemClientRow = Awaited<
+  ReturnType<typeof listSystemClientsForSync>
+>[number]
+
+type DesiredIntegration = Pick<IntegrationConfig, 'name' | 'scopes'> & {
+  secretHash: string
+}
+
 /**
- * Makes the rows in `system_clients` match the integrations that the country
- * configuration declares. It finds a row by its client id, not by its name:
- * - A declared integration with no row: make the row, with `source = 'config'`.
- * - A declared integration with a row: update the name, the scopes and the
- *   hash, and activate the row again if a previous sync disabled it.
- * - A row with `source = 'config'` that is not declared: disable it. Do not
- *   delete it, because the audit log refers to it.
- * - A declared integration with a row that `/trigger/system/ready` made
- *   (`source = 'api'` and no `created_by`): take over the row. Set
- *   `source = 'config'` and replace the bcrypt hash with the SHA-256 hash.
- * - A declared integration with a row with `source = 'config'`, but the hash
- *   file has no hash for it: disable the row, so that a revoked secret stops
- *   working. When the file has the hash again, activate the row again.
- *
- * `secretHashes` is `null` if events could not read the hash file. Then the
- * sync does not disable a row because it has no hash. A deployment that lost
- * the file must not disable every integration.
- *
- * It skips a declared integration and logs an error if the hash file has no
- * hash for it, or if a National System Admin made a row with the same client
- * id in the UI. It never changes a row that a user made.
+ * The sync may write a row with `source = 'config'`, or a row that
+ * `/trigger/system/ready` made (`source = 'api'` and no `created_by`). It never
+ * writes a row that a National System Admin made.
  */
-export async function syncDeclaredIntegrations(
+function isManagedBySync(row: SystemClientRow) {
+  return row.source === SystemClientSource.enum.config || row.createdBy === null
+}
+
+/**
+ * Prepares the declared integrations for the sync. It compares them with the
+ * hash file and the rows. It returns the integrations that the sync writes, the
+ * rows that stay active, and the integrations that the sync skips. It writes
+ * nothing.
+ */
+function prepareDeclaredIntegrations(
   declared: IntegrationConfig[],
-  secretHashes: Map<UUID, string> | null
+  secretHashes: Map<UUID, string> | null,
+  rowsById: Map<UUID, SystemClientRow>
 ) {
   const declaredIds = new Set(declared.map(({ clientId }) => clientId))
-
   for (const clientId of secretHashes?.keys() ?? []) {
     if (!declaredIds.has(clientId)) {
       logger.warn(
@@ -109,130 +111,171 @@ export async function syncDeclaredIntegrations(
     }
   }
 
+  const upserts = new Map<UUID, DesiredIntegration>()
+  const keepActive = new Set<UUID>()
+  const skipped: UUID[] = []
+  const seen = new Set<UUID>()
+
+  for (const { clientId, name, scopes } of declared) {
+    if (seen.has(clientId)) {
+      logger.error(
+        `The country configuration declares client id ${clientId} more than one time. Events uses only the first one.`
+      )
+      continue
+    }
+    seen.add(clientId)
+
+    // When events could not read the hash file, a missing hash does not mean
+    // that the secret was revoked. Then every declared row stays active, so
+    // that a lost file does not disable every integration.
+    if (secretHashes === null) {
+      keepActive.add(clientId)
+    }
+
+    const row = rowsById.get(clientId)
+    if (row && !isManagedBySync(row)) {
+      logger.error(
+        `Integration "${name}" has client id ${clientId}, but an integration that a user made already has this id. Events does not change it.`
+      )
+      skipped.push(clientId)
+      continue
+    }
+
+    const secretHash = secretHashes?.get(clientId)
+    if (!secretHash) {
+      logger.error(
+        `The integration secret hash file has no hash for integration "${name}" (client id ${clientId}). Events does not make or update it.`
+      )
+      skipped.push(clientId)
+      continue
+    }
+
+    upserts.set(clientId, { name, scopes, secretHash })
+    keepActive.add(clientId)
+  }
+
+  return { upserts, keepActive, skipped }
+}
+
+function isUnchanged(row: SystemClientRow, desired: DesiredIntegration) {
+  return (
+    row.source === SystemClientSource.enum.config &&
+    row.status === 'active' &&
+    row.name === desired.name &&
+    isEqual(row.scopes, desired.scopes) &&
+    row.secretHash === desired.secretHash
+  )
+}
+
+/** Makes or updates a row for each integration in `upserts`. */
+async function upsertDeclared(
+  upserts: Map<UUID, DesiredIntegration>,
+  rowsById: Map<UUID, SystemClientRow>,
+  trx: Kysely<Schema>
+) {
+  const created: UUID[] = []
+  const updated: UUID[] = []
+
+  for (const [clientId, desired] of upserts) {
+    const row = rowsById.get(clientId)
+
+    if (!row) {
+      await createSystemClient(
+        {
+          id: clientId,
+          ...desired,
+          createdBy: null,
+          salt: null,
+          shaSecret: randomUUID(),
+          status: 'active',
+          source: SystemClientSource.enum.config
+        },
+        trx
+      )
+      logger.info(`Made declared integration "${desired.name}" (${clientId})`)
+      created.push(clientId)
+      continue
+    }
+
+    // The sync runs again and again, so it writes only what changed
+    if (isUnchanged(row, desired)) {
+      continue
+    }
+
+    // The update sets `source = 'config'` and `status = 'active'`. So it also
+    // takes over a row that `/trigger/system/ready` made, and replaces its
+    // bcrypt hash with the SHA-256 hash. It also activates a row that a
+    // previous sync disabled.
+    await updateDeclaredSystemClient(clientId, desired, trx)
+    logger.info(
+      row.source === SystemClientSource.enum.config
+        ? `Updated declared integration "${desired.name}" (${clientId})`
+        : `Took over integration "${desired.name}" (${clientId}) that /trigger/system/ready made. The country configuration now manages it.`
+    )
+    updated.push(clientId)
+  }
+
+  return { created, updated }
+}
+
+/**
+ * Disables each active row with `source = 'config'` that is not in
+ * `keepActive`. That is a row that the country configuration does not declare
+ * any more, or a row whose hash is not in the hash file because its secret was
+ * revoked. The sync does not delete the row, because the audit log refers to it.
+ */
+async function disableRevokedIntegrations(
+  rows: SystemClientRow[],
+  keepActive: Set<UUID>,
+  trx: Kysely<Schema>
+) {
+  const ids = rows
+    .filter(
+      (row) =>
+        row.source === SystemClientSource.enum.config &&
+        row.status === 'active' &&
+        !keepActive.has(row.id)
+    )
+    .map((row) => row.id)
+
+  for (const id of ids) {
+    logger.info(
+      `Disabled integration ${id}, because the country configuration does not declare it or the hash file has no hash for it`
+    )
+  }
+
+  await disableSystemClients(ids, trx)
+  return ids
+}
+
+/**
+ * Makes the rows in `system_clients` match the integrations that the country
+ * configuration declares. It finds a row by its client id, not by its name.
+ */
+export async function syncDeclaredIntegrations(
+  declared: IntegrationConfig[],
+  secretHashes: Map<UUID, string> | null
+) {
   return getClient()
     .transaction()
     .execute(async (trx) => {
       await lockDeclaredSystemClientSync(trx)
 
-      const rows = await listSystemClientsForSync([...declaredIds], trx)
+      const rows = await listSystemClientsForSync(
+        declared.map(({ clientId }) => clientId),
+        trx
+      )
       const rowsById = new Map(rows.map((row) => [row.id, row]))
-      const result = {
-        created: [] as UUID[],
-        updated: [] as UUID[],
-        disabled: [] as UUID[],
-        skipped: [] as UUID[]
-      }
-      const seen = new Set<UUID>()
 
-      for (const { clientId, name, scopes } of declared) {
-        if (seen.has(clientId)) {
-          logger.error(
-            `The country configuration declares client id ${clientId} more than one time. Events uses only the first one.`
-          )
-          continue
-        }
-        seen.add(clientId)
+      const { upserts, keepActive, skipped } = prepareDeclaredIntegrations(
+        declared,
+        secretHashes,
+        rowsById
+      )
+      const { created, updated } = await upsertDeclared(upserts, rowsById, trx)
+      const disabled = await disableRevokedIntegrations(rows, keepActive, trx)
 
-        const secretHash = secretHashes?.get(clientId)
-        const row = rowsById.get(clientId)
-
-        if (
-          !secretHash &&
-          secretHashes !== null &&
-          row?.source === SystemClientSource.enum.config &&
-          row.status === 'active'
-        ) {
-          logger.error(
-            `The integration secret hash file has no hash for integration "${name}" (client id ${clientId}). Events disables it, so that its old secret does not work.`
-          )
-          result.disabled.push(clientId)
-          continue
-        }
-
-        if (!secretHash) {
-          logger.error(
-            `The integration secret hash file has no hash for integration "${name}" (client id ${clientId}). Events does not make or update it.`
-          )
-          result.skipped.push(clientId)
-          continue
-        }
-
-        if (
-          row &&
-          row.source !== SystemClientSource.enum.config &&
-          row.createdBy !== null
-        ) {
-          logger.error(
-            `Integration "${name}" has client id ${clientId}, but an integration that a user made already has this id. Events does not change it.`
-          )
-          result.skipped.push(clientId)
-          continue
-        }
-
-        if (
-          row &&
-          row.source === SystemClientSource.enum.config &&
-          row.name === name &&
-          isEqual(row.scopes, scopes) &&
-          row.secretHash === secretHash &&
-          row.status === 'active'
-        ) {
-          // The sync runs again and again, so it writes only what changed
-          continue
-        }
-
-        if (row) {
-          await updateDeclaredSystemClient(
-            clientId,
-            { name, scopes, secretHash },
-            trx
-          )
-          logger.info(
-            row.source === SystemClientSource.enum.config
-              ? `Updated declared integration "${name}" (${clientId})`
-              : `Took over integration "${name}" (${clientId}) that /trigger/system/ready made. The country configuration now manages it.`
-          )
-          result.updated.push(clientId)
-          continue
-        }
-
-        await createSystemClient(
-          {
-            id: clientId,
-            name,
-            scopes,
-            createdBy: null,
-            secretHash,
-            salt: null,
-            shaSecret: randomUUID(),
-            status: 'active',
-            source: SystemClientSource.enum.config
-          },
-          trx
-        )
-        logger.info(`Made declared integration "${name}" (${clientId})`)
-        result.created.push(clientId)
-      }
-
-      const undeclared = rows
-        .filter(
-          (row) =>
-            row.source === SystemClientSource.enum.config &&
-            row.status === 'active' &&
-            !declaredIds.has(row.id)
-        )
-        .map((row) => row.id)
-
-      for (const id of undeclared) {
-        logger.info(
-          `Disabled integration ${id}, because the country configuration does not declare it any more`
-        )
-      }
-
-      result.disabled.push(...undeclared)
-      await disableSystemClients(result.disabled, trx)
-
-      return result
+      return { created, updated, disabled, skipped }
     })
 }
 
