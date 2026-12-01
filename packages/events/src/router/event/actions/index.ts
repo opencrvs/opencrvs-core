@@ -32,7 +32,8 @@ import {
   getPendingAction,
   ActionInputWithType,
   EventConfig,
-  BaseActionInput
+  BaseActionInput,
+  BaseDeclarationActionInput
 } from '@opencrvs/commons/events'
 import { TokenWithBearer } from '@opencrvs/commons/authentication'
 import * as middleware from '@events/router/middleware'
@@ -168,7 +169,7 @@ const AsyncActionInput = BaseActionInput.pick({
 
 export type AsyncActionInput = z.infer<typeof AsyncActionInput>
 
-const SyncActionConfirmationSchema = BaseActionInput.pick({
+const SyncActionConfirmationSchema = BaseDeclarationActionInput.pick({
   declaration: true,
   annotation: true
 })
@@ -387,6 +388,7 @@ export function getDefaultActionProcedures(
           .merge(AsyncActionInput)
       )
       .use(middleware.requireActionConfirmationAuthorization)
+      .use(middleware.validateAcceptAction)
       .mutation(async ({ ctx, input }) => {
         const { token, user } = ctx
         const { eventId, actionId } = input

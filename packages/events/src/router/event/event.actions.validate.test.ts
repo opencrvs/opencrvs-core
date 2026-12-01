@@ -451,7 +451,6 @@ test('deduplication check is skipped if the event has been marked as not duplica
   )
   await client.event.actions.duplicate.markNotDuplicate(
     generator.event.actions.duplicate.markNotDuplicate(duplicateEvent.id, {
-      declaration,
       keepAssignment: true
     })
   )
@@ -516,7 +515,6 @@ test('deduplication and annotation check is not skipped if the event has been ma
   )
   await client.event.actions.duplicate.markNotDuplicate(
     generator.event.actions.duplicate.markNotDuplicate(duplicateEvent.id, {
-      declaration,
       keepAssignment: true
     })
   )
