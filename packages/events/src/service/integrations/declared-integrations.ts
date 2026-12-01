@@ -236,6 +236,9 @@ export async function syncDeclaredIntegrations(
     })
 }
 
+/** The next sync starts only after this one ends, so a fetch must not hang. */
+const FETCH_TIMEOUT_MS = 5_000
+
 /**
  * Reads the integrations that the country configuration declares. Returns
  * `null` if the country configuration does not have the route, for example a
@@ -246,7 +249,9 @@ export async function syncDeclaredIntegrations(
  * the list, so a typo would disable an integration that works now.
  */
 async function fetchDeclaredIntegrations() {
-  const res = await fetchConfig('/config/integrations')
+  const res = await fetchConfig('/config/integrations', {
+    timeout: FETCH_TIMEOUT_MS
+  })
 
   if (res.status === 404) {
     return null

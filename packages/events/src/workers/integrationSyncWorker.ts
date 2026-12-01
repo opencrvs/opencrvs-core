@@ -18,25 +18,26 @@ const INTEGRATION_SYNC_INTERVAL_MS = 60_000
  * Makes the integrations in the database match the country configuration.
  *
  * A country configuration deploy does not restart events, and a change to the
- * hash file does not restart it either. So the worker runs the sync again every
- * `INTEGRATION_SYNC_INTERVAL_MS`. It does not use the configuration cache,
- * because the cache fetches again only when a request reads it, and no request
- * reads the list of integrations.
+ * hash file does not restart it either. So the worker runs the sync again
+ * `INTEGRATION_SYNC_INTERVAL_MS` after the previous sync ends. It does not use
+ * the configuration cache, because the cache fetches again only when a request
+ * reads it, and no request reads the list of integrations.
  *
  * A failed sync changes nothing and does not stop events. The next run tries
  * again.
  */
 export function startIntegrationSyncWorker(): void {
-  const tick = async () =>
-    syncIntegrationsFromCountryConfig().catch((err) => {
+  const run = async () => {
+    await syncIntegrationsFromCountryConfig().catch((err) => {
       logger.error(
         `Integration sync worker: the sync failed: ${
           err instanceof Error ? err.message : String(err)
         }`
       )
     })
+    setTimeout(() => void run(), INTEGRATION_SYNC_INTERVAL_MS)
+  }
 
   logger.info('Integration sync worker: started')
-  void tick()
-  setInterval(tick, INTEGRATION_SYNC_INTERVAL_MS)
+  void run()
 }
