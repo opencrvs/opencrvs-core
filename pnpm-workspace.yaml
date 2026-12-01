@@ -48,7 +48,7 @@ overrides:
   tar: '7.5.21'
   '@trpc/server': '11.8.0'
   'node-gyp>glob': '10.5.0'
-  'cacache>glob': '10.5.0'
+  'cacache>glob': '13.0.7'
   'lerna>minimatch': '3.1.5'
   'serve-handler>minimatch': '3.1.5'
   '@lerna/create>minimatch': '3.1.5'
