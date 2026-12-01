@@ -11,7 +11,8 @@ name: Ensure documentation is up to date
 # On every merge to develop, ask Claude whether opencrvs/documentation
 # still matches the code. Most runs need no change and end silently. When docs
 # need updating, a PR is opened against opencrvs/documentation and announced in
-# Slack, mentioning the author of the merged commit.
+# Slack, mentioning the author of the merged commit. The PR is assigned to the
+# GitHub authors of the merged commits.
 #
 # Required repository secrets:
 #   CLAUDE_CODE_OAUTH_TOKEN - Claude access
@@ -203,10 +204,26 @@ jobs:
             echo "SO_EOF"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Find the authors of the merged commits
+        id: authors
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.range.outputs.base }}
+          CORE_SHA: ${{ github.sha }}
+          CORE_REPO: ${{ github.repository }}
+        run: |
+          # GitHub logins of the human authors in the range. A PR accepts at most 10 assignees.
+          LOGINS="$(gh api "repos/$CORE_REPO/compare/$BASE...$CORE_SHA" \
+            --jq '[.commits[].author | select(. != null and .type != "Bot") | .login] | unique | .[:10] | join(",")' \
+            2>/dev/null || true)"
+          echo "Authors: ${LOGINS:-none found}"
+          echo "logins=$LOGINS" >> "$GITHUB_OUTPUT"
+
       - name: Create documentation PR
         id: pr
         env:
           GH_TOKEN: ${{ secrets.DOCS_REPO_TOKEN }}
+          ASSIGNEES: ${{ steps.authors.outputs.logins }}
           STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
           CORE_SHA: ${{ github.sha }}
           CORE_BRANCH: ${{ github.ref_name }}
@@ -221,6 +238,7 @@ jobs:
           fi
 
           if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: the PR would be assigned to: ${ASSIGNEES:-nobody}"
             echo "Dry run: documentation changes Claude would propose:"
             git status --short
             git diff
@@ -247,6 +265,16 @@ jobs:
           if [ -z "$URL" ]; then
             URL="$(gh pr create --repo "$DOCS_REPO" --base "$BASE_BRANCH" --head "$BRANCH" \
               --title "docs: $TITLE" --body "$BODY")"
+          fi
+
+          # Assign the authors of the merged commits. GitHub ignores a login
+          # that it cannot assign, for example a user with no access to the docs repo.
+          # A failure here must not stop the Slack message.
+          if [ -n "$ASSIGNEES" ]; then
+            jq -n --arg logins "$ASSIGNEES" '{assignees: ($logins | split(","))}' |
+              gh api -X POST "repos/$DOCS_REPO/issues/${URL##*/}/assignees" --input - \
+                --jq '"Assigned: " + ([.assignees[].login] | join(", "))' ||
+              echo "::warning::Could not assign $ASSIGNEES to $URL"
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "title=$TITLE" >> "$GITHUB_OUTPUT"
