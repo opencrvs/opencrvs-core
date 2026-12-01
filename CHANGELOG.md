@@ -363,6 +363,18 @@ The translation keys do not change.
 - Actions and drafts may only name files stored under their record's `events/{eventId}/`, or files the record already names. Imported records may also name pre-2.0 keys and their author's own signature. Any other file is rejected with `400`.
 - `user.create`, `user.update` and `user.changeAvatar` only accept a signature or avatar stored under the user's own `users/` path.
 
+#### The events tRPC API sends plain JSON
+
+The events service no longer uses `superjson` to encode tRPC requests and responses. It now sends and accepts plain JSON. This makes large responses, such as event configurations and search results, faster to encode.
+
+A tRPC client that still uses `superjson` cannot call the events service. Use the `@opencrvs/toolkit` version that matches your OpenCRVS Core version, and create clients with `createClient` from `@opencrvs/toolkit/api`. If you create your own tRPC client for the events service, replace `transformer: superjson` with `transformer: jsonTransformer`. Import `jsonTransformer` from `@opencrvs/toolkit/events`.
+
+The response of the `POST /events/attachments` endpoint of the gateway also changes. The file path is now in `result.data`, not in `result.data.json`. Update integrations that upload attachments to read `result.data`.
+
+A request no longer sends object keys that have the value `undefined`. Before, `superjson` sent some of these keys as `null`.
+
+[#14228](https://github.com/opencrvs/opencrvs-core/issues/14228)
+
 ### New features
 
 #### Create records under a past configuration version (experimental)
@@ -423,7 +435,6 @@ A searched or deduplicated field must keep its type in every version, because se
 - Upgrade Node.js to 22.23.4, a Node.js security release. This applies to every core image and to CI.
 - Sync locations and administrative areas incrementally. When the client has the lists cached, it asks the server only for the rows written since its last sync, instead of downloading the full lists again. The lists refresh every minute instead of once a day. The `Location` and `AdministrativeArea` responses of `GET /locations` and `GET /administrative-areas` now include `updatedAt`. [#14098](https://github.com/opencrvs/opencrvs-core/issues/14098)
 - Add e2e tests setup: `environment:init` asks whether to enable e2e tests for the environment, and `opencrvs upgrade` adds the sample Playwright tests of the country config template to country configs that have no `e2e/` directory [#13345](https://github.com/opencrvs/opencrvs-core/issues/13345)
-- The events tRPC API sends plain JSON. The events service no longer uses `superjson` to encode tRPC requests and responses, so large responses, such as event configurations and search results, are faster to encode. The gateway still accepts requests from clients that use `superjson`, for example country configs on an older `@opencrvs/toolkit`. It converts these requests to plain JSON and sends the responses back in the `superjson` format. Clients that call the events service directly, not through the gateway, must send plain JSON. The response of `POST /events/attachments` on the gateway does not change. If you create your own tRPC client for the events service, replace `transformer: superjson` with `transformer: jsonTransformer`. Import `jsonTransformer` from `@opencrvs/toolkit/events`. [#14228](https://github.com/opencrvs/opencrvs-core/issues/14228)
 
 ### Bug fixes
 
