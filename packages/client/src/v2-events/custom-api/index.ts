@@ -207,13 +207,11 @@ export async function editAndNotify({
 export async function archiveOnDuplicate({
   eventId,
   transactionId,
-  declaration,
   content
 }: ArchiveOnDuplicateParams) {
   await trpcClient.event.actions.duplicate.markAsDuplicate.mutate({
     eventId,
     transactionId,
-    declaration,
     keepAssignmentIfAccepted: true,
     ...(content.duplicateOf
       ? { content: { duplicateOf: content.duplicateOf } }
@@ -222,7 +220,6 @@ export async function archiveOnDuplicate({
   return trpcClient.event.actions.archive.request.mutate({
     eventId,
     transactionId,
-    declaration,
     content: { reason: content.reason }
   })
 }
