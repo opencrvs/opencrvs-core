@@ -188,7 +188,7 @@ jobs:
             --max-turns 60 \
             --allowedTools "Read,Grep,Glob,Edit,Write,TodoWrite,Bash(git log:*),Bash(git diff:*),Bash(git show:*),Bash(git status:*),Bash(ls:*)" \
             --output-format json \
-            --json-schema '{"type":"object","properties":{"docs_changed":{"type":"boolean"},"pr_title":{"type":"string","description":"Short PR title, no prefix"},"summary":{"type":"string","description":"Markdown bullet list of what was changed in the docs and why, referencing core commits/PRs"}},"required":["docs_changed","summary"]}' \
+            --json-schema '{"type":"object","properties":{"docs_changed":{"type":"boolean"},"pr_title":{"type":"string","description":"Short PR title. Do not start it with docs: or Docs:, because the workflow adds the docs: prefix"},"summary":{"type":"string","description":"Markdown bullet list of what was changed in the docs and why, referencing core commits/PRs"}},"required":["docs_changed","summary"]}' \
             > "$RUNNER_TEMP/claude-result.json" 2> "$RUNNER_TEMP/claude-stderr.txt" || {
               echo "::error::claude CLI failed"
               echo "--- stdout ---"; cat "$RUNNER_TEMP/claude-result.json"
@@ -246,6 +246,9 @@ jobs:
           fi
 
           TITLE="$(printf '%s' "$STRUCTURED_OUTPUT" | jq -r '.pr_title // empty')"
+          # The commit and PR title get the "docs:" prefix below. Remove a prefix
+          # that Claude added itself, such as "Docs:" or "docs(v2.2):".
+          TITLE="$(printf '%s' "$TITLE" | sed -E 's/^[[:space:]]*docs?[[:space:]]*(\([^)]*\))?[[:space:]]*:[[:space:]]*//I')"
           SUMMARY="$(printf '%s' "$STRUCTURED_OUTPUT" | jq -r '.summary // "Documentation updates."')"
           TITLE="${TITLE:-Update docs for opencrvs-core ${CORE_SHA:0:9}}"
           BRANCH="docs-sync/${CORE_BRANCH}-${CORE_SHA:0:9}"
