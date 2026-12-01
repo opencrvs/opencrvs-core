@@ -13,6 +13,7 @@ import { isArray, isNil, isPlainObject, isString } from 'lodash'
 import { parse as parseQuery, stringify } from 'qs'
 import { validate as validateEmail } from 'email-validator'
 import {
+  FormConditionalContext,
   EventConfig,
   FieldConfig,
   AdministrativeAreas,
@@ -41,7 +42,6 @@ import {
   EventStatus,
   AdvancedSearchConfigWithFieldsResolved,
   METADATA_FIELD_PREFIX,
-  ValidatorContext,
   getAcceptedScopesByType,
   scopeUsesFullOptions,
   user,
@@ -72,12 +72,16 @@ function isFieldGroupValue(value: unknown): value is FieldGroupValue {
 export function getAdvancedSearchFieldErrors(
   sections: AdvancedSearchConfigWithFieldsResolved[],
   values: EventState,
-  context: ValidatorContext
+  conditionalContext: FormConditionalContext
 ) {
   return sections.reduce(
     (acc, section) => ({
       ...acc,
-      ...getStructuralValidationErrorsForForm(section.fields, values, context)
+      ...getStructuralValidationErrorsForForm(
+        section.fields,
+        values,
+        conditionalContext
+      )
     }),
     {} as IntlErrors
   )

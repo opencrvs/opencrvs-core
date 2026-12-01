@@ -129,7 +129,9 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
+            conditionalContext={getTestValidatorContext()}
             fields={[
               {
                 id: 'storybook.signature',
@@ -143,7 +145,7 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
               }
             ]}
             id="my-form"
-            validatorContext={getTestValidatorContext()}
+            siblingValues={null}
           />
         )
       },
@@ -255,7 +257,9 @@ export const UploadButtonsArmLockBypass: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
+            conditionalContext={getTestValidatorContext()}
             fields={[
               {
                 id: 'storybook.signature',
@@ -297,7 +301,7 @@ export const UploadButtonsArmLockBypass: StoryObj<
               }
             ]}
             id="my-form"
-            validatorContext={getTestValidatorContext()}
+            siblingValues={null}
           />
         )
       },
@@ -399,7 +403,9 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
           path: '/event/:eventId',
           element: (
             <StyledFormFieldGenerator
+              annotates={null}
               attachmentPath={eventAttachmentPath(storybookEventId)}
+              conditionalContext={getTestValidatorContext()}
               fields={[
                 {
                   id: 'storybook.signature',
@@ -413,7 +419,7 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
                 }
               ]}
               id="my-form"
-              validatorContext={getTestValidatorContext()}
+              siblingValues={null}
             />
           )
         },
@@ -537,7 +543,9 @@ export const NoDuplicateErrorAfterDelete: StoryObj<
         element: (
           <StyledFormFieldGenerator
             ref={noDuplicateErrorFormRef}
+            annotates={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
+            conditionalContext={getTestValidatorContext()}
             fields={[
               {
                 id: 'storybook.signature',
@@ -560,7 +568,7 @@ export const NoDuplicateErrorAfterDelete: StoryObj<
               }
             }}
             id="my-form"
-            validatorContext={getTestValidatorContext()}
+            siblingValues={null}
           />
         )
       },
