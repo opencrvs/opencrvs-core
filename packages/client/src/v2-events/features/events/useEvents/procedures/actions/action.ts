@@ -23,12 +23,11 @@ import {
   EventDocument,
   getOrThrow,
   isMetaAction,
-  getActionAnnotationFields,
-  omitHiddenFields,
   deepDropNulls,
   deepMerge,
   getCurrentEventState,
-  getActionConfig
+  getActionConfig,
+  omitHiddenAnnotationFields
 } from '@opencrvs/commons/client'
 import { useEventConfigurationResolver } from '@client/v2-events/features/events/useEventConfiguration'
 import {
@@ -367,10 +366,6 @@ export function useEventAction<P extends DecorateMutationProcedure<any>>(
       params.declaration ?? {}
     )
 
-    const annotationFields = actionConfig
-      ? getActionAnnotationFields(actionConfig)
-      : []
-
     /*
      * Every action that sends a declaration or an annotation needs the assignment.
      * The assignment downloads the event, so the event is local.
@@ -392,14 +387,14 @@ export function useEventAction<P extends DecorateMutationProcedure<any>>(
     const annotation =
       actionConfig && !isMetaAction(actionType)
         ? deepDropNulls(
-            omitHiddenFields(
-              annotationFields,
+            omitHiddenAnnotationFields(
+              actionConfig,
               {
                 declaration: submittedDeclaration,
                 annotation: restParams.annotation ?? {}
               },
               getConditionalContext()
-            ).annotation ?? {}
+            )
           )
         : {}
 

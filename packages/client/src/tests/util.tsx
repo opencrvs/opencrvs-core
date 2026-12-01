@@ -17,13 +17,7 @@ import { I18nContainer } from '@client/i18n/components/I18nContainer'
 import { TestUserRole, UUID } from '@opencrvs/commons/client'
 import { getTheme } from '@opencrvs/components'
 import Adapter from '@wojtekmaj/enzyme-adapter-react-17'
-import {
-  configure,
-  mount,
-  MountRendererProps,
-  ReactWrapper,
-  shallow
-} from 'enzyme'
+import { configure, mount, MountRendererProps, ReactWrapper } from 'enzyme'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import * as React from 'react'
@@ -40,7 +34,7 @@ import { userIds } from './test-users'
 /**
  * Default token for legacy tests: the `userDetails` user below, with no scopes.
  */
-export const validToken = testUserTokens.legacyDefault
+export const validToken = testUserTokens.scopelessFieldAgent
 
 export function flushPromises() {
   return new Promise((resolve) => setImmediate(resolve))
@@ -135,7 +129,7 @@ export const selectOption = (
 }
 
 export const userDetails: UserDetails = {
-  id: userIds.legacyDefault,
+  id: userIds.scopelessFieldAgent,
   type: 'user',
   status: 'active',
   name: { firstname: 'Shakib', surname: 'Al Hasan' },
