@@ -10,7 +10,6 @@
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   ActionType,
@@ -29,6 +28,7 @@ import {
 import { localDraftStore } from '@client/v2-events/features/drafts/useDrafts'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { AppRouter } from '@client/v2-events/trpc'
+import { locationListHandlers } from '../../../../../../.storybook/default-request-handlers'
 import { useActionAnnotation } from '../../useActionAnnotation'
 import { useEventFormData } from '../../useEventFormData'
 import { Pages } from './index'
@@ -46,8 +46,7 @@ export default meta
 type Story = StoryObj<typeof Pages>
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
-  links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  links: [httpLink({ url: '/api/events' })]
 })
 
 /**
@@ -58,6 +57,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
  */
 const INACTIVATED_AREA: AdministrativeArea = {
   id: 'f6f6f6f6-1111-4111-8111-111111111111' as UUID,
+  updatedAt: '2024-01-01T00:00:00.000Z',
   name: 'Mercy District',
   externalId: null,
   parentId: null,
@@ -143,8 +143,10 @@ function buildStoryParams(eventConfig: EventConfig) {
         tRPCMsw.event.search.query(() => ({ results: [], total: 0 }))
       ],
       eventLocations: [
-        tRPCMsw.locations.list.query(() => []),
-        tRPCMsw.administrativeAreas.list.query(() => [INACTIVATED_AREA])
+        ...locationListHandlers({
+          locations: [],
+          administrativeAreas: [INACTIVATED_AREA]
+        })
       ]
     }
   }

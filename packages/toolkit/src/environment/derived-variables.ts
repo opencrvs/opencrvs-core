@@ -97,6 +97,20 @@ export const derivedVariables = [
     scope: 'ENVIRONMENT'
   },
   {
+    name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+    valueLabel: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+    valueType: 'SECRET',
+    type: 'disabled',
+    scope: 'ENVIRONMENT'
+  },
+  {
+    name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
+    valueLabel: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
+    valueType: 'SECRET',
+    type: 'disabled',
+    scope: 'ENVIRONMENT'
+  },
+  {
     name: 'SUPER_USER_PASSWORD',
     valueLabel: 'SUPER_USER_PASSWORD',
     valueType: 'SECRET',
@@ -176,6 +190,20 @@ export const derivedVariables = [
   {
     name: 'MONITORING_ENABLED',
     valueLabel: 'MONITORING_ENABLED',
+    valueType: 'VARIABLE',
+    type: 'disabled',
+    scope: 'ENVIRONMENT'
+  },
+  {
+    name: 'RUSTFS_HOST_DATA_PATH',
+    valueLabel: 'RUSTFS_HOST_DATA_PATH',
+    valueType: 'VARIABLE',
+    type: 'disabled',
+    scope: 'ENVIRONMENT'
+  },
+  {
+    name: 'E2E_ENABLED',
+    valueLabel: 'E2E_ENABLED',
     valueType: 'VARIABLE',
     type: 'disabled',
     scope: 'ENVIRONMENT'

@@ -10,15 +10,15 @@
  */
 import { omit } from 'lodash'
 import { TRPCError } from '@trpc/server'
-import {
-  EventDocument,
-  getUUID,
-  TokenWithBearer,
-  VersionedEventConfig
-} from '@opencrvs/commons'
+import { EventDocument, getUUID, VersionedEventConfig } from '@opencrvs/commons'
 import { upsertEventWithActions } from '@events/storage/postgres/events/import'
+import { assertImportedFilesBelongToEvent } from '@events/service/files'
 import { getInMemoryVersionedEventConfigurations } from '../config/config'
-import { indexEventsInBulk, type BulkResponse } from '../indexing/indexing'
+import {
+  ensureVersionIndicesExist,
+  indexEventsInBulk,
+  type BulkResponse
+} from '../indexing/indexing'
 
 function mapEventActions(actions: EventDocument['actions']) {
   return actions.map(({ type, ...action }) => ({
@@ -70,12 +70,13 @@ function assertEventsConfigured(
 }
 
 export async function bulkImportEvents(
-  events: EventDocument[],
-  token: TokenWithBearer
+  events: EventDocument[]
 ): Promise<BulkResponse> {
   const toIndex = []
 
-  const eventConfigs = await getInMemoryVersionedEventConfigurations(token)
+  events.forEach(assertImportedFilesBelongToEvent)
+
+  const eventConfigs = await getInMemoryVersionedEventConfigurations()
   assertEventsConfigured(events, eventConfigs)
 
   for (const eventDocument of events) {
@@ -95,6 +96,12 @@ export async function bulkImportEvents(
     )
 
     toIndex.push(createdEvent)
+  }
+
+  for (const config of eventConfigs) {
+    if (events.some(({ type }) => type === config.id)) {
+      await ensureVersionIndicesExist(config)
+    }
   }
 
   return indexEventsInBulk(toIndex, eventConfigs)

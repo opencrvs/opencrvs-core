@@ -9,6 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
+import { randomUUID } from 'crypto'
 import { Octokit } from '@octokit/core'
 import kleur from 'kleur'
 import prompts, { PromptObject } from 'prompts'
@@ -68,7 +69,8 @@ import {
   sentryQuestions,
   emailQuestions,
   metabaseAdminQuestions,
-  backupQuestions
+  backupQuestions,
+  e2eQuestions
 } from './questions'
 
 import {
@@ -426,7 +428,8 @@ ALL_QUESTIONS.push(
   ...emailQuestions,
   ...sentryQuestions,
   ...derivedVariables,
-  ...metabaseAdminQuestions
+  ...metabaseAdminQuestions,
+  ...e2eQuestions
 )
 export async function runSetupEnvironment() {
   log('\n', kleur.bold().underline('Github'), '\n')
@@ -548,6 +551,71 @@ export async function runSetupEnvironment() {
     ...existingEnvironmentSecrets
   ]
 
+  log('\n', kleur.bold().underline('Two-factor authentication (2FA)'))
+
+  const existingTwoFaEnabled = findExistingValue(
+    'TWO_FA_ENABLED',
+    'VARIABLE',
+    'ENVIRONMENT',
+    existingValues
+  )
+
+  const twoFaDefault = process.env.TWO_FA_ENABLED || existingTwoFaEnabled?.value
+  const two_fa_enabled = await confirm({
+    message:
+      'Enable two-factor authentication (2FA)? This should be enabled for any environment that hosts PII data.',
+    default: twoFaDefault
+      ? twoFaDefault === 'true'
+      : environment_type === 'production'
+  })
+
+  if (!two_fa_enabled && environment_type === 'production') {
+    warn(
+      '2FA is disabled on a production-like environment. Logins will accept the fixed test code 000000, exposing real citizen data. Only do this if you know what you are doing.'
+    )
+  }
+
+  log('\n', kleur.bold().underline('End-to-end (E2E) tests'))
+
+  const existingE2EEnabled = findExistingValue(
+    'E2E_ENABLED',
+    'VARIABLE',
+    'ENVIRONMENT',
+    existingValues
+  )
+  // E2E tests create records, so they are never offered on environments that host PII data
+  const e2e_enabled =
+    environment_type !== 'production' &&
+    (await confirm({
+      message:
+        'Would you like to configure e2e tests for this environment? Tests run after every deployment and create test records.',
+      default: process.env.E2E_ENABLED
+        ? process.env.E2E_ENABLED === 'true'
+        : existingE2EEnabled?.value === 'true'
+    }))
+
+  if (environment_type === 'production') {
+    log(
+      kleur.bold().green('✔'),
+      kleur
+        .bold()
+        .grey(
+          existingE2EEnabled?.value === 'true'
+            ? 'Environment hosts PII data, E2E_ENABLED will be set to false'
+            : 'Environment hosts PII data, skipping e2e tests configuration'
+        )
+    )
+  }
+
+  if (e2e_enabled) {
+    if (two_fa_enabled) {
+      warn(
+        'E2E tests usually sign in with the fixed 2FA code 000000, which is only accepted when 2FA is disabled.'
+      )
+    }
+    await promptAndStoreAnswer(e2eQuestions, existingValues)
+  }
+
   if (
     existingEnvironmentVariables.length > 0 ||
     existingEnvironmentSecrets.length > 0
@@ -591,29 +659,6 @@ export async function runSetupEnvironment() {
   )
   if (approvalRequired !== 'false') {
     await promptAndStoreAnswer([githubApproversQuestion], existingValues)
-  }
-
-  log('\n', kleur.bold().underline('Two-factor authentication (2FA)'))
-
-  const existingTwoFaEnabled = findExistingValue(
-    'TWO_FA_ENABLED',
-    'VARIABLE',
-    'ENVIRONMENT',
-    existingValues
-  )
-  const twoFaDefault = process.env.TWO_FA_ENABLED || existingTwoFaEnabled?.value
-  const two_fa_enabled = await confirm({
-    message:
-      'Enable two-factor authentication (2FA)? This should be enabled for any environment that hosts PII data.',
-    default: twoFaDefault
-      ? twoFaDefault === 'true'
-      : environment_type === 'production'
-  })
-
-  if (!two_fa_enabled && ['production', 'staging'].includes(environment_type)) {
-    warn(
-      '2FA is disabled on a production-like environment. Logins will accept the fixed test code 000000, exposing real citizen data. Only do this if you know what you are doing.'
-    )
   }
 
   log('\n', kleur.bold().underline('Container registry'))
@@ -724,6 +769,27 @@ export async function runSetupEnvironment() {
       )
     }
   }
+
+  // Where RustFS keeps its data. A new environment starts on RustFS in
+  // /data/rustfs. An environment that already exists ran MinIO, so RustFS takes over
+  // /data/minio in place. The directory is not renamed, because the running MinIO
+  // would lose it before the deployment replaces it. The value is decided once and
+  // read back on the next run, otherwise an environment created on RustFS would
+  // look like an existing one from then on.
+  const existingRustfsHostDataPath = findExistingValue(
+    'RUSTFS_HOST_DATA_PATH',
+    'VARIABLE',
+    'ENVIRONMENT',
+    existingValues
+  )
+  const rustfs_host_data_path =
+    existingRustfsHostDataPath?.value ||
+    (environment_exists ? '/data/minio' : '/data/rustfs')
+  // The PVC that RustFS uses follows the same decision. The name `minio` makes RustFS
+  // take over the PVC of MinIO, so it does not depend on the storage type.
+  const rustfs_pvc_name = rustfs_host_data_path.endsWith('/minio')
+    ? 'minio'
+    : 'rustfs'
 
   // Backup and restore configuration
   let backupHost =
@@ -957,6 +1023,23 @@ export async function runSetupEnvironment() {
     value: monitoring_enabled ? 'true' : 'false',
     scope: 'ENVIRONMENT' as const
   })
+  derivedUpdates.push({
+    name: 'E2E_ENABLED',
+    type: 'VARIABLE' as const,
+    didExist: existingE2EEnabled,
+    // Only store 'false' to switch off an environment that previously had e2e enabled
+    value: e2e_enabled ? 'true' : existingE2EEnabled ? 'false' : null,
+    scope: 'ENVIRONMENT' as const
+  })
+  // Read back on the next run, to keep the volume of MinIO for an environment
+  // that migrated
+  derivedUpdates.push({
+    name: 'RUSTFS_HOST_DATA_PATH',
+    type: 'VARIABLE' as const,
+    didExist: existingRustfsHostDataPath,
+    value: rustfs_host_data_path,
+    scope: 'ENVIRONMENT' as const
+  })
   derivedUpdates.push(...ssl_answers)
   if (configureBackup) {
     derivedUpdates.push({
@@ -1075,6 +1158,40 @@ export async function runSetupEnvironment() {
       ),
       value: findExistingOrDefine(
         'POSTGRES_PASSWORD',
+        'SECRET',
+        'ENVIRONMENT',
+        generateLongPassword()
+      ),
+      scope: 'ENVIRONMENT' as const
+    },
+    {
+      name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+      type: 'SECRET' as const,
+      didExist: findExistingValue(
+        'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+        'SECRET',
+        'ENVIRONMENT',
+        existingValues
+      ),
+      value: findExistingOrDefine(
+        'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+        'SECRET',
+        'ENVIRONMENT',
+        randomUUID()
+      ),
+      scope: 'ENVIRONMENT' as const
+    },
+    {
+      name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
+      type: 'SECRET' as const,
+      didExist: findExistingValue(
+        'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
+        'SECRET',
+        'ENVIRONMENT',
+        existingValues
+      ),
+      value: findExistingOrDefine(
+        'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
         'SECRET',
         'ENVIRONMENT',
         generateLongPassword()
@@ -1565,6 +1682,8 @@ export async function runSetupEnvironment() {
     environment_type: environment_type,
     two_fa_enabled,
     monitoring_enabled,
+    rustfs_host_data_path,
+    rustfs_pvc_name,
     traefik_mode: traefikConfOption,
     restore_enabled: restoreEnvironmentName ? true : false,
     restore_environment_name: restoreEnvironmentName || '',

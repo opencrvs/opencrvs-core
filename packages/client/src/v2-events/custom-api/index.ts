@@ -21,7 +21,7 @@ import {
   ArchiveActionInput,
   MarkAsDuplicateActionInput,
   ActionStatus,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { trpcClient } from '@client/v2-events/trpc'
 
@@ -44,7 +44,7 @@ export interface CustomMutationParams {
 
 export interface CorrectionRequestParams extends CustomMutationParams {
   event: EventDocument
-  context: ValidatorContext
+  context: ActionFormConditionalContext
 }
 
 export interface ArchiveOnDuplicateParams extends CustomMutationParams {
@@ -261,8 +261,10 @@ export async function makeCorrectionOnRequest({
     actionConfiguration && declarationMixedUpAnnotation
       ? omitHiddenAnnotationFields(
           actionConfiguration,
-          originalDeclaration,
-          declarationMixedUpAnnotation,
+          {
+            declaration: originalDeclaration,
+            annotation: declarationMixedUpAnnotation
+          },
           context
         )
       : {}

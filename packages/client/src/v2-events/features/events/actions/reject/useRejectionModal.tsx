@@ -13,10 +13,11 @@ import React from 'react'
 import { v4 as uuid } from 'uuid'
 import {
   EventIndex,
-  getActionConfig,
+  findActionDialogCopy,
   getActionFormFields,
   ActionType,
-  eventAttachmentPath
+  eventAttachmentPath,
+  getOrThrow
 } from '@opencrvs/commons/client'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { findLocalEventDocument } from '@client/v2-events/features/events/useEvents/api'
@@ -32,12 +33,7 @@ export function useRejectionModal(event: EventIndex) {
   const [modal, openModal] = useModal()
   const events = useEvents()
   const { eventConfiguration } = useEventConfigurationForRecord(event)
-  const rejectActionConfig = getActionConfig({
-    eventConfiguration,
-    actionType: ActionType.REJECT
-  })
-
-  const supportingCopy = rejectActionConfig?.supportingCopy
+  const dialogCopy = findActionDialogCopy(eventConfiguration, ActionType.REJECT)
   const fields = getActionFormFields(eventConfiguration, ActionType.REJECT)
 
   async function handleRejection(onClose: () => void) {
@@ -46,10 +42,13 @@ export function useRejectionModal(event: EventIndex) {
         <ReviewComponent.ActionModal.Reject
           attachmentPath={eventAttachmentPath(eventId)}
           close={close}
-          event={findLocalEventDocument(eventId)}
+          dialogCopy={dialogCopy}
+          event={getOrThrow(
+            findLocalEventDocument(eventId),
+            'The event must be downloaded before it is rejected'
+          )}
           eventConfiguration={eventConfiguration}
           fields={fields}
-          supportingCopy={supportingCopy}
         />
       )
     )

@@ -11,7 +11,6 @@
 
 import { http, graphql, HttpResponse } from 'msw'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { mockOfflineData } from '../src/tests/mock-offline-data'
 import forms from '../src/tests/forms.json'
 import { AppRouter } from '../src/v2-events/trpc'
@@ -26,6 +25,8 @@ import {
   UUID,
   TestUserRole,
   AuditLogEntry,
+  AdministrativeArea,
+  Location,
   V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS,
   V2_DEFAULT_MOCK_LOCATIONS,
   versionedTennisClubMembershipEvent,
@@ -53,9 +54,38 @@ export const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
+
+/**
+ * Mocks of the location and administrative area lists for a story.
+ *
+ * The client fetches the lists with `sync`. When the client has no cache, it
+ * sends no `since`, and the mock returns the whole list. When the client
+ * already has a cache, it sends `since`, and the mock returns no rows, because
+ * the mock lists never change. `list` returns the whole list, for code that
+ * calls it directly.
+ */
+export function locationListHandlers({
+  locations,
+  administrativeAreas
+}: {
+  locations: Location[]
+  administrativeAreas: AdministrativeArea[]
+}) {
+  return [
+    tRPCMsw.locations.list.query(() => locations),
+    tRPCMsw.administrativeAreas.list.query(() => administrativeAreas),
+    tRPCMsw.locations.sync.query(({ since }) => ({
+      syncedAt: new Date().toISOString(),
+      locations: since ? [] : locations
+    })),
+    tRPCMsw.administrativeAreas.sync.query(({ since }) => ({
+      syncedAt: new Date().toISOString(),
+      administrativeAreas: since ? [] : administrativeAreas
+    }))
+  ]
+}
 
 export const handlers = {
   ping: [
@@ -93,14 +123,10 @@ export const handlers = {
       ]
     })
   ],
-  eventLocations: [
-    tRPCMsw.locations.list.query(() => {
-      return V2_DEFAULT_MOCK_LOCATIONS
-    }),
-    tRPCMsw.administrativeAreas.list.query(() => {
-      return V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS
-    })
-  ],
+  eventLocations: locationListHandlers({
+    locations: V2_DEFAULT_MOCK_LOCATIONS,
+    administrativeAreas: V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS
+  }),
   getUserRoles: [
     graphql.query('getUserRoles', () => {
       return HttpResponse.json({
@@ -355,11 +381,6 @@ export const handlers = {
     })
   ],
   files: [
-    tRPCMsw.event.file.getPresignedUrl.query(() => {
-      return {
-        presignedURL: 'http://localhost:3535/ocrvs/tree.svg'
-      }
-    }),
     http.post('/api/upload', async (req) => {
       const formData = await req.request.formData()
 

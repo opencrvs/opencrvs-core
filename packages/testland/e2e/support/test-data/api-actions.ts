@@ -133,7 +133,7 @@ export async function editAndDeclareViaApi(
   const client = getClient(token)
   const annotation = {
     'review.comment': faker.lorem.sentence(),
-    'review.signature': await uploadFile(getSignatureFile(), token)
+    'review.signature': await uploadFile(getSignatureFile(), token, eventId)
   }
 
   await client.event.actions.edit.request.mutate({
@@ -194,6 +194,20 @@ export async function validateViaApi(token: string, eventId: string) {
     token,
     eventId,
     customActionType: 'VALIDATE_DECLARATION'
+  })
+}
+
+/**
+ * Assigns the event to the token's user and registers it. Use it when the
+ * user who declared the record is not the user who registers it.
+ */
+export async function registerViaApi(token: string, eventId: string) {
+  await assignToSelf(token, eventId)
+  await getClient(token).event.actions.register.request.mutate({
+    eventId,
+    transactionId: uuidv4(),
+    declaration: {},
+    annotation: {}
   })
 }
 
@@ -352,7 +366,7 @@ export async function createCompleteBirthDraftViaApi(token: string) {
     token,
     partialDeclaration: { 'child.name': { firstname, surname } }
   })
-  const signature = await uploadFile(getSignatureFile(), token)
+  const signature = await uploadFile(getSignatureFile(), token, event.id)
 
   await client.event.draft.create.mutate({
     eventId: event.id,
