@@ -99,7 +99,7 @@ export const ConfigManagedIntegrationHasReadOnlyMenu: Story = {
       'Only the integration that the country configuration manages has the label',
       async () => {
         await expect(
-          canvas.getAllByText(/Managed by the country configuration/)
+          canvas.getAllByText(/Managed by country config/)
         ).toHaveLength(1)
       }
     )

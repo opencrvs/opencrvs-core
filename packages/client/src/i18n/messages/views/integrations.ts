@@ -328,8 +328,7 @@ const messagesToDefine = {
   },
   managedByCountryConfig: {
     id: 'integrations.managedByCountryConfig',
-    defaultMessage:
-      'Managed by the country configuration. Change it in the country configuration.',
+    defaultMessage: 'Managed by country config',
     description:
       'Label on an integration that the country configuration manages. The user cannot deactivate, delete or refresh the secret of it in the UI.'
   },
