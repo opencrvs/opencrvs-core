@@ -47,7 +47,7 @@ interface IntegrationConfig {
  * already holds. See `IntegrationConfig` above for what happens when they are
  * omitted.
  */
-const INTEGRATIONS: IntegrationConfig[] = [
+export const INTEGRATIONS: IntegrationConfig[] = [
   {
     name: 'MOSIP',
     scopes: [

@@ -52,7 +52,7 @@ interface IntegrationConfig {
  *   ]
  * }
  */
-const INTEGRATIONS: IntegrationConfig[] = []
+export const INTEGRATIONS: IntegrationConfig[] = []
 
 const INTEGRATIONS_URL = new URL('/integrations', EVENTS_URL).toString()
 

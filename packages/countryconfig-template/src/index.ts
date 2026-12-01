@@ -63,6 +63,7 @@ import { usersHandler } from './data-seeding/employees/handler'
 import { applicationConfigHandler } from './api/application/handler'
 import { handlebarsHandler } from './certificate/handlebars/handler'
 import { systemReadyHandler } from './api/integration/handler'
+import { declaredIntegrationsHandler } from './api/integration/declared'
 import { fontsHandler } from './api/fonts/handler'
 import {
   getEventsHandler,
@@ -572,6 +573,18 @@ export async function createServer() {
       },
       description:
         'Receives a usage report from the events service and forwards it to the status service when telemetry is enabled'
+    }
+  })
+
+  server.route({
+    method: 'GET',
+    path: '/config/integrations',
+    handler: declaredIntegrationsHandler,
+    options: {
+      auth: 'core',
+      tags: ['api', 'integration'],
+      description:
+        'Returns the integrations that this country configuration declares. Events makes a system client for each one.'
     }
   })
 
