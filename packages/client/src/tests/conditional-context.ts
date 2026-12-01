@@ -9,13 +9,16 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import {
-  EventlessFormConditionalContext, UserConditionalContext } from '@opencrvs/commons/client'
+  EventlessFormConditionalContext,
+  UserConditionalContext
+} from '@opencrvs/commons/client'
 import { testUserTokenClaims } from './test-users'
 
-const { subject, scope, userType, role } = testUserTokenClaims.legacyDefault
+const { subject, scope, userType, role } =
+  testUserTokenClaims.scopelessFieldAgent
 
 /** The default test user, who has no scopes. */
-const defaultTestUser: UserConditionalContext = {
+const scopelessFieldAgent: UserConditionalContext = {
   sub: subject,
   scope,
   userType,
@@ -27,7 +30,7 @@ const defaultTestUser: UserConditionalContext = {
  * @param user the user of the context. The default is the default test user, who has no scopes.
  */
 export function generateTestEventlessConditionalContext(
-  user: UserConditionalContext = defaultTestUser
+  user: UserConditionalContext = scopelessFieldAgent
 ): EventlessFormConditionalContext {
   return { user, leafAdminStructureLocationIds: [], eventDocument: null }
 }

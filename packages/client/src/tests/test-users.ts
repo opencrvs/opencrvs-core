@@ -439,8 +439,7 @@ export const userScopes = {
  * per key, so a new key here is all it takes to add a token.
  */
 export const testUserTokenClaims = {
-  /** Default token of legacy tests: `userDetails`, with no scopes. */
-  legacyDefault: {
+  scopelessFieldAgent: {
     scope: [],
     subject: userIds.legacyDefault,
     userType: TokenUserType.enum.user,
