@@ -209,7 +209,7 @@ These items are removed:
 
 - `GET /internal/reindexing-token` on auth, and `POST /events/reindex` and `GET /events/reindex` on events.
 - The `record.reindex` scope. If a role holds it, the events service does not start. `opencrvs upgrade` removes it for you: the `remove-reindex-scope` codemod removes `record.reindex` from the roles in `src/api/roles/roles.ts`.
-- Core no longer sends records to `POST /reindex` on country config. If your country config uses this route to fill an analytics database, move to the analytics API ([#14270](https://github.com/opencrvs/opencrvs-core/issues/14270)).
+- Core no longer sends records to `POST /reindex` on country config. If your country config uses this route to fill an analytics database, move to the analytics API ([#14270](https://github.com/opencrvs/opencrvs-core/issues/14270)). The countryconfig template removes the route.
 - If you changed `assets/elasticsearch/reindex.sh` or `.github/workflows/reindex.yml`, move your changes to the new job.
 
 #### `POST /auth/token` no longer accepts parameters in the query string
@@ -348,7 +348,7 @@ The events service now checks the roles that country config serves at `GET /conf
 
 - Each event type in a scope must be a configured event.
 - A role must not hold `record.notify` and `record.declare` for the same event type.
-- A role that holds `record.notify` for an event type must not hold a `record.edit` that can match `DECLARED` records of that event type. Limit that `record.edit` to the status `NOTIFIED`.
+- A role that holds `record.notify` for an event type must not hold a `record.edit` that can match `DECLARED` records of that event type. Limit that `record.edit` to the status `NOTIFIED`. A `record.edit` without the `status` option matches records of every status, also when it has `notifiedBy: 'user'`. [#13983](https://github.com/opencrvs/opencrvs-core/issues/13983)
 - Each event type that a role holds `record.notify` for must have a `NOTIFY` action.
 
 To find these problems before you deploy, wrap the roles in `src/api/roles/roles.ts` with `defineRoles` from `@opencrvs/toolkit/roles`. It checks the same rules when the country config loads the roles, so a country config with invalid roles does not start:
@@ -424,7 +424,7 @@ The `DECLARE` action no longer gives copy for the notify and register dialogs of
 - gives the `declare` copy of the `DECLARE` action as its `dialogCopy`, and moves the `notify` and `register` copy to the `NOTIFY` and `REGISTER` actions. When one of these actions already gives copy, the codemod keeps that copy. When the event has no `NOTIFY` action, the codemod removes the `notify` copy, because an event without a `NOTIFY` action cannot be notified.
 - lists every place that it could not change, for you to change by hand
 
-The translation keys do not change.
+The translation keys do not change. The codemod removes some copy from your event config, but it does not remove the translations of that copy from `countryconfig.csv`. You can remove these rows yourself.
 
 [#13697](https://github.com/opencrvs/opencrvs-core/issues/13697)
 
