@@ -61,7 +61,7 @@ const INTEGRATIONS: IntegrationConfig[] = [
   // Country config's own client, for its calls to core: core's requests to
   // country config are signed and carry no token it could reuse.
   {
-    name: 'Country config',
+    name: 'Testland',
     scopes: [{ type: 'organisation.read-locations' }],
     clientId: COUNTRY_CONFIG_CLIENT_ID,
     clientSecret: COUNTRY_CONFIG_CLIENT_SECRET

@@ -422,6 +422,10 @@ Date rules could only compare with today, so a record declared on time became la
 
 A searched or deduplicated field must keep its type in every version, because search does not convert values between types. For example, if search or deduplication uses `child.weightAtBirth`, do not change it from TEXT in one version to NUMBER in the next. To use a new type, add a new field with a new id. List the old and new ids together only when one search value matches both. For example, the TEXT fields for the parts of a name can be listed with the NAME field that replaces them. A TEXT field matches only its whole value, so search the name parts with one TEXT input each, for example `searchFields: ['child.firstname', 'child.name']`.
 
+#### The services chart gives country config a system client
+
+If the secret `countryconfig-integration-client` does not exist, the `opencrvs-services` chart creates it with the credentials of the system client of country config, from `countryconfig.integration_client_id` and `countryconfig.integration_client_secret` or from generated values.
+
 ### Improvements
 
 - Review auth_mode secret management for OpenCRVS helm chart [#14234](https://github.com/opencrvs/opencrvs-core/issues/14234)

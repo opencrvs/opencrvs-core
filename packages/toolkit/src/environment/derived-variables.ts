@@ -97,6 +97,20 @@ export const derivedVariables = [
     scope: 'ENVIRONMENT'
   },
   {
+    name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+    valueLabel: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
+    valueType: 'SECRET',
+    type: 'disabled',
+    scope: 'ENVIRONMENT'
+  },
+  {
+    name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
+    valueLabel: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
+    valueType: 'SECRET',
+    type: 'disabled',
+    scope: 'ENVIRONMENT'
+  },
+  {
     name: 'SUPER_USER_PASSWORD',
     valueLabel: 'SUPER_USER_PASSWORD',
     valueType: 'SECRET',
