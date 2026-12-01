@@ -363,6 +363,18 @@ The translation keys do not change.
 - Actions and drafts may only name files stored under their record's `events/{eventId}/`, or files the record already names. Imported records may also name pre-2.0 keys and their author's own signature. Any other file is rejected with `400`.
 - `user.create`, `user.update` and `user.changeAvatar` only accept a signature or avatar stored under the user's own `users/` path.
 
+#### The events tRPC API sends plain JSON
+
+The events service no longer uses `superjson` to encode tRPC requests and responses. It now sends and accepts plain JSON. This makes large responses, such as event configurations and search results, faster to encode.
+
+A tRPC client that still uses `superjson` cannot call the events service. Use the `@opencrvs/toolkit` version that matches your OpenCRVS Core version, and create clients with `createClient` from `@opencrvs/toolkit/api`. If you create your own tRPC client for the events service, replace `transformer: superjson` with `transformer: jsonTransformer`. Import `jsonTransformer` from `@opencrvs/toolkit/events`.
+
+The response of the `POST /events/attachments` endpoint of the gateway also changes. The file path is now in `result.data`, not in `result.data.json`. Update integrations that upload attachments to read `result.data`.
+
+A request no longer sends object keys that have the value `undefined`. Before, `superjson` sent some of these keys as `null`.
+
+[#14228](https://github.com/opencrvs/opencrvs-core/issues/14228)
+
 ### New features
 
 #### Create records under a past configuration version (experimental)
