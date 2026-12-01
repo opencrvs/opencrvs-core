@@ -542,7 +542,6 @@ function ReviewComponent({
                   >
                     <FormFieldGenerator
                       annotates={visibleForm}
-                      siblingValues={null}
                       attachmentPath={attachmentPath}
                       conditionalContext={conditionalContext}
                       fields={reviewFields}
@@ -550,6 +549,7 @@ function ReviewComponent({
                       formValues={annotation}
                       id={'review'}
                       readonlyMode={readonlyMode}
+                      siblingValues={null}
                       onFormChange={onAnnotationChange}
                       onTouchedChange={setTouched}
                     />
@@ -718,12 +718,12 @@ function AcceptActionModal({
           <FormFieldGenerator
             {...dialogForm}
             annotates={visibleDeclaration}
-            siblingValues={null}
             attachmentPath={attachmentPath}
             conditionalContext={conditionalContext}
             eventConfig={eventConfiguration}
             fields={fields}
             id={`accept-action-modal-form-${action}`}
+            siblingValues={null}
           />
         )}
       </Stack>
@@ -836,12 +836,12 @@ function RejectActionModal({
           <FormFieldGenerator
             {...dialogForm}
             annotates={visibleDeclaration}
-            siblingValues={null}
             attachmentPath={attachmentPath}
             conditionalContext={conditionalContext}
             eventConfig={eventConfiguration}
             fields={fields}
             id="reject-action-modal-form"
+            siblingValues={null}
           />
         )}
       </Stack>

@@ -59,7 +59,6 @@ export const Default: StoryObj<typeof FormFieldGenerator> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            siblingValues={null}
             attachmentPath={null}
             conditionalContext={getTestValidatorContext(undefined, {
               event: tennisClubMembershipEventDocument,
@@ -80,6 +79,7 @@ export const Default: StoryObj<typeof FormFieldGenerator> = {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },

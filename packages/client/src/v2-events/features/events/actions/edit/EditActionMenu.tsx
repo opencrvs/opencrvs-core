@@ -188,12 +188,12 @@ function EditActionModal({
         <FormFieldGenerator
           {...dialogForm}
           annotates={declaration}
-          siblingValues={null}
           attachmentPath={attachmentPath}
           conditionalContext={conditionalContext}
           eventConfig={eventConfiguration}
           fields={fields}
           id="edit-action-modal-form"
+          siblingValues={null}
         />
       )}
     </Dialog>

@@ -198,7 +198,6 @@ export function Pages({
     <FormFieldGenerator
       ref={formRef}
       annotates={annotates}
-      siblingValues={null}
       attachmentPath={attachmentPath}
       conditionalContext={conditionalContext}
       eventConfig={eventConfig}
@@ -207,6 +206,7 @@ export function Pages({
       formValues={formData}
       id="pagesSection"
       isCorrection={isCorrection}
+      siblingValues={null}
       onFormChange={setFormData}
       onTouchedChange={setFormTouched}
     />

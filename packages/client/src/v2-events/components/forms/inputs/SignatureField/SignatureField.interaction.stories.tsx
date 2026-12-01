@@ -130,7 +130,6 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={[
@@ -146,6 +145,7 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -258,7 +258,6 @@ export const UploadButtonsArmLockBypass: StoryObj<
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={[
@@ -302,6 +301,7 @@ export const UploadButtonsArmLockBypass: StoryObj<
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -404,7 +404,6 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
           element: (
             <StyledFormFieldGenerator
               annotates={null}
-              siblingValues={null}
               attachmentPath={eventAttachmentPath(storybookEventId)}
               conditionalContext={getTestValidatorContext()}
               fields={[
@@ -420,6 +419,7 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
                 }
               ]}
               id="my-form"
+              siblingValues={null}
             />
           )
         },
@@ -544,7 +544,6 @@ export const NoDuplicateErrorAfterDelete: StoryObj<
           <StyledFormFieldGenerator
             ref={noDuplicateErrorFormRef}
             annotates={null}
-            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={[
@@ -569,6 +568,7 @@ export const NoDuplicateErrorAfterDelete: StoryObj<
               }
             }}
             id="my-form"
+            siblingValues={null}
           />
         )
       },

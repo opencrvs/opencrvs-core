@@ -96,7 +96,6 @@ function SearchSectionForm({
     >
       <FormFieldGenerator
         annotates={null}
-        siblingValues={null}
         attachmentPath={null}
         conditionalContext={conditionalContext}
         eventConfig={eventConfig}
@@ -104,6 +103,7 @@ function SearchSectionForm({
         formValues={fieldValues}
         id={section.title.id}
         searchMode={true}
+        siblingValues={null}
         onFormChange={(updatedValues) => {
           Object.entries(updatedValues).forEach(([fieldId, value]) =>
             handleFieldChange(fieldId, value)

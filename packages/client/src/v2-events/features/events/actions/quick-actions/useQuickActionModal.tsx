@@ -212,12 +212,12 @@ function QuickActionModal({
         <FormFieldGenerator
           {...dialogForm}
           annotates={event.declaration}
-          siblingValues={null}
           attachmentPath={eventAttachmentPath(eventId)}
           conditionalContext={conditionalContext}
           eventConfig={eventConfiguration}
           fields={config.fields ?? []}
           id={'quick-action-modal-form'}
+          siblingValues={null}
         />
       </Stack>
     </Dialog>

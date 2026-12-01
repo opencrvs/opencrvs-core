@@ -92,7 +92,6 @@ export const AdministrativeAreaWithCommunityLeader: StoryObj<
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            siblingValues={null}
             attachmentPath={null}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.COMMUNITY_LEADER
@@ -100,6 +99,7 @@ export const AdministrativeAreaWithCommunityLeader: StoryObj<
             fields={fields}
             formValues={declaration}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -156,7 +156,6 @@ export const AdministrativeAreaWithLocalRegistrar: StoryObj<
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            siblingValues={null}
             attachmentPath={null}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR
@@ -164,6 +163,7 @@ export const AdministrativeAreaWithLocalRegistrar: StoryObj<
             fields={fields}
             formValues={declaration}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -222,7 +222,6 @@ export const AdministrativeAreaWithProvincialRegistrar: StoryObj<
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            siblingValues={null}
             attachmentPath={null}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.PROVINCIAL_REGISTRAR
@@ -230,6 +229,7 @@ export const AdministrativeAreaWithProvincialRegistrar: StoryObj<
             fields={fields}
             formValues={declaration}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
