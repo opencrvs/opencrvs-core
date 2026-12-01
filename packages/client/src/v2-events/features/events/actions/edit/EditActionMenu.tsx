@@ -127,7 +127,7 @@ function EditActionModal({
   )
   const dialogForm = useDialogFormState()
   const modalValues = dialogForm.formValues
-  const annotationForm = formForConditionals(modalValues, declaration)
+  const annotationForm = formForConditionals(modalValues, declaration, null)
 
   const errorsOnField = fields.flatMap((field) =>
     flattenFormState(
@@ -188,6 +188,7 @@ function EditActionModal({
         <FormFieldGenerator
           {...dialogForm}
           annotates={declaration}
+          siblingValues={null}
           attachmentPath={attachmentPath}
           conditionalContext={conditionalContext}
           eventConfig={eventConfiguration}

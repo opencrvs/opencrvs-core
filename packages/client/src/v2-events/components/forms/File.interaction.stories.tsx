@@ -72,6 +72,7 @@ export const FileInputWithOptionTest: Story = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR
@@ -234,6 +235,7 @@ export const FileInputButton: Story = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR
@@ -353,6 +355,7 @@ export const FileInputPdfWithPreview: Story = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR
@@ -469,6 +472,7 @@ function maxImageSizeParameters(targetSize: { width: number; height: number }) {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR

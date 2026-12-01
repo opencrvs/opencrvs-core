@@ -48,7 +48,7 @@ export function getFormBackAction({
   const visiblePages = formPages.filter((page) =>
     isPageVisible(
       page,
-      formForConditionals(formData, annotates),
+      formForConditionals(formData, annotates, null),
       conditionalContext
     )
   )

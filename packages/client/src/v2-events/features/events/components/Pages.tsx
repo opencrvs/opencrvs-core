@@ -85,7 +85,7 @@ export function Pages({
   const visiblePages = formPages.filter((page) =>
     isPageVisible(
       page,
-      formForConditionals(formData, annotates),
+      formForConditionals(formData, annotates, null),
       conditionalContext
     )
   )
@@ -110,7 +110,7 @@ export function Pages({
     const currentVisiblePages = formPages.filter((p) =>
       isPageVisible(
         p,
-        formForConditionals(formValues, annotates),
+        formForConditionals(formValues, annotates, null),
         conditionalContext
       )
     )
@@ -198,6 +198,7 @@ export function Pages({
     <FormFieldGenerator
       ref={formRef}
       annotates={annotates}
+      siblingValues={null}
       attachmentPath={attachmentPath}
       conditionalContext={conditionalContext}
       eventConfig={eventConfig}

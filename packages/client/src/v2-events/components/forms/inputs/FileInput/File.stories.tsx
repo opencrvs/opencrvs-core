@@ -45,6 +45,7 @@ export const FileInputWithOption: StoryObj<typeof FormFieldGenerator> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={[
@@ -124,6 +125,7 @@ export const FileInputWithoutOption: StoryObj<typeof StyledFormFieldGenerator> =
           element: (
             <StyledFormFieldGenerator
               annotates={null}
+              siblingValues={null}
               attachmentPath={eventAttachmentPath(storybookEventId)}
               conditionalContext={getTestValidatorContext()}
               fields={[

@@ -67,7 +67,7 @@ export function getValidationErrorsForForm(
   values: EventState,
   annotates: FormContextValues['annotates'],
   conditionalContext: FormConditionalContext,
-  siblingValues?: FormContextValues['siblingValues']
+  siblingValues: FormContextValues['siblingValues']
 ) {
   const form = formForConditionals(values, annotates, siblingValues)
 
@@ -125,7 +125,7 @@ export function validationErrorsInActionFormExist({
   annotation?: EventState
   reviewFields?: FieldConfig[]
 }): boolean {
-  const formValues = formForConditionals(form, annotates)
+  const formValues = formForConditionals(form, annotates, null)
 
   // We don't want to validate hidden fields
   const visibleFormValues = omitHiddenPaginatedFields(
@@ -152,7 +152,8 @@ export function validationErrorsInActionFormExist({
         page.fields,
         formWithoutHiddenFields,
         annotates,
-        conditionalContext
+        conditionalContext,
+        null
       )
 
       return Object.values(formErrors).some(
@@ -165,7 +166,8 @@ export function validationErrorsInActionFormExist({
       reviewFields,
       { ...formWithoutHiddenFields, ...visibleAnnotationFields },
       null,
-      conditionalContext
+      conditionalContext,
+      null
     )
   ).some((fieldErrors) => flattenFormState(fieldErrors ?? []).length > 0)
 

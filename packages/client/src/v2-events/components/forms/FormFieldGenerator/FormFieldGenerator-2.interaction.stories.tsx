@@ -476,6 +476,7 @@ export const DisabledFormFields: StoryObj<typeof FormFieldGenerator> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={fields.map((f) => ({
@@ -536,6 +537,7 @@ export const EnabledFormFields: StoryObj<typeof FormFieldGenerator> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={fields}
@@ -591,6 +593,7 @@ export const EnabledFormFieldsByEnableCondition: StoryObj<
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={fields

@@ -195,6 +195,7 @@ function AuthenticationStateStory({
     <Stack direction="column" gap={4}>
       <StyledFormFieldGenerator
         annotates={null}
+        siblingValues={null}
         attachmentPath={null}
         conditionalContext={getTestValidatorContext(
           TestUserRole.enum.LOCAL_REGISTRAR

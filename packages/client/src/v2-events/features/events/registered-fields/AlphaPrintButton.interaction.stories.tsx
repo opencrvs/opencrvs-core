@@ -86,6 +86,7 @@ function createAlphaPrintButtonStoryParameters(
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={null}
             conditionalContext={conditionalContext}
             fields={[
@@ -183,6 +184,7 @@ export const WithTemporaryEventId: StoryObj<{}> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={null}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR,
@@ -247,6 +249,7 @@ export const RendersOnARouteWithoutAnEventId: StoryObj<{}> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
+            siblingValues={null}
             attachmentPath={null}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR,

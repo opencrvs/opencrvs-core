@@ -96,6 +96,7 @@ function SearchSectionForm({
     >
       <FormFieldGenerator
         annotates={null}
+        siblingValues={null}
         attachmentPath={null}
         conditionalContext={conditionalContext}
         eventConfig={eventConfig}

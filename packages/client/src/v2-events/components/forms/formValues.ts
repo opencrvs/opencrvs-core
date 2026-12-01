@@ -14,8 +14,8 @@ import { ActionUpdate, EventState, FormValues } from '@opencrvs/commons/client'
 export interface FormContextValues {
   /** The declaration that the form annotates, or `null` when the form edits a declaration. */
   annotates: ActionUpdate | null
-  /** Used only by recursive forms. e.g. allows Address to refer to the address type. The field sets them for its inner form. Leave them out for a top-level form. */
-  siblingValues?: ActionUpdate
+  /** Used only by recursive forms. e.g. allows Address to refer to the address type. The field sets them for its inner form. Use `null` for a top-level form. */
+  siblingValues: ActionUpdate | null
 }
 
 /**
@@ -28,7 +28,7 @@ export interface FormContextValues {
 export function formForConditionals(
   values: ActionUpdate,
   annotates: FormContextValues['annotates'],
-  siblingValues: FormContextValues['siblingValues'] = {}
+  siblingValues: FormContextValues['siblingValues']
 ): FormValues {
   const editedPart = { ...siblingValues, ...values }
 

@@ -500,7 +500,7 @@ function ReviewComponent({
           !FieldTypesToHideInReview.some((t) => t === field.type) &&
           isFieldDisplayedOnReview(
             field,
-            formForConditionals(annotation, visibleForm),
+            formForConditionals(annotation, visibleForm, null),
             conditionalContext
           )
       )
@@ -542,6 +542,7 @@ function ReviewComponent({
                   >
                     <FormFieldGenerator
                       annotates={visibleForm}
+                      siblingValues={null}
                       attachmentPath={attachmentPath}
                       conditionalContext={conditionalContext}
                       fields={reviewFields}
@@ -652,7 +653,11 @@ function AcceptActionModal({
     { declaration },
     conditionalContext
   ).declaration
-  const dialogFormValues = formForConditionals(modalValues, visibleDeclaration)
+  const dialogFormValues = formForConditionals(
+    modalValues,
+    visibleDeclaration,
+    null
+  )
 
   const errorsOnField = fields.flatMap((field) =>
     flattenFormState(
@@ -713,6 +718,7 @@ function AcceptActionModal({
           <FormFieldGenerator
             {...dialogForm}
             annotates={visibleDeclaration}
+            siblingValues={null}
             attachmentPath={attachmentPath}
             conditionalContext={conditionalContext}
             eventConfig={eventConfiguration}
@@ -760,7 +766,11 @@ function RejectActionModal({
     getCurrentEventState(event, eventConfiguration).declaration,
     conditionalContext
   )
-  const annotationForm = formForConditionals(modalValues, visibleDeclaration)
+  const annotationForm = formForConditionals(
+    modalValues,
+    visibleDeclaration,
+    null
+  )
 
   const errorsOnField = fields.flatMap((field) =>
     flattenFormState(
@@ -826,6 +836,7 @@ function RejectActionModal({
           <FormFieldGenerator
             {...dialogForm}
             annotates={visibleDeclaration}
+            siblingValues={null}
             attachmentPath={attachmentPath}
             conditionalContext={conditionalContext}
             eventConfig={eventConfiguration}
