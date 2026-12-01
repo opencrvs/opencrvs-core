@@ -14603,12 +14603,7 @@ components:
                   default: 1
                   type: number
                 matchAgainst:
-                  anyOf:
-                    - type: string
-                    - minItems: 1
-                      type: array
-                      items:
-                        type: string
+                  type: string
               required:
                 - fuzziness
                 - boost
@@ -14636,12 +14631,7 @@ components:
                 value:
                   type: string
                 matchAgainst:
-                  anyOf:
-                    - type: string
-                    - minItems: 1
-                      type: array
-                      items:
-                        type: string
+                  type: string
               required:
                 - boost
               additionalProperties: false
@@ -14668,12 +14658,7 @@ components:
                   default: 1
                   type: number
                 matchAgainst:
-                  anyOf:
-                    - type: string
-                    - minItems: 1
-                      type: array
-                      items:
-                        type: string
+                  type: string
               required:
                 - days
                 - boost
