@@ -326,6 +326,13 @@ const messagesToDefine = {
     defaultMessage: 'Created {date}',
     description: 'Label showing when an integration was created (no user info)'
   },
+  managedByCountryConfig: {
+    id: 'integrations.managedByCountryConfig',
+    defaultMessage:
+      'Managed by the country configuration. Change it in the country configuration.',
+    description:
+      'Label on an integration that the country configuration manages. The user cannot deactivate, delete or refresh the secret of it in the UI.'
+  },
   clientDetails: {
     id: 'integrations.clientDetails',
     defaultMessage: 'Client details',

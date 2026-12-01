@@ -22,6 +22,11 @@ export interface IntegrationItem {
   status: string
   createdAt: string
   createdBy: string
+  /**
+   * `config` when the country configuration manages the integration. Then the
+   * server rejects deactivate, activate, delete and refreshSecret.
+   */
+  source: 'api' | 'config'
 }
 
 /** Data shape returned by integrations.create */

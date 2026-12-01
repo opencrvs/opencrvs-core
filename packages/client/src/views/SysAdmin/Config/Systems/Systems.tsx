@@ -289,7 +289,16 @@ export function SystemList() {
       {
         handler: () => handleRevealKeys(integration),
         label: intl.formatMessage(integrationMessages.revealKeys)
-      },
+      }
+    ]
+
+    // The server rejects these actions for an integration that the country
+    // configuration manages, so the menu does not show them
+    if (integration.source === 'config') {
+      return menuItems
+    }
+
+    menuItems.push(
       {
         handler: () => setRefreshSecretConfirm({ integration }),
         label: intl.formatMessage(integrationMessages.refreshSecret)
@@ -305,7 +314,7 @@ export function SystemList() {
         handler: () => setDeleteConfirm({ integration }),
         label: intl.formatMessage(integrationMessages.delete)
       }
-    ]
+    )
     return menuItems
   }
 
@@ -387,6 +396,14 @@ export function SystemList() {
                             }
                           )
                         })}
+                    {integration.source === 'config' && (
+                      <>
+                        <br />
+                        {intl.formatMessage(
+                          integrationMessages.managedByCountryConfig
+                        )}
+                      </>
+                    )}
                   </Text>
                 }
               />
