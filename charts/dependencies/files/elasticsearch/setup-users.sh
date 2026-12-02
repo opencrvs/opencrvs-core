@@ -29,9 +29,15 @@ users_passwords=(
 
 # -------------------------------------
 # Role assignations for users
+# ECK turns off the reserved realm, so a cluster that it manages has no built-in users.
+# Then the script creates the monitoring users as native users, with the built-in role of the same kind.
+# When the reserved realm is on, these users exist already, and the script changes only their password.
 declare -A users_roles
 users_roles=(
   [$KIBANA_USERNAME]='kibana_admin_user'
+  [$KIBANA_SYSTEM_ELASTIC_USERNAME]='kibana_system'
+  [$METRICBEAT_ELASTIC_USERNAME]='beats_system'
+  [$APM_ELASTIC_USERNAME]='apm_system'
 )
 
 # --------------------------------------------------------
@@ -72,24 +78,33 @@ for user in "${!users_passwords[@]}"; do
     continue
   fi
 
-  declare -i user_exists=0
-  user_exists="$(check_user_exists "$user")"
+  declare user_kind
+  user_kind="$(get_user_kind "$user")"
 
-  if ((user_exists)); then
-    sublog 'User exists, updating user'
-
-    if [[ -z "${users_roles[$user]:-}" ]]; then
+  case "$user_kind" in
+    reserved)
+      # Elasticsearch rejects a role change for a reserved user
+      sublog 'Built-in user, updating password'
       update_user "$user" "${users_passwords[$user]}"
-    else
-      update_user "$user" "${users_passwords[$user]}" "${users_roles[$user]}"
-    fi
-  else
-    if [[ -z "${users_roles[$user]:-}" ]]; then
-      err '  No role defined, skipping creation'
-      continue
-    fi
+      ;;
+    native)
+      if [[ -z "${users_roles[$user]:-}" ]]; then
+        err '  No role defined, skipping update'
+        continue
+      fi
 
-    sublog 'User does not exist, creating'
-    create_user "$user" "${users_passwords[$user]}" "${users_roles[$user]}"
-  fi
+      sublog 'User exists, updating user'
+      # The password API rejects a native user that has a reserved name, so send the role with the password
+      update_user "$user" "${users_passwords[$user]}" "${users_roles[$user]}"
+      ;;
+    missing)
+      if [[ -z "${users_roles[$user]:-}" ]]; then
+        err '  No role defined, skipping creation'
+        continue
+      fi
+
+      sublog 'User does not exist, creating'
+      create_user "$user" "${users_passwords[$user]}" "${users_roles[$user]}"
+      ;;
+  esac
 done
