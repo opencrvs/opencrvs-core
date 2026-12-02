@@ -56,7 +56,7 @@ interface IntegrationConfig {
  *   ]
  * }
  */
-const INTEGRATIONS: IntegrationConfig[] = [
+export const INTEGRATIONS: IntegrationConfig[] = [
   // Country config's own client, for its calls to core: core's requests to
   // country config are signed and carry no token it could reuse.
   {
