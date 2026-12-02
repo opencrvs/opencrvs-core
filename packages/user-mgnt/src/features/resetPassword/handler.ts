@@ -74,6 +74,7 @@ export default async function resetPasswordInviteHandler(
 
   user.passwordHash = hash
   user.salt = salt
+  user.passwordChangedAt = Date.now()
   user.status = statuses.PENDING
 
   try {

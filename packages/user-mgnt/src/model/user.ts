@@ -136,6 +136,8 @@ export interface IUser {
   device?: string
   securityQuestionAnswers: ISecurityQuestionAnswer[]
   creationDate: number
+  /** When the password last changed, in milliseconds since the epoch */
+  passwordChangedAt?: number
   auditHistory?: IAuditHistory[]
   avatar?: IAvatar
   searches?: ISearch[]
@@ -321,6 +323,7 @@ const userSchema = new Schema({
   securityQuestionAnswers: [SecurityQuestionAnswerSchema],
   device: String,
   creationDate: { type: Number, default: Date.now },
+  passwordChangedAt: { type: Number },
   auditHistory: [AuditHistory],
   avatar: Avatar,
   searches: [SearchesSchema]

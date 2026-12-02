@@ -61,6 +61,23 @@ export default async function activateUser(
     throw unauthorized()
   }
 
+  // A password reset ends every session that started before it. Without this
+  // check, such a session could still activate the account and take it over.
+  // `iat` has whole seconds, so a token from the same second as the reset is
+  // also refused, because it could come from just before the reset. The
+  // refresh check in auth uses the same rule.
+  const issuedAt = request.auth.credentials?.iat
+  if (
+    user.passwordChangedAt &&
+    (typeof issuedAt !== 'number' ||
+      issuedAt <= Math.floor(user.passwordChangedAt / 1000))
+  ) {
+    logger.error(
+      `Token was issued before the last password change for user: ${userUpdateData.userId}`
+    )
+    throw unauthorized()
+  }
+
   const { hash, salt } = generateSaltedHash(userUpdateData.password)
   user.salt = salt
   user.passwordHash = hash

@@ -41,6 +41,7 @@ export default async function resendInvite(
 
   user.passwordHash = hash
   user.salt = salt
+  user.passwordChangedAt = Date.now()
   user.status = statuses.PENDING
 
   try {

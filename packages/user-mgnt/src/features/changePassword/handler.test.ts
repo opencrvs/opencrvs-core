@@ -93,6 +93,25 @@ describe('changePassword handler', () => {
 
     expect(res.statusCode).toBe(200)
   })
+  it('records when the password changed', async () => {
+    mockingoose(User).toReturn(mockUser, 'findOne')
+    mockingoose(User).toReturn({}, 'updateOne')
+    const write = jest.spyOn(User, 'updateOne')
+    const before = Date.now()
+
+    const res = await server.server.inject({
+      method: 'POST',
+      url: '/changePassword',
+      payload: {
+        userId: '5d10885374be318fa7689f0b',
+        password: 'test'
+      }
+    })
+
+    expect(res.statusCode).toBe(200)
+    const [, written] = write.mock.calls[0] as [unknown, IUser]
+    expect(written.passwordChangedAt).toBeGreaterThanOrEqual(before)
+  })
   it('returns 401 for invalid user', async () => {
     mockingoose(User).toReturn(null, 'findOne')
 

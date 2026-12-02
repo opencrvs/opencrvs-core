@@ -63,6 +63,7 @@ export default async function changePasswordHandler(
   }
 
   user.passwordHash = generateHash(userUpdateData.password, user.salt)
+  user.passwordChangedAt = Date.now()
   const remoteAddress =
     request.headers['x-real-ip'] || request.info.remoteAddress
   const userAgent =

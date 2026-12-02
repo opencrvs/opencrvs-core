@@ -13,6 +13,7 @@ import * as Joi from 'joi'
 import { unauthorized } from '@hapi/boom'
 import { verifyToken } from '@auth/features/authenticate/service'
 import { refreshToken } from '@auth/features/refresh/service'
+import { logger } from '@opencrvs/commons'
 
 interface IRefreshPayload {
   nonce: string
@@ -29,8 +30,13 @@ export default async function refreshHandler(request: Hapi.Request) {
 
   const decoded = decodedOrError.right
 
-  const newToken = await refreshToken(decoded)
-  return { token: newToken }
+  try {
+    const newToken = await refreshToken(decoded)
+    return { token: newToken }
+  } catch (err) {
+    logger.error(`Failed to refresh token: ${err}`)
+    return unauthorized()
+  }
 }
 
 export const requestSchema = Joi.object({

@@ -134,4 +134,26 @@ describe('resetPasswordInvite handler', () => {
     })
     expect(res.statusCode).toBe(200)
   })
+
+  it('records when the password changed', async () => {
+    mockingoose(User).toReturn(mockUser, 'findOne')
+    mockingoose(User).toReturn(null, 'update')
+    const write = jest.spyOn(User, 'update')
+    const before = Date.now()
+
+    const res = await server.server.inject({
+      method: 'POST',
+      url: '/resetPasswordInvite',
+      payload: {
+        userId: '5d10885374be318fa7689f0b'
+      },
+      headers: {
+        Authorization: `Bearer ${sysAdminToken}`
+      }
+    })
+
+    expect(res.statusCode).toBe(200)
+    const [, written] = write.mock.calls[0] as [unknown, IUser]
+    expect(written.passwordChangedAt).toBeGreaterThanOrEqual(before)
+  })
 })
