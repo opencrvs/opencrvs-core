@@ -507,6 +507,18 @@ export async function createServer() {
   })
 
   server.route({
+    method: 'GET',
+    path: '/config/integrations',
+    handler: declaredIntegrationsHandler,
+    options: {
+      auth: false,
+      tags: ['api', 'integration'],
+      description:
+        'Returns the integrations that this country configuration declares. Events makes a system client for each one.'
+    }
+  })
+
+  server.route({
     method: 'POST',
     path: `/trigger/events/{event}/actions/${ActionType.CUSTOM}`,
     handler: onCustomActionHandler,
@@ -573,18 +585,6 @@ export async function createServer() {
       },
       description:
         'Receives a usage report from the events service and forwards it to the status service when telemetry is enabled'
-    }
-  })
-
-  server.route({
-    method: 'GET',
-    path: '/config/integrations',
-    handler: declaredIntegrationsHandler,
-    options: {
-      auth: 'core',
-      tags: ['api', 'integration'],
-      description:
-        'Returns the integrations that this country configuration declares. Events makes a system client for each one.'
     }
   })
 
