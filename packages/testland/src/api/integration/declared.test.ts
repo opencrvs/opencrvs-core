@@ -44,7 +44,7 @@ describe('declaredIntegrationsHandler', () => {
         ]
       },
       {
-        name: 'Country config',
+        name: 'Testland',
         clientId: '3c726498-2b2f-47ae-8e53-f6e406a0de13',
         scopes: [encodeScope({ type: 'organisation.read-locations' })]
       }
@@ -66,6 +66,6 @@ describe('declaredIntegrationsHandler', () => {
     }))
     const { declaredIntegrationsHandler: handler } = await import('./declared')
 
-    expect(handler().map(({ name }) => name)).toEqual(['Country config'])
+    expect(handler().map(({ name }) => name)).toEqual(['Testland'])
   })
 })
