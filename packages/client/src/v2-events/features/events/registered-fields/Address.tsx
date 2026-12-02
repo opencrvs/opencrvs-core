@@ -12,6 +12,7 @@ import React from 'react'
 import { IntlShape } from 'react-intl'
 import { useSelector } from 'react-redux'
 import {
+  FormConditionalContext,
   EventState,
   AddressFieldUpdateValue,
   and,
@@ -25,11 +26,11 @@ import {
   AdministrativeAreas,
   alwaysTrue,
   AddressType,
+  isFieldDisplayedOnReview,
   AddressField,
   AdministrativeAreaField,
   TextField,
   EventConfig,
-  ValidatorContext,
   IndexMap,
   FormState,
   FieldConfig,
@@ -37,21 +38,21 @@ import {
   PlainDate
 } from '@opencrvs/commons/client'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
+import { FormContextValues } from '@client/v2-events/components/forms/formValues'
 import { Output } from '@client/v2-events/features/events/components/Output'
 import { getFormDataStringifier } from '@client/v2-events/hooks/useFormDataStringifier'
 import { getOfflineData } from '@client/offline/selectors'
 import { useAdministrativeAreas } from '@client/v2-events/hooks/useAdministrativeAreas'
 import { AdminStructureItem } from '@client/utils/referenceApi'
 import { getAdminLevelHierarchy } from '@client/v2-events/utils'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useEventlessFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
-import { isFieldDisplayedOnReview } from '@client/v2-events/conditionals'
 
 /* eslint-disable max-lines */
 
 type AddressFieldValue = NonNullable<AddressFieldUpdateValue>
 
-interface Props {
+interface Props extends FormContextValues {
   id: string
   name: string
   onBlur: (formikFieldId: string, newTouched: FormState<boolean>) => void
@@ -60,7 +61,7 @@ interface Props {
   value?: AddressFieldValue
   config: AddressField
   disabled?: boolean
-  validatorContext: ValidatorContext
+  conditionalContext: FormConditionalContext
   eventConfig?: EventConfig
 }
 
@@ -552,7 +553,9 @@ function AddressInput(props: Props) {
       addressType: AddressType.DOMESTIC,
       country: ''
     },
-    validatorContext,
+    annotates,
+    siblingValues,
+    conditionalContext,
     touched = {},
     ...otherProps
   } = props
@@ -580,22 +583,23 @@ function AddressInput(props: Props) {
 
   const fields = [countryField, ...domesticFields, ...streetAddressFields]
 
+  // addressType is passed as context to the nested form due to the value
+  // being referred in conditionals but not having any associated field
+  const siblingValuesWithAddressType = {
+    ...siblingValues,
+    addressType: value.addressType
+  }
+
   return (
     <FormFieldGenerator
       {...otherProps}
+      annotates={annotates}
       attachmentPath={null}
+      conditionalContext={conditionalContext}
       fields={fields}
       formTouched={nestedTouched}
       formValues={nestedValue}
-      // addressType is passed as context to the nested form due to the value
-      // being referred in conditionals but not having any associated field
-      validatorContext={{
-        ...validatorContext,
-        baseFormState: {
-          ...validatorContext.baseFormState,
-          addressType: value.addressType
-        }
-      }}
+      siblingValues={siblingValuesWithAddressType}
       onFormChange={(nestedVal) =>
         onChange(transformNestedValueToParentValue(nestedVal, adminLevelIds))
       }
@@ -624,7 +628,8 @@ function AddressOutput({
   configuration: AddressField
   anchor: PlainDate
 }) {
-  const validatorContext = useValidatorContext()
+  // The conditionals of the address subfields read only the address value, so they need no event
+  const conditionalContext = useEventlessFormConditionalContext()
   const { getAdministrativeAreas } = useAdministrativeAreas()
   const administrativeAreas = getAdministrativeAreas.useSuspenseQuery()
   const { config } = useSelector(getOfflineData)
@@ -664,8 +669,8 @@ function AddressOutput({
         field.value &&
         isFieldDisplayedOnReview(
           field.field,
-          addressValueWithHierarchyExpanded,
-          validatorContext
+          { declaration: addressValueWithHierarchyExpanded },
+          conditionalContext
         )
     )
 

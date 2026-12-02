@@ -11,13 +11,14 @@
 import React from 'react'
 import type { Decorator } from '@storybook/react-vite'
 import {
+  FormConditionalContext,
+  ActionFormConditionalContext,
+  EventlessFormConditionalContext,
   EventConfig,
   EventDocument,
-  getEventValidatorContext,
   getOrThrow,
   getTokenPayload,
   TestUserRole,
-  ValidatorContext,
   V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS_MAP
 } from '@opencrvs/commons/client'
 import { testDataGenerator } from '@client/tests/test-data-generators'
@@ -48,21 +49,19 @@ export const DataDisplayWithConditionallyHiddenFields: StoryObj<
     }
  */
 export const withValidatorContext: Decorator = (Story, context) => {
-  const validatorContext: ValidatorContext = getTestValidatorContext(
+  const conditionalContext = getTestValidatorContext(
     context.parameters.userRole
   )
 
   return (
     <Story
-      args={{ ...context.args, validatorContext }}
-      validatorContext={validatorContext}
+      args={{ ...context.args, conditionalContext }}
+      conditionalContext={conditionalContext}
     />
   )
 }
-export function getTestValidatorContext(
-  userRole?: TestUserRole,
-  eventWithConfig?: { event: EventDocument; eventConfig: EventConfig }
-): ValidatorContext {
+
+function getTestUser(userRole?: TestUserRole) {
   let token
 
   if (userRole === TestUserRole.enum.FIELD_AGENT) {
@@ -79,24 +78,37 @@ export function getTestValidatorContext(
     token = generator.user.token.localRegistrar
   }
 
-  const user = getOrThrow(
+  return getOrThrow(
     getTokenPayload(token),
     'Token payload missing. User is not logged in'
   )
+}
 
-  const leafAdminStructureLocationIds = getLeafAdministrativeAreaIds(
-    V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS_MAP
-  )
-
-  if (!eventWithConfig) {
-    return { user, leafAdminStructureLocationIds }
+export function getTestValidatorContext(
+  userRole?: TestUserRole
+): EventlessFormConditionalContext
+export function getTestValidatorContext(
+  userRole: TestUserRole | undefined,
+  eventWithConfig: { event: EventDocument; eventConfig: EventConfig }
+): ActionFormConditionalContext
+export function getTestValidatorContext(
+  userRole?: TestUserRole,
+  eventWithConfig?: { event: EventDocument; eventConfig: EventConfig }
+): FormConditionalContext {
+  const eventlessContext = {
+    user: getTestUser(userRole),
+    leafAdminStructureLocationIds: getLeafAdministrativeAreaIds(
+      V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS_MAP
+    )
   }
 
-  const { event, eventConfig } = eventWithConfig
+  if (!eventWithConfig) {
+    return { ...eventlessContext, eventDocument: null }
+  }
 
   return {
-    user,
-    leafAdminStructureLocationIds,
-    event: getEventValidatorContext(event, eventConfig)
+    ...eventlessContext,
+    eventDocument: eventWithConfig.event,
+    eventConfig: eventWithConfig.eventConfig
   }
 }
