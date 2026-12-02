@@ -299,6 +299,18 @@ describe('integrations', () => {
       ).rejects.toMatchObject(new TRPCError({ code: 'UNAUTHORIZED' }))
     })
 
+    test('rejects an unknown client id in the same way as an incorrect secret', async () => {
+      const { user } = await setupTestCase()
+      const client = createTestClient(user, [scope])
+
+      await expect(
+        client.integrations.authenticate({
+          client_id: getUUID(),
+          client_secret: 'not-the-secret'
+        })
+      ).rejects.toMatchObject(new TRPCError({ code: 'UNAUTHORIZED' }))
+    })
+
     describe('for an integration that the country configuration declares', () => {
       const DECLARED_SECRET = 'BD41kcXXb1qqzp8ghr8fBp2rW1IHKQfPckRA2XZFjjw'
       const DECLARED_SECRET_HASH = // printf '%s' "$DECLARED_SECRET" | sha256sum

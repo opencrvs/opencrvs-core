@@ -12,6 +12,7 @@
 import { randomUUID } from 'crypto'
 import * as z from 'zod/v4'
 import { TRPCError } from '@trpc/server'
+import { NoResultError } from 'kysely'
 import { DatabaseError } from 'pg'
 import { EncodedScope, TokenUserType, UUID } from '@opencrvs/commons'
 import { AuditLogEntrySchema } from '@opencrvs/commons/events'
@@ -231,7 +232,16 @@ export const integrationsRouter = router({
     .input(AuthenticateSystemInput)
     .output(AuthenticateSystemOutput)
     .mutation(async ({ input }) => {
-      const systemClient = await getSystemClientById(input.client_id)
+      const systemClient = await getSystemClientById(input.client_id).catch(
+        (error: unknown) => {
+          // An unknown client id gets the same answer as a wrong secret, so
+          // that a caller cannot find out which client ids exist
+          if (error instanceof NoResultError) {
+            throw new TRPCError({ code: 'UNAUTHORIZED' })
+          }
+          throw error
+        }
+      )
 
       const secretMatches =
         systemClient.source === SystemClientSource.enum.config
