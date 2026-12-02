@@ -15,7 +15,7 @@ import { DocumentPath } from '@opencrvs/commons/client'
 import { Button } from '@opencrvs/components/lib/Button'
 import { buttonMessages } from '@client/i18n/messages'
 import { usePreviewPdf } from '@client/v2-events/hooks/usePreviewPdf'
-import { PreviewErrorBox } from './PreviewErrorBox'
+import { PreviewStatusBox } from './PreviewStatusBox'
 
 const ViewerContainer = styled.div`
   width: 100%;
@@ -84,12 +84,12 @@ export function SimplePdfPreview({
         </LoadingOverlay>
       )}
       {error && (
-        <PreviewErrorBox>
+        <PreviewStatusBox>
           {error}
           <Button id="preview_retry" type="secondary" onClick={retry}>
             {intl.formatMessage(buttonMessages.retry)}
           </Button>
-        </PreviewErrorBox>
+        </PreviewStatusBox>
       )}
     </ViewerContainer>
   )
