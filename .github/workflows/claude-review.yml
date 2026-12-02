@@ -75,7 +75,8 @@ jobs:
           mkdir -p .claude-review
           git show FETCH_HEAD:.github/scripts/claude-review/risk.md > .claude-review/risk.md
           git show FETCH_HEAD:.github/scripts/claude-review/risk-schema.json > .claude-review/risk-schema.json
-          git show FETCH_HEAD:.github/scripts/claude-review/assign-reviewers.sh > .claude-review/assign-reviewers.sh
+          # The reviewer script may not exist on the default branch yet.
+          git show FETCH_HEAD:.github/scripts/claude-review/assign-reviewers.sh > .claude-review/assign-reviewers.sh || rm -f .claude-review/assign-reviewers.sh
           echo "schema=$(jq -c . .claude-review/risk-schema.json)" >> "$GITHUB_ENV"
 
       - uses: anthropics/claude-code-action@v1
@@ -218,5 +219,9 @@ jobs:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL: C08FCLKER8X
         run: |
+          if [ ! -f .claude-review/assign-reviewers.sh ]; then
+            echo "::notice::The default branch has no assign-reviewers.sh yet. Skipping."
+            exit 0
+          fi
           risk=$(jq -r '.risk // empty' <<< "$RESULT")
           bash .claude-review/assign-reviewers.sh "$risk"
