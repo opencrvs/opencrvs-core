@@ -107,6 +107,7 @@ const SECURED_ENDPOINTS: readonly EndpointCheck[] = [
   { method: 'GET', path: '/config/workqueues' },
   { method: 'GET', path: '/config/locations' },
   { method: 'GET', path: '/config/roles' },
+  { method: 'GET', path: '/config/integrations' },
   { method: 'GET', path: '/config/events' },
   { method: 'GET', path: '/config/users' }
 ]

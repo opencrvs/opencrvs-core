@@ -847,6 +847,7 @@ integrations.integratingSystemTypeMosip,"Integrating system type option ""MOSIP"
 integrations.integratingSystemTypeOther,"Integrating system type option ""Other"",""Other",Autres,
 integrations.label,Label,Label,Étiquette
 integrations.loading,Label for loading option,Loading,Chargement
+integrations.managedByCountryConfig,"Label on an integration that the country configuration manages. The user cannot deactivate, delete or refresh the secret of it in the UI.",Managed by country config,Géré par la configuration du pays
 integrations.motherDetails,Label for mothers details,Mother's details,Information de la mère
 integrations.motherDetailsNoPII,Label for mothers details no PII,Mothers Details (No PII),informationd ela mère (pas de PII)
 integrations.name,Label for name input,Name,Nom

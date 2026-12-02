@@ -63,6 +63,7 @@ import { usersHandler } from './data-seeding/employees/handler'
 import { applicationConfigHandler } from './api/application/handler'
 import { handlebarsHandler } from './certificate/handlebars/handler'
 import { systemReadyHandler } from './api/integration/handler'
+import { declaredIntegrationsHandler } from './api/integration/declared'
 import { fontsHandler } from './api/fonts/handler'
 import {
   getEventsHandler,
@@ -509,6 +510,18 @@ export async function createServer() {
       auth: 'core',
       tags: ['api', 'events'],
       description: 'Serves custom events'
+    }
+  })
+
+  server.route({
+    method: 'GET',
+    path: '/config/integrations',
+    handler: declaredIntegrationsHandler,
+    options: {
+      auth: 'core',
+      tags: ['api', 'integration'],
+      description:
+        'Returns the integrations that this country configuration declares. Events makes a system client for each one.'
     }
   })
 
