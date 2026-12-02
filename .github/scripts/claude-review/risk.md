@@ -62,7 +62,7 @@ A change is `low` when it cannot change the behaviour of a deployed system. Only
 | `medium` | Does the normal review.                          | A maintainer reads the code before approving.                                      |
 | `high`   | Does the normal review and the high-risk review. | A maintainer who knows the area approves the PR after the Claude review is posted. |
 
-After the review, the workflow asks 1 maintainer to review the PR. For a `high` PR, it asks 2. It takes the suggested reviewers of GitHub and the maintainers in `assign-reviewers.sh`, and it picks the ones with the fewest open review requests. `adskyiproger` is a candidate only when the PR changes infrastructure. The workflow posts the reviewers in the Slack channel `C08FCLKER8X`. It does not change a PR that already has reviewers.
+Claude also chooses the reviewers: 1 for a `low` or `medium` PR, and 2 for a `high` PR. The rules are in the prompt of the `claude-review` workflow. The workflow asks them for a review, and posts their GitHub handles in the Slack channel `C08FCLKER8X`.
 
 Merge a `high` refactor at the start of the work on a release, as `CONTRIBUTING.md` tells.
 
