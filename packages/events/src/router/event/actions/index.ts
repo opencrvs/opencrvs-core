@@ -14,7 +14,7 @@ import { MutationProcedure } from '@trpc/server/unstable-core-do-not-import'
 import * as z from 'zod/v4'
 import { OpenApiMeta } from 'trpc-to-openapi'
 import { fromZodError } from 'zod-validation-error'
-import { logger, UUID } from '@opencrvs/commons'
+import { DistributiveOmit, logger, UUID } from '@opencrvs/commons'
 import {
   ActionType,
   ActionStatus,
@@ -35,6 +35,7 @@ import {
   ActionInputWithType,
   EventConfig,
   BaseActionInput,
+  BaseDeclarationActionInput,
   CustomActionInput,
   EditActionInput
 } from '@opencrvs/commons/events'
@@ -194,8 +195,6 @@ const AUDIT_LOG_OPERATION_MAP: Partial<
   [ActionType.REJECT_CORRECTION]: 'event.actions.correction.reject.request'
 }
 
-type DistributiveOmit<T, K extends keyof T> = T extends T ? Omit<T, K> : never
-
 const AsyncActionInput = BaseActionInput.pick({
   eventId: true,
   transactionId: true,
@@ -207,7 +206,7 @@ const AsyncActionInput = BaseActionInput.pick({
 
 type AsyncActionInput = z.infer<typeof AsyncActionInput>
 
-const SyncActionConfirmationSchema = BaseActionInput.pick({
+const SyncActionConfirmationSchema = BaseDeclarationActionInput.pick({
   declaration: true,
   annotation: true
 })

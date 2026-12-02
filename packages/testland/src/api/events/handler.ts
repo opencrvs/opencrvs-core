@@ -19,7 +19,10 @@ import { createMosipInteropClient } from '@opencrvs/mosip/api'
 import {
   Action,
   ActionType,
+  DeclarationUpdateActions,
+  EventDocument,
   getDeclarationWithPendingAction,
+  getPendingAction,
   RegisterAction,
   NameFieldValue
 } from '@opencrvs/toolkit/events'
@@ -57,6 +60,13 @@ export async function onAnyActionHandler(
   return h.response().code(200)
 }
 
+/** Only an action that can change the declaration needs a new check with MOSIP. */
+function canChangeDeclaration(event: EventDocument) {
+  return DeclarationUpdateActions.safeParse(
+    getPendingAction(event.actions).type
+  ).success
+}
+
 export async function onBirthActionHandler(
   request: ActionConfirmationRequest,
   h: Hapi.ResponseToolkit<ActionConfirmationRefs>
@@ -64,6 +74,10 @@ export async function onBirthActionHandler(
   const token = request.auth.artifacts.token as string
   const event = request.payload
   await sendInformantNotification({ event, token })
+
+  if (!canChangeDeclaration(event)) {
+    return h.response().code(200)
+  }
 
   const declaration = getDeclarationWithPendingAction(event)
 
@@ -257,6 +271,10 @@ export async function onDeathActionHandler(
   const token = request.auth.artifacts.token as string
   const event = request.payload
   await sendInformantNotification({ event, token })
+
+  if (!canChangeDeclaration(event)) {
+    return h.response().code(200)
+  }
 
   const declaration = getDeclarationWithPendingAction(event)
 
