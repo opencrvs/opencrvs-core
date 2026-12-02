@@ -12,7 +12,11 @@
 import * as React from 'react'
 import { useIntl } from 'react-intl'
 import { DocumentPath } from '@opencrvs/commons/client'
-import { toFileUrl, precacheFile } from '@client/v2-events/cache'
+import {
+  toFileUrl,
+  precacheFile,
+  ensureFileCached
+} from '@client/v2-events/cache'
 
 async function loadPdfJs() {
   if (!('document' in globalThis)) {
@@ -52,6 +56,7 @@ export function usePreviewPdf(path: DocumentPath) {
     setLoading(true)
     setError(null)
 
+    await ensureFileCached(path)
     const res = await fetch(pdfUrl)
     if (!res.ok) {
       setError(i18n.formatMessage(pdfLoadErrorMessage))
@@ -111,7 +116,7 @@ export function usePreviewPdf(path: DocumentPath) {
     }
 
     setLoading(false)
-  }, [pdfUrl, i18n])
+  }, [path, pdfUrl, i18n])
 
   const handleLoadError = React.useCallback(
     (err: unknown) => {

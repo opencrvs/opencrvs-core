@@ -9,6 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
+import { useSyncExternalStore } from 'react'
 import {
   DocumentPath,
   FullDocumentPath,
@@ -53,6 +54,38 @@ export async function fetchFileFromUrl(
   const blob = await res.blob()
 
   return new File([blob], filename, { type: blob.type })
+}
+
+interface PendingDownload {
+  promise: Promise<void>
+  /** Stops the download from caching the file. */
+  cancel: () => void
+}
+
+/** Downloads in progress by file URL, so that a second call waits for them instead of downloading again. */
+const pendingDownloads = new Map<string, PendingDownload>()
+const downloadListeners = new Set<() => void>()
+
+function fileKey(path: string) {
+  return toFileUrl(path as DocumentPath)
+}
+
+function notifyDownloadListeners() {
+  downloadListeners.forEach((listener) => listener())
+}
+
+function subscribeToDownloads(listener: () => void) {
+  downloadListeners.add(listener)
+  return () => {
+    downloadListeners.delete(listener)
+  }
+}
+
+/** Returns true while any of the files is downloading. */
+export function useIsDownloading(paths: (DocumentPath | FullDocumentPath)[]) {
+  return useSyncExternalStore(subscribeToDownloads, () =>
+    paths.some((path) => pendingDownloads.has(fileKey(path)))
+  )
 }
 
 /**
@@ -101,6 +134,11 @@ export async function cacheFile(
  */
 export async function removeCached(filename: DocumentPath) {
   const normalizedUrl = toFileUrl(filename)
+
+  // A download in progress must not cache the file again after the removal.
+  pendingDownloads.get(normalizedUrl)?.cancel()
+  pendingDownloads.delete(normalizedUrl)
+  notifyDownloadListeners()
 
   const cache = await findFileCache()
 
@@ -190,7 +228,8 @@ function toAbsoluteUrl(url: string) {
 async function cachePresigned(
   urls: Record<string, string>,
   paths: string[],
-  cache?: Cache
+  cache?: Cache,
+  isCancelled: (path: string) => boolean = () => false
 ) {
   await Promise.all(
     paths.map(async (path) => {
@@ -202,7 +241,7 @@ async function cachePresigned(
 
       const file = await fetchFileFromUrl(presignedUrl, path)
 
-      if (file) {
+      if (file && !isCancelled(path)) {
         await cacheFile({ url: path, file }, cache)
       }
     })
@@ -236,9 +275,6 @@ export async function precacheFile(path: DocumentPath | FullDocumentPath) {
   }
 }
 
-/** Downloads in progress by path, so that a second call waits for them instead of downloading again. */
-const pendingDownloads = new Map<string, Promise<void>>()
-
 /**
  * Precaches the owner's files that are not cached already, signing them in
  * one call, and only when at least one is missing.
@@ -265,24 +301,58 @@ export async function precacheFiles(
   )
 
   const filesToDownload = missingFiles.filter(
-    (path) => !pendingDownloads.has(path)
+    (path) => !pendingDownloads.has(fileKey(path))
   )
 
   if (filesToDownload.length > 0) {
-    // Download files, cache them and remove from pendingDownloads when done
-    const download = presignOwnerFiles(owner)
-      .then(async (urls) => cachePresigned(urls, filesToDownload, cache))
-      .catch(warnUnlessExpected)
-      .finally(() =>
-        filesToDownload.forEach((path) => pendingDownloads.delete(path))
-      )
+    const cancelled = new Set<string>()
 
-    filesToDownload.forEach((path) => pendingDownloads.set(path, download))
+    // Download files, cache them and remove from pendingDownloads when done
+    const promise = presignOwnerFiles(owner)
+      .then(async (urls) =>
+        cachePresigned(urls, filesToDownload, cache, (path) =>
+          cancelled.has(path)
+        )
+      )
+      .catch(warnUnlessExpected)
+      .finally(() => {
+        filesToDownload.forEach((path) => {
+          // A removal can let a newer download take this path.
+          if (pendingDownloads.get(fileKey(path))?.promise === promise) {
+            pendingDownloads.delete(fileKey(path))
+          }
+        })
+        notifyDownloadListeners()
+      })
+
+    filesToDownload.forEach((path) =>
+      pendingDownloads.set(fileKey(path), {
+        promise,
+        cancel: () => cancelled.add(path)
+      })
+    )
+    notifyDownloadListeners()
   }
 
   await Promise.all(
-    missingFiles.map(async (path) => pendingDownloads.get(path))
+    missingFiles.map(
+      async (path) => pendingDownloads.get(fileKey(path))?.promise
+    )
   )
+}
+
+/**
+ * Resolves when the file is in the cache: at once when it is cached already,
+ * after a download in progress, or after a new download.
+ */
+export async function ensureFileCached(path: DocumentPath | FullDocumentPath) {
+  const owner = getFileOwner(path)
+
+  if (owner) {
+    return precacheFiles([path], owner)
+  }
+
+  await pendingDownloads.get(fileKey(path))?.promise
 }
 
 /**

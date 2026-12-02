@@ -25,11 +25,36 @@ import {
   tennisClubMembershipEvent,
   TestUserRole
 } from '@opencrvs/commons/client'
-import { AppRouter } from '@client/v2-events/trpc'
+import { AppRouter, queryClient } from '@client/v2-events/trpc'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
-import { CACHE_NAME } from '@client/v2-events/cache'
+import { CACHE_NAME, removeCached } from '@client/v2-events/cache'
 import { testDataGenerator } from '@client/tests/test-data-generators'
 import { getFilepathsFromActionDocument } from './cache'
+
+const createdEvent = generateEventDocument({
+  configuration: tennisClubMembershipEvent,
+  actions: [{ type: ActionType.CREATE }]
+})
+
+const draft = generateEventDraftDocument({
+  eventId: createdEvent.id,
+  actionType: ActionType.DECLARE
+})
+
+const otherUser = testDataGenerator().user.registrationAgent().v2
+
+const declaredEvent = generateEventDocument({
+  configuration: tennisClubMembershipEvent,
+  actions: [
+    { type: ActionType.CREATE, user: { id: otherUser.id } },
+    { type: ActionType.DECLARE, user: { id: otherUser.id } }
+  ]
+})
+
+const draftFiles = getFilepathsFromActionDocument([draft.action])
+const recordFiles = getFilepathsFromActionDocument(
+  getAcceptedActions(declaredEvent)
+)
 
 let fileRequests = 0
 let assignRequests = 0
@@ -45,6 +70,8 @@ const meta: Meta = {
     assignRequests = 0
     await caches.delete(CACHE_NAME)
     await caches.open(CACHE_NAME)
+    // Stops the downloads that an earlier story left in progress.
+    await Promise.all([...draftFiles, ...recordFiles].map(removeCached))
   }
 }
 
@@ -79,16 +106,6 @@ const workqueueHandlers = [
   )
 ]
 
-const createdEvent = generateEventDocument({
-  configuration: tennisClubMembershipEvent,
-  actions: [{ type: ActionType.CREATE }]
-})
-
-const draft = generateEventDraftDocument({
-  eventId: createdEvent.id,
-  actionType: ActionType.DECLARE
-})
-
 export const WorkqueueRendersWhileDraftFilesDownload: StoryObj = {
   parameters: {
     offline: { events: [] },
@@ -106,9 +123,7 @@ export const WorkqueueRendersWhileDraftFilesDownload: StoryObj = {
           tRPCMsw.event.get.query(() => createdEvent),
           tRPCMsw.event.search.query(() => ({ results: [], total: 0 }))
         ],
-        files: pendingFileHandlers(
-          getFilepathsFromActionDocument([draft.action])
-        )
+        files: pendingFileHandlers(draftFiles)
       }
     }
   },
@@ -129,16 +144,6 @@ export const WorkqueueRendersWhileDraftFilesDownload: StoryObj = {
     )
   }
 }
-
-const otherUser = testDataGenerator().user.registrationAgent().v2
-
-const declaredEvent = generateEventDocument({
-  configuration: tennisClubMembershipEvent,
-  actions: [
-    { type: ActionType.CREATE, user: { id: otherUser.id } },
-    { type: ActionType.DECLARE, user: { id: otherUser.id } }
-  ]
-})
 
 const declaredEventHandlers = {
   workqueues: workqueueHandlers,
@@ -161,9 +166,7 @@ const declaredEventHandlers = {
       })
     })
   ],
-  files: pendingFileHandlers(
-    getFilepathsFromActionDocument(getAcceptedActions(declaredEvent))
-  )
+  files: pendingFileHandlers(recordFiles)
 }
 
 export const AssignIsSentWhileRecordFilesDownload: StoryObj = {
@@ -202,6 +205,16 @@ export const AssignIsSentWhileRecordFilesDownload: StoryObj = {
         })
       }
     )
+
+    await step(
+      'Shows the download in progress until the files are downloaded',
+      async () => {
+        await waitFor(async () => expect(queryClient.isMutating()).toBe(0))
+        await expect(
+          canvas.getByTestId('download-loading-icon')
+        ).toBeInTheDocument()
+      }
+    )
   }
 }
 
@@ -227,6 +240,14 @@ export const RecordTabRendersWhileRecordFilesDownload: StoryObj = {
       await canvas.findByText("Applicant's name", undefined, {
         timeout: 5000
       })
+    })
+
+    await step('Shows the document as loading, not as failed', async () => {
+      await waitFor(async () =>
+        expect(
+          canvasElement.querySelector('#document_downloading')
+        ).toBeInTheDocument()
+      )
     })
   }
 }

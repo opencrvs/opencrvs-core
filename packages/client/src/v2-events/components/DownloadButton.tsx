@@ -25,6 +25,7 @@ import {
   ActionType,
   AssignmentStatus,
   EventIndex,
+  getAcceptedActions,
   getAssignmentStatus,
   getOrThrow,
   TokenUserType
@@ -32,6 +33,8 @@ import {
 import { getUsersFullName } from '../utils'
 import { useAuthentication } from '@client/utils/userUtils'
 import { useEvents } from '../features/events/useEvents/useEvents'
+import { getFilepathsFromActionDocument } from '../features/files/cache'
+import { useIsDownloading } from '../cache'
 import { useUsers } from '../hooks/useUsers'
 import { AssignModal } from './AssignModal'
 import { useResolveAssignmentActionConditionals } from '../features/workqueues/Actions/useActionConfigurationResolver'
@@ -113,6 +116,12 @@ export function DownloadButton({
   const isAssignMutationFetching = actions.assignment.assign.isAssigning(
     event.id
   )
+  // The record is available offline only after its files are downloaded.
+  const isDownloadingFiles = useIsDownloading(
+    eventDocument.data
+      ? getFilepathsFromActionDocument(getAcceptedActions(eventDocument.data))
+      : []
+  )
 
   if (!read.visible) {
     return null
@@ -136,7 +145,11 @@ export function DownloadButton({
     )
   }
 
-  if (eventDocument.isFetching || isAssignMutationFetching) {
+  if (
+    eventDocument.isFetching ||
+    isAssignMutationFetching ||
+    isDownloadingFiles
+  ) {
     return (
       <StatusIndicator
         className={className}

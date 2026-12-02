@@ -17,6 +17,7 @@ import { ImageUploader, InputError } from '@opencrvs/components'
 import { Stack } from '@opencrvs/components/lib/Stack'
 import { Button } from '@opencrvs/components/lib/Button'
 import { Icon } from '@opencrvs/components/lib/Icon'
+import { Spinner } from '@opencrvs/components/lib/Spinner'
 import {
   DocumentPath,
   FileFieldValue,
@@ -26,7 +27,7 @@ import {
 import { messages } from '@client/i18n/messages/views/review'
 import { buttonMessages } from '@client/i18n/messages'
 import { useFileUpload } from '@client/v2-events/features/files/useFileUpload'
-import { cacheFile, toFileUrl } from '@client/v2-events/cache'
+import { cacheFile, toFileUrl, useIsDownloading } from '@client/v2-events/cache'
 import { setLockBypass } from '@client/utils/lockBypass'
 import { useOnFileChange } from '../FileInput/useOnFileChange'
 import { SignatureCanvasModal } from './components/SignatureCanvasModal'
@@ -82,6 +83,7 @@ function SignatureFieldInput({
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [signature, setSignature] = useState<FileFieldValue | undefined>(value)
+  const isDownloading = useIsDownloading(signature ? [signature.path] : [])
   // Formik's enableReinitialize updates `value` asynchronously after mount,
   // so useState(value) alone misses the first update. Sync explicitly here.
   useEffect(() => {
@@ -144,7 +146,10 @@ function SignatureFieldInput({
           </Stack>
         </>
       )}
-      {signature && (
+      {signature && isDownloading && (
+        <Spinner id={`${name}_downloading`} size={24} />
+      )}
+      {signature && !isDownloading && (
         <SignaturePreview alt={modalTitle} src={toFileUrl(signature.path)} />
       )}
       {signature && !disabled && (
@@ -202,9 +207,16 @@ const SignatureOutputPreview = styled(SignaturePreview)`
 `
 
 function SignatureOutput({ value }: { value?: FileFieldValue }) {
+  const isDownloading = useIsDownloading(value ? [value.path] : [])
+
   if (!value) {
     return null
   }
+
+  if (isDownloading) {
+    return <Spinner id="signature_downloading" size={24} />
+  }
+
   return (
     <SignatureOutputPreview
       alt="Signature preview"
