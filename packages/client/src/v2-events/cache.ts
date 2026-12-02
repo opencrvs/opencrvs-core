@@ -236,6 +236,9 @@ export async function precacheFile(path: DocumentPath | FullDocumentPath) {
   }
 }
 
+/** Downloads in progress by path, so that a second call waits for them instead of downloading again. */
+const pendingDownloads = new Map<string, Promise<void>>()
+
 /**
  * Precaches the owner's files that are not cached already, signing them in
  * one call, and only when at least one is missing.
@@ -261,15 +264,24 @@ export async function precacheFiles(
     (path) => !cachedUrls.has(toAbsoluteUrl(path))
   )
 
-  if (missingFiles.length === 0) {
-    return
+  const filesToDownload = missingFiles.filter(
+    (path) => !pendingDownloads.has(path)
+  )
+
+  if (filesToDownload.length > 0) {
+    const download = presignOwnerFiles(owner)
+      .then(async (urls) => cachePresigned(urls, filesToDownload, cache))
+      .catch(warnUnlessExpected)
+      .finally(() =>
+        filesToDownload.forEach((path) => pendingDownloads.delete(path))
+      )
+
+    filesToDownload.forEach((path) => pendingDownloads.set(path, download))
   }
 
-  try {
-    await cachePresigned(await presignOwnerFiles(owner), missingFiles, cache)
-  } catch (error) {
-    warnUnlessExpected(error)
-  }
+  await Promise.all(
+    missingFiles.map(async (path) => pendingDownloads.get(path))
+  )
 }
 
 /**
