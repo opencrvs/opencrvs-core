@@ -269,6 +269,7 @@ export async function precacheFiles(
   )
 
   if (filesToDownload.length > 0) {
+    // Download files, cache them and remove from pendingDownloads when done
     const download = presignOwnerFiles(owner)
       .then(async (urls) => cachePresigned(urls, filesToDownload, cache))
       .catch(warnUnlessExpected)
