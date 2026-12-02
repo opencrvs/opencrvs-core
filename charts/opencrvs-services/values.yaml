@@ -493,6 +493,7 @@ events:
   env:
     ES_INDEX_PREFIX: events
     TWO_FA_ENABLED: true
+  integration_hashes_secret: integration-secret-hashes
   probes:
     liveness:
       path: /health/ready

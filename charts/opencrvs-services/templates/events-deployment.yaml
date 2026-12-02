@@ -48,6 +48,8 @@ spec:
                 secretKeyRef:
                   key: events_app_db_url
                   name: {{ .Values.postgres.urls_secret }}
+            - name: INTEGRATION_SECRET_HASHES_PATH
+              value: /secrets/integrations/hashes.json
           {{- include "render-env-vars" (dict "service_name" "events" "Values" .Values) }}
           {{- include "resources-helper" (dict "service_name" "events" "Values" .Values) | indent 10 }}
           {{- include "probes-helper" (dict "service_name" "events" "Values" .Values) | indent 10 }}
@@ -61,6 +63,12 @@ spec:
             - mountPath: /secrets/core-request-signing-key.pem
               name: core-request-signing-key
               subPath: core-request-signing-key.pem
+            # A folder, not a subPath: Kubernetes updates the files in a mounted
+            # Secret folder when the Secret changes, so a new hash works
+            # without a restart.
+            - mountPath: /secrets/integrations
+              name: integration-secret-hashes
+              readOnly: true
       restartPolicy: Always
       volumes:
         - name: public-key
@@ -72,6 +80,12 @@ spec:
         - name: core-request-signing-key
           secret:
             secretName: opencrvs-core-request-signing-key
+        # Made by the sync workflow in the infrastructure repo. Optional, so that
+        # events also starts in an environment that does not have it yet.
+        - name: integration-secret-hashes
+          secret:
+            secretName: {{ .Values.events.integration_hashes_secret }}
+            optional: true
 
 {{- include "service-account-helper" (dict "service_name" "events" "Values" .Values) }}
 
