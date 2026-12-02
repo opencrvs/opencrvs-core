@@ -25,7 +25,7 @@ export async function refreshToken(
   userType: TokenUserType,
   familyId: string,
   jti: string,
-  iat: number
+  issuedAt: number
 ): Promise<{ token: string; refreshToken: string }> {
   const consumed = await consume(familyId, jti)
 
@@ -56,9 +56,8 @@ export async function refreshToken(
   // whole seconds, so a token from the same second as the change is also
   // refused, because it could come from just before the change.
   if (
-    userType !== TokenUserType.enum.system &&
     credentialsUpdatedAt &&
-    iat <= Math.floor(Date.parse(credentialsUpdatedAt) / 1000)
+    issuedAt <= Math.floor(Date.parse(credentialsUpdatedAt) / 1000)
   ) {
     await revokeFamily(familyId)
     throw new RefreshTokenError('password changed after the token was issued')

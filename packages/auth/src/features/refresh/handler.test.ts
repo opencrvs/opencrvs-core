@@ -8,7 +8,6 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { readFileSync } from 'fs'
 import * as jwt from 'jsonwebtoken'
 import { AuthServer } from '@auth/server'
 import { createProductionEnvironmentServer } from '@auth/tests/util'
@@ -181,19 +180,10 @@ describe('refresh token rotation', () => {
     expect(family.revokeFamily).not.toHaveBeenCalled()
   })
 
-  it('malformed token → 401', async () => {
-    const res: { statusCode: number } = await server.server.inject({
-      method: 'POST',
-      url: '/refreshToken',
-      payload: { token: 'not-a-jwt' }
-    })
-    expect(res.statusCode).toBe(401)
-  })
-
   describe('password change', () => {
-    const issuedAt = Math.floor(Date.now() / 1000) - 60
-
-    function refreshWithPasswordChangedAt(changedAtInSeconds: number) {
+    async function refreshWithPasswordChangedAt(secondsAfterIssue: number) {
+      const token = await makeRefreshToken('fam-3', 'jti-3')
+      const { iat } = jwt.decode(token) as { iat: number }
       family.consume.mockResolvedValue({
         status: 'rotate',
         userId: '1',
@@ -203,53 +193,50 @@ describe('refresh token rotation', () => {
         id: '1',
         role: 'NATIONAL_SYSTEM_ADMIN',
         status: 'active',
-        credentialsUpdatedAt: new Date(changedAtInSeconds * 1000).toISOString()
+        credentialsUpdatedAt: new Date(
+          (iat + secondsAfterIssue) * 1000
+        ).toISOString()
       })
       fetch.mockResponseOnce(JSON.stringify(DEFAULT_ROLES_DEFINITION), {
         status: 200
       })
-      const token = jwt.sign(
-        {
-          userType: 'user',
-          familyId: 'fam-1',
-          jti: 'jti-1',
-          iat: issuedAt
-        },
-        readFileSync(process.env.CERT_PRIVATE_KEY_PATH!),
-        {
-          subject: '1',
-          algorithm: 'RS256',
-          expiresIn: 600,
-          audience: ['opencrvs:auth-refresh'],
-          issuer: 'opencrvs:auth-service'
-        }
-      )
-      return server.server.inject<{ token: string }>({
+      const res: { statusCode: number } = await server.server.inject({
         method: 'POST',
         url: '/refreshToken',
         payload: { token }
       })
+      return res
     }
 
-    it('after the token was issued → revokes family + 401', async () => {
-      const res = await refreshWithPasswordChangedAt(issuedAt + 1)
+    it('after the refresh token was issued → revokes family + 401', async () => {
+      const res = await refreshWithPasswordChangedAt(60)
 
       expect(res.statusCode).toBe(401)
-      expect(family.revokeFamily).toHaveBeenCalledWith('fam-1')
+      expect(family.revokeFamily).toHaveBeenCalledWith('fam-3')
     })
 
-    it('later in the same second as the token was issued → 401', async () => {
+    it('later in the same second as the refresh token → revokes family + 401', async () => {
       // The token could come from just before the change, so it is refused.
-      const res = await refreshWithPasswordChangedAt(issuedAt + 0.8)
+      const res = await refreshWithPasswordChangedAt(0.8)
 
       expect(res.statusCode).toBe(401)
+      expect(family.revokeFamily).toHaveBeenCalledWith('fam-3')
     })
 
-    it('before the token was issued → returns a new token', async () => {
-      const res = await refreshWithPasswordChangedAt(issuedAt - 1)
+    it('before the refresh token was issued → rotates', async () => {
+      const res = await refreshWithPasswordChangedAt(-60)
 
       expect(res.statusCode).toBe(200)
-      expect(res.result!.token).toBeDefined()
+      expect(family.revokeFamily).not.toHaveBeenCalled()
     })
+  })
+
+  it('malformed token → 401', async () => {
+    const res: { statusCode: number } = await server.server.inject({
+      method: 'POST',
+      url: '/refreshToken',
+      payload: { token: 'not-a-jwt' }
+    })
+    expect(res.statusCode).toBe(401)
   })
 })

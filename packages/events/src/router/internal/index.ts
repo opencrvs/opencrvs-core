@@ -83,17 +83,6 @@ async function resolveClientType(clientId: UUID): Promise<TokenUserType> {
 export const internalUserRouter = serviceRouter({
   getById: internalProcedure
     .input(UUID)
-    .output(z.object({ id: z.string(), role: z.string(), status: z.string() }))
-    // System clients live in a separate table; querying `users` already excludes them.
-    .query(async ({ input }) => {
-      const user = await getUserRoleAndStatus(input)
-      if (!user) {
-        throw new TRPCError({ code: 'NOT_FOUND' })
-      }
-      return user
-    }),
-  getById: internalProcedure
-    .input(UUID)
     .output(
       z.object({
         id: z.string(),
