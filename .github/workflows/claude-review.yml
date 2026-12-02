@@ -275,9 +275,15 @@ jobs:
         run: |
           allowed="$REVIEWERS $INFRA_REVIEWER"
           author=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq '.user.login')
+          # 1 reviewer, or 2 for a high risk. The job enforces the number.
+          max=1; [ "$RISK" = high ] && max=2
           picked=()
-          for login in $(jq -r '.[]' <<< "$CHOSEN" | head -n 2); do
-            if grep -qwF -- "$login" <<< "$allowed" && [ "${login,,}" != "${author,,}" ]; then
+          for login in $(jq -r '.[] | strings' <<< "$CHOSEN" | head -n "$max"); do
+            ok=
+            for name in $allowed; do
+              if [ "${login,,}" = "${name,,}" ]; then ok=1; fi
+            done
+            if [ -n "$ok" ] && [ "${login,,}" != "${author,,}" ]; then
               picked+=("$login")
             else
               echo "::warning::Ignoring $login"
