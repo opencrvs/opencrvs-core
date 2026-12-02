@@ -40,11 +40,7 @@ import {
   AgeValue
 } from '../events/FieldValue'
 import { TranslationConfig } from '../events/TranslationConfig'
-import {
-  EncodedScope,
-  ITokenPayload,
-  TokenUserType
-} from '../users/authentication'
+import { ITokenPayload } from '../users/authentication'
 import { UUID } from '../uuid'
 import {
   ageToDate,
@@ -57,21 +53,23 @@ import { ActionConfig } from '../events/ActionConfig'
 import { ActionType } from '../events/ActionType'
 import { EventConfig } from '../events/EventConfig'
 import { EventDocument } from '../events/EventDocument'
-import { EventIndex } from '../events/EventIndex'
 import { Location } from '../events/locations'
 import { SystemVariables } from '../events/TemplateConfig'
-import { getCurrentEventState } from '../events/state'
 import { isPlainDate } from '../events/PlainDate'
 import {
   ActionConditionalContext,
-  ActionFormConditionalContext,
+  FormConditionalContext,
   buildActionConditionalParameters,
-  buildActionFormConditionalParameters,
+  buildFormConditionalParameters,
   buildCertificateTemplateConditionalParameters,
-  buildSecuredConditionalParameters,
+  buildEventIndexConditionalParameters,
   CertificateTemplateConditionalContext,
+  ClientFunctionConditionalContext,
   FormValues,
-  SecuredConditionalContext
+  hasClientFunctionEvent,
+  resolveEventState,
+  EventIndexConditionalContext,
+  UserConditionalContext
 } from './validate-v2'
 
 const ajv = new Ajv({
@@ -174,7 +172,7 @@ export type ClientFunctionContext = {
   $form: EventState | ActionUpdate
   $now: string
   $online: boolean
-  $user?: UserValidatorContext
+  $user?: UserConditionalContext
   $event?: EventDocument
   $leafAdminStructureLocationIds: Array<{ id: UUID }>
   user?: SystemVariables['user']
@@ -223,7 +221,7 @@ export function isOnline() {
 // about a stable timestamp/online flag should snapshot it themselves.
 export function buildClientFunctionContext(input: {
   form: EventState | ActionUpdate
-  validatorContext?: ValidatorContext
+  conditionalContext?: ClientFunctionConditionalContext
   systemVariables?: SystemVariables
   /**
    * In real use cases, there can be hundreds of thousands of locations.
@@ -234,19 +232,25 @@ export function buildClientFunctionContext(input: {
   locations?: Location[]
   adminLevelIds?: string[]
 }): ClientFunctionContext {
+  const { conditionalContext } = input
+  const event =
+    conditionalContext && hasClientFunctionEvent(conditionalContext)
+      ? conditionalContext
+      : undefined
+  const eventState = event ? resolveEventState(event) : undefined
+
   return {
     $form: input.form,
-    $flags: input.validatorContext?.event?.state.flags ?? [],
+    $flags: eventState?.flags ?? [],
+    $status: eventState?.status,
     $now: todayISO(),
     $online: isOnline(),
-    $user: input.validatorContext?.user,
-    $event: input.validatorContext?.event?.document
-      ? getEventWithCompleteAcceptedActions(
-          input.validatorContext.event.document
-        )
+    $user: input.conditionalContext?.user,
+    $event: event?.eventDocument
+      ? getEventWithCompleteAcceptedActions(event.eventDocument)
       : undefined,
     $leafAdminStructureLocationIds:
-      input.validatorContext?.leafAdminStructureLocationIds ?? [],
+      input.conditionalContext?.leafAdminStructureLocationIds ?? [],
     user: input.systemVariables?.user,
     $window: input.systemVariables?.$window,
     locations: input.locations,
@@ -479,12 +483,9 @@ export function validateValue(schema: JSONSchema, data: unknown) {
 export function isConditionMet(
   conditional: JSONSchema,
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
-  return validate(
-    conditional,
-    buildActionFormConditionalParameters(form, context)
-  )
+  return validate(conditional, buildFormConditionalParameters(form, context))
 }
 
 function getConditionalActionsForField(
@@ -503,12 +504,9 @@ function getConditionalActionsForField(
 export function areConditionsMet(
   conditions: FieldConditional[],
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: ActionConditionalContext
 ) {
-  const clientFunctionContext = buildActionFormConditionalParameters(
-    form,
-    context
-  )
+  const clientFunctionContext = buildActionConditionalParameters(form, context)
 
   return conditions.every((condition) =>
     validate(condition.conditional, clientFunctionContext)
@@ -523,7 +521,7 @@ export function areConditionsMet(
 export function isFieldSecured(
   field: Pick<FieldConfig, 'secured'>,
   form: FormValues,
-  context: SecuredConditionalContext
+  context: EventIndexConditionalContext
 ): boolean {
   if (typeof field.secured !== 'object' || field.secured === null) {
     return Boolean(field.secured)
@@ -531,49 +529,15 @@ export function isFieldSecured(
 
   return validate(
     field.secured as JSONSchema,
-    buildSecuredConditionalParameters(form, context)
+    buildEventIndexConditionalParameters(form, context)
   )
-}
-
-export type EventValidatorContext = {
-  document: EventDocument
-  state: EventIndex
-}
-
-export function getEventValidatorContext(
-  document: EventDocument,
-  config: EventConfig
-): EventValidatorContext {
-  return { document, state: getCurrentEventState(document, config) }
-}
-
-export type UserValidatorContext = {
-  // In system-wide context internal service tokens do not have UUID.
-  sub: string
-  scope: EncodedScope[]
-  role?: string
-  userType: TokenUserType
-}
-/** deprecated */
-export type ValidatorContext = {
-  user?: UserValidatorContext
-  leafAdminStructureLocationIds?: Array<{ id: UUID }>
-  baseFormState?: EventState
-  event?: EventValidatorContext
-}
-
-export type StrictValidatorContext = {
-  user: UserValidatorContext
-  leafAdminStructureLocationIds: Array<{ id: UUID }>
-  baseFormState?: EventState
-  event: EventValidatorContext
 }
 
 function isFieldConditionMet(
   field: FieldConfig,
   form: FormValues,
   conditionalType: ConditionalType,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
   const hasRule = (field.conditionals ?? []).some(
     (conditional) => conditional.type === conditionalType
@@ -585,7 +549,7 @@ function isFieldConditionMet(
 
   const validConditionals = getConditionalActionsForField(
     field,
-    buildActionFormConditionalParameters(form, context)
+    buildFormConditionalParameters(form, context)
   )
 
   return validConditionals.includes(conditionalType)
@@ -594,7 +558,7 @@ function isFieldConditionMet(
 export function isFieldVisible(
   field: FieldConfig,
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
   return isFieldConditionMet(field, form, ConditionalType.SHOW, context)
 }
@@ -615,7 +579,7 @@ function isFieldEmptyAndNotRequired(field: FieldConfig, form: ActionUpdate) {
 export function isFieldEnabled(
   field: FieldConfig,
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
   return isFieldConditionMet(field, form, ConditionalType.ENABLE, context)
 }
@@ -624,7 +588,7 @@ export function isFieldEnabled(
 export function isFieldDisplayedOnReview(
   field: FieldConfig,
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
   return (
     isFieldVisible(field, form, context) &&
@@ -879,10 +843,10 @@ export function runStructuralValidations({
 }: {
   field: FieldConfig
   form: FormValues
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
   actionType?: ActionType
 }) {
-  const { $form: values } = buildActionFormConditionalParameters(form, context)
+  const { $form: values } = buildFormConditionalParameters(form, context)
   if (
     !isFieldVisible(field, form, context) ||
     isFieldEmptyAndNotRequired(field, values)
@@ -908,7 +872,7 @@ export function runFieldValidations({
   field: FieldConfig
   value: FieldUpdateValue
   form: FormValues
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 }): FormState<Array<{ message: TranslationConfig }>> {
   const field = { config, value }
   if (!isFieldVisible(field.config, form, context)) {
@@ -920,15 +884,12 @@ export function runFieldValidations({
    * default-value evaluator, HTTP field-param resolver) feeds the function
    * the same {@link ClientFunctionContext} shape.
    *
-   * Note on locations: `validatorContext.leafAdminStructureLocationIds` must
+   * Note on locations: `context.leafAdminStructureLocationIds` must
    * already be narrowed (e.g. to the user's admin scope) by the caller — there
    * can be hundreds of thousands of locations in real deployments and
    * loading them all into memory chokes the app.
    */
-  const conditionalParameters = buildActionFormConditionalParameters(
-    form,
-    context
-  )
+  const conditionalParameters = buildFormConditionalParameters(form, context)
 
   if (isFieldGroupFieldType(field)) {
     const subfieldErrors: FormState<Array<{ message: TranslationConfig }>> =

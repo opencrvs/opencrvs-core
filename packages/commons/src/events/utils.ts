@@ -47,9 +47,9 @@ import {
   isFieldVisible
 } from '../conditionals/validate'
 import {
-  ActionFormConditionalContext,
+  FormConditionalContext,
   FormValues,
-  SecuredConditionalContext,
+  EventIndexConditionalContext,
   AnnotationFormValues
 } from '../conditionals/validate-v2'
 import { Draft } from './Draft'
@@ -350,7 +350,7 @@ export function getActionReviewFields(
 export function isPageVisible(
   page: PageConfig,
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ) {
   if (!page.conditional) {
     return true
@@ -373,7 +373,7 @@ export function isPageVisible(
 export function omitHiddenFields(
   fields: FieldConfig[],
   form: FormValues,
-  context: ActionFormConditionalContext,
+  context: FormConditionalContext,
   includeHiddenFieldsWithNullValues: boolean = false
 ): FormValues {
   // A deep copy, so that the result does not share nested values (e.g. an address) with the input.
@@ -424,7 +424,7 @@ export function omitHiddenFields(
 export function omitHiddenPaginatedFields(
   formConfig: FormConfig,
   form: FormValues,
-  context: ActionFormConditionalContext,
+  context: FormConditionalContext,
   includeHiddenFieldsWithNullValues: boolean = false
 ): FormValues {
   const visiblePages = formConfig.pages.filter((page) =>
@@ -514,7 +514,7 @@ export function isVerificationPage(
 export function getVisibleVerificationPageIds(
   pages: PageConfig[],
   form: FormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ): string[] {
   return pages
     .filter((page) => isVerificationPage(page))
@@ -531,7 +531,7 @@ export function getVisibleVerificationPageIds(
 export function omitHiddenAnnotationFields(
   actionConfig: ActionConfig,
   form: AnnotationFormValues,
-  context: ActionFormConditionalContext
+  context: FormConditionalContext
 ): ActionUpdate {
   const annotationFields = getActionAnnotationFields(actionConfig)
 
@@ -1192,7 +1192,7 @@ export function aggregateActionAnnotations(event: EventDocument): EventState {
 export function dropSecuredDeclarationFields(
   eventConfig: EventConfig,
   eventIndex: EventIndex,
-  context: SecuredConditionalContext
+  context: EventIndexConditionalContext
 ): EventIndex {
   const declarationFields = getDeclarationFields(eventConfig)
   const form = { declaration: eventIndex.declaration }

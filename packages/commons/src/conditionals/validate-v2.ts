@@ -51,6 +51,7 @@ export type UserConditionalContext = {
 export type EventDocumentConditionalContext = {
   eventDocument: EventDocument
   eventConfig: EventConfig
+  eventIndex?: never
 }
 
 /**
@@ -59,6 +60,8 @@ export type EventDocumentConditionalContext = {
  */
 export type EventIndexConditionalContext = {
   eventIndex: Pick<EventIndex, 'flags' | 'status' | 'declaration'>
+  eventDocument?: never
+  eventConfig?: never
 }
 
 /**
@@ -111,7 +114,7 @@ function getCachedEventIndex(
 export function resolveEventState(
   context: EventConditionalContext
 ): Pick<EventIndex, 'flags' | 'status' | 'declaration'> {
-  if ('eventIndex' in context) {
+  if (context.eventIndex) {
     return context.eventIndex
   }
 
@@ -119,7 +122,7 @@ export function resolveEventState(
 }
 
 /** Parameters that every context has. */
-type CommonConditionalParameters = {
+export type EventIndexConditionalParameters = {
   /** Combination of previous declaration (if available), current declaration and annotation (if available) */
   $form: ActionUpdate
   $flags: EventIndex['flags']
@@ -129,16 +132,15 @@ type CommonConditionalParameters = {
 }
 
 /**
- * @private - Build Conditional parameters based on your need.
+ * Build Conditional parameters based on your need.
  * @see buildActionFormConditionalParameters when user is performing actions
  * @see buildActionConditionalParameters when deciding if action is available
- * @see buildSecuredConditionalParameters when evaluating if field is secured
  * @see buildCertificateTemplateConditionalParameters when evaluating which templates are available.
  */
-function buildCommonConditionalParameters(
+export function buildEventIndexConditionalParameters(
   form: FormValues,
   context: EventConditionalContext
-): CommonConditionalParameters {
+): EventIndexConditionalParameters {
   const { flags, status } = resolveEventState(context)
 
   return {
@@ -150,30 +152,86 @@ function buildCommonConditionalParameters(
   }
 }
 
-/*
- * ActionForm: field visibility, field validation and page visibility in the form of one action. Used by declaration and annotation actions.
- */
-export type ActionFormConditionalContext = EventDocumentConditionalContext & {
+/** The user, and the ids of the leaf administrative areas that location conditionals read. */
+export type UserAndLocationsConditionalContext = {
   user: UserConditionalContext
   leafAdminStructureLocationIds: Array<{ id: UUID }>
 }
 
-export type ActionFormConditionalParameters = CommonConditionalParameters & {
-  $event: EventDocument
-  $user: UserConditionalContext
-  $leafAdminStructureLocationIds: Array<{ id: UUID }>
-}
+/*
+ * ActionForm: field visibility, field validation and page visibility in the form of one action. Used by declaration and annotation actions.
+ */
+export type ActionFormConditionalContext = EventDocumentConditionalContext &
+  UserAndLocationsConditionalContext
+
+export type ActionFormConditionalParameters =
+  EventIndexConditionalParameters & {
+    $event: EventDocument
+    $user: UserConditionalContext
+    $leafAdminStructureLocationIds: Array<{ id: UUID }>
+  }
 
 export function buildActionFormConditionalParameters(
   form: FormValues,
   context: ActionFormConditionalContext
 ): ActionFormConditionalParameters {
   return {
-    ...buildCommonConditionalParameters(form, context),
+    ...buildEventIndexConditionalParameters(form, context),
     // TODO: this should not affect all $events. https://github.com/opencrvs/opencrvs-core/issues/14485
-    $event: context.eventDocument
-      ? getEventWithCompleteAcceptedActions(context.eventDocument)
-      : context.eventDocument,
+    $event: getEventWithCompleteAcceptedActions(context.eventDocument),
+    $user: context.user,
+    $leafAdminStructureLocationIds: context.leafAdminStructureLocationIds
+  }
+}
+
+/**
+ * The context for a form that has no event, e.g. the user form or the advanced search form.
+ * `eventDocument` is `null` and not optional. A caller must write it, so the caller cannot forget the event by accident.
+ */
+export type EventlessFormConditionalContext =
+  UserAndLocationsConditionalContext & {
+    eventDocument: null
+    eventConfig?: never
+    eventIndex?: never
+  }
+
+/**
+ * The context for field visibility, field validation and page visibility in any form.
+ * Use `ActionFormConditionalContext` when the form always has an event.
+ */
+export type FormConditionalContext =
+  | ActionFormConditionalContext
+  | EventlessFormConditionalContext
+
+export type EventlessFormConditionalParameters = Omit<
+  EventIndexConditionalParameters,
+  '$status'
+> & {
+  $status: undefined
+  $event: undefined
+  $user: UserConditionalContext
+  $leafAdminStructureLocationIds: Array<{ id: UUID }>
+}
+
+/**
+ * Returns the parameters for the conditionals of a form.
+ * A form without an event has no flags, no status and no `$event`.
+ */
+export function buildFormConditionalParameters(
+  form: FormValues,
+  context: FormConditionalContext
+): ActionFormConditionalParameters | EventlessFormConditionalParameters {
+  if (context.eventDocument !== null) {
+    return buildActionFormConditionalParameters(form, context)
+  }
+
+  return {
+    $form: { ...form.declaration, ...form.annotation },
+    $flags: [],
+    $status: undefined,
+    $now: todayISO(),
+    $online: isOnline(),
+    $event: undefined,
     $user: context.user,
     $leafAdminStructureLocationIds: context.leafAdminStructureLocationIds
   }
@@ -182,12 +240,12 @@ export function buildActionFormConditionalParameters(
 /**
  * ActionConditional: whether an action is visible or enabled. field('..') targets current state declaration.
  */
-export type ActionConditionalContext = EventDocumentConditionalContext & {
+export type ActionConditionalContext = EventConditionalContext & {
   user: UserConditionalContext
 }
 
-export type ActionConditionalParameters = CommonConditionalParameters & {
-  $event: EventDocument
+export type ActionConditionalParameters = EventIndexConditionalParameters & {
+  $event: EventDocument | undefined
   $user: UserConditionalContext
 }
 
@@ -196,11 +254,11 @@ export function buildActionConditionalParameters(
   context: ActionConditionalContext
 ): ActionConditionalParameters {
   return {
-    ...buildCommonConditionalParameters(form, context),
+    ...buildEventIndexConditionalParameters(form, context),
     // TODO: this should not affect all $events. https://github.com/opencrvs/opencrvs-core/issues/14485
     $event: context.eventDocument
       ? getEventWithCompleteAcceptedActions(context.eventDocument)
-      : context.eventDocument,
+      : undefined,
     $user: context.user
   }
 }
@@ -212,7 +270,7 @@ export type CertificateTemplateConditionalContext =
   EventDocumentConditionalContext
 
 export type CertificateTemplateConditionalParameters =
-  CommonConditionalParameters & {
+  EventIndexConditionalParameters & {
     $event: EventDocument
   }
 
@@ -221,25 +279,23 @@ export function buildCertificateTemplateConditionalParameters(
   context: CertificateTemplateConditionalContext
 ): CertificateTemplateConditionalParameters {
   return {
-    ...buildCommonConditionalParameters(form, context),
+    ...buildEventIndexConditionalParameters(form, context),
     // TODO: this should not affect all $events. https://github.com/opencrvs/opencrvs-core/issues/14485
-    $event: context.eventDocument
-      ? getEventWithCompleteAcceptedActions(context.eventDocument)
-      : context.eventDocument
+    $event: getEventWithCompleteAcceptedActions(context.eventDocument)
   }
 }
 
 /**
- * Secured: whether a field is secured and removed from event.search payload.
- * Accepts EventIndex over EventDocument since it is never available to it.
+ * The context of a serialised client function, e.g. a validator, a default value or a synced value.
+ * A client function can run without an event, e.g. in a user form. Then `eventDocument` is `null`.
  */
-export type SecuredConditionalContext = EventIndexConditionalContext
+export type ClientFunctionConditionalContext =
+  | FormConditionalContext
+  | (UserAndLocationsConditionalContext & EventIndexConditionalContext)
 
-export type SecuredConditionalParameters = CommonConditionalParameters
-
-export function buildSecuredConditionalParameters(
-  form: FormValues,
-  context: SecuredConditionalContext
-): SecuredConditionalParameters {
-  return buildCommonConditionalParameters(form, context)
+/** Returns `true` if the context of a client function has an event. */
+export function hasClientFunctionEvent(
+  context: ClientFunctionConditionalContext
+): context is ClientFunctionConditionalContext & EventConditionalContext {
+  return context.eventDocument !== null
 }

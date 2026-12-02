@@ -140,7 +140,54 @@ Users will see two kinds of revoked record: ones revoked before the move show as
 
 [#14052](https://github.com/opencrvs/opencrvs-core/issues/14052)
 
+#### Core signs its requests to country config: migrate your country config
+
+Core no longer sends a token with its requests to country config. It signs each request instead ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421)), and country config checks the signature with the toolkit's `core` auth strategy. The service token is gone, so a country config that still checks it rejects every action confirmation after the upgrade.
+
+1. **Signing key.** Core signs with an Ed25519 key that auth, events and the data-seed job read from `CORE_REQUEST_SIGNING_KEY_PATH`. The Helm chart creates it as the secret `opencrvs-core-request-signing-key`, on install and on the upgrade, and keeps it across upgrades. To provide your own key, set `certs.request_signing_key_file`; do so if you render the chart with `helm template` or a GitOps tool, which cannot keep the generated key and make a new one on every render. To change the key, set the new key in `certs.request_signing_key_file` and the old one in `certs.previous_request_signing_key_file`, deploy, and remove the old key once every service runs with the new one. Locally, `pnpm dev` creates `.secrets/core-request-signing-key.pem`. Auth publishes the public key at `GET /.well-known/jwks.json`.
+
+2. **Register the `core` strategy.**
+
+   ```ts
+   import { coreRequestAuth } from '@opencrvs/toolkit/request-signing'
+
+   await server.register({
+     plugin: coreRequestAuth,
+     options: {
+       jwksUrl: new URL('/.well-known/jwks.json', AUTH_URL).toString()
+     }
+   })
+   ```
+
+3. **Routes.** Set `auth: 'core'` on every route that only core calls:
+
+   - every `/config/*` route, including `/config/users` and `/config/locations`, which used `auth: false` or a user token
+   - `/certificates`
+   - `/trigger/events/{event}/actions/{action}` and every event-specific action route
+   - `/trigger/user/*`
+   - `/trigger/telemetry` and `/trigger/system/ready`
+
+   Other routes keep their current auth. A route with `auth: 'core'` must let Hapi read the body, so it cannot use `payload: { output: 'stream' }`.
+
+4. **Remove the service token checks.** `isServiceToken` and `SERVICE_USER_ID` are removed from `@opencrvs/toolkit/authentication`. Delete the checks that use them; `auth: 'core'` replaces them.
+
+5. **Calls from country config to core.** A handler of a request from core no longer gets a token: `request.auth.artifacts.token` and `request.headers.authorization` are empty. If your handlers call core, for example to read locations or to call MOSIP, give country config a system client of its own: declare an integration with the scopes it needs and get a token with `POST /auth/token`. The template does this with `COUNTRY_CONFIG_CLIENT_ID` and `COUNTRY_CONFIG_CLIENT_SECRET`; see `src/api/core-api-token.ts`.
+
+6. **Check.** Run `npx @opencrvs/toolkit verify-endpoints` against your country config. The `/config/*` endpoints must now reject a request that core did not sign.
+
+[#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
+
 ### Breaking changes
+
+#### Core's requests to country config are signed, and the service token is removed
+
+See [Upgrade guidance](#core-signs-its-requests-to-country-config-migrate-your-country-config) for the country config changes.
+
+- `GET /internal/service-token` is removed from auth, along with `isServiceToken` and `SERVICE_USER_ID` from `@opencrvs/toolkit/authentication`.
+- `triggerUserEventNotification` from `@opencrvs/toolkit/notification` takes the core `signingKey` instead of an `authHeader`.
+- Gateway's `GET /forms` is removed. Gateway's `GET /config` and `GET /publicConfig` read the application configuration and the certificates from events, and gateway no longer calls country config.
+
+[#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
 
 #### `POST /auth/token` no longer accepts parameters in the query string
 
@@ -278,7 +325,7 @@ The events service now checks the roles that country config serves at `GET /conf
 
 - Each event type in a scope must be a configured event.
 - A role must not hold `record.notify` and `record.declare` for the same event type.
-- A role that holds `record.notify` for an event type must not hold a `record.edit` that can match `DECLARED` records of that event type. Limit that `record.edit` to the status `NOTIFIED`.
+- A role that holds `record.notify` for an event type must not hold a `record.edit` that can match `DECLARED` records of that event type. Limit that `record.edit` to the status `NOTIFIED`. A `record.edit` without the `status` option matches records of every status, also when it has `notifiedBy: 'user'`. [#13983](https://github.com/opencrvs/opencrvs-core/issues/13983)
 - Each event type that a role holds `record.notify` for must have a `NOTIFY` action.
 
 To find these problems before you deploy, wrap the roles in `src/api/roles/roles.ts` with `defineRoles` from `@opencrvs/toolkit/roles`. It checks the same rules when the country config loads the roles, so a country config with invalid roles does not start:
@@ -354,7 +401,7 @@ The `DECLARE` action no longer gives copy for the notify and register dialogs of
 - gives the `declare` copy of the `DECLARE` action as its `dialogCopy`, and moves the `notify` and `register` copy to the `NOTIFY` and `REGISTER` actions. When one of these actions already gives copy, the codemod keeps that copy. When the event has no `NOTIFY` action, the codemod removes the `notify` copy, because an event without a `NOTIFY` action cannot be notified.
 - lists every place that it could not change, for you to change by hand
 
-The translation keys do not change.
+The translation keys do not change. The codemod removes some copy from your event config, but it does not remove the translations of that copy from `countryconfig.csv`. You can remove these rows yourself.
 
 [#13697](https://github.com/opencrvs/opencrvs-core/issues/13697)
 
@@ -362,6 +409,18 @@ The translation keys do not change.
 - Upload record attachments with `path: events/{eventId}/`.
 - Actions and drafts may only name files stored under their record's `events/{eventId}/`, or files the record already names. Imported records may also name pre-2.0 keys and their author's own signature. Any other file is rejected with `400`.
 - `user.create`, `user.update` and `user.changeAvatar` only accept a signature or avatar stored under the user's own `users/` path.
+
+#### The events tRPC API sends plain JSON
+
+The events service no longer uses `superjson` to encode tRPC requests and responses. It now sends and accepts plain JSON. This makes large responses, such as event configurations and search results, faster to encode.
+
+A tRPC client that still uses `superjson` cannot call the events service. Use the `@opencrvs/toolkit` version that matches your OpenCRVS Core version, and create clients with `createClient` from `@opencrvs/toolkit/api`. If you create your own tRPC client for the events service, replace `transformer: superjson` with `transformer: jsonTransformer`. Import `jsonTransformer` from `@opencrvs/toolkit/events`.
+
+The response of the `POST /events/attachments` endpoint of the gateway also changes. The file path is now in `result.data`, not in `result.data.json`. Update integrations that upload attachments to read `result.data`.
+
+A request no longer sends object keys that have the value `undefined`. Before, `superjson` sent some of these keys as `null`.
+
+[#14228](https://github.com/opencrvs/opencrvs-core/issues/14228)
 
 ### New features
 
@@ -410,6 +469,10 @@ Date rules could only compare with today, so a record declared on time became la
 
 A searched or deduplicated field must keep its type in every version, because search does not convert values between types. For example, if search or deduplication uses `child.weightAtBirth`, do not change it from TEXT in one version to NUMBER in the next. To use a new type, add a new field with a new id. List the old and new ids together only when one search value matches both. For example, the TEXT fields for the parts of a name can be listed with the NAME field that replaces them. A TEXT field matches only its whole value, so search the name parts with one TEXT input each, for example `searchFields: ['child.firstname', 'child.name']`.
 
+#### The services chart gives country config a system client
+
+If the secret `countryconfig-integration-client` does not exist, the `opencrvs-services` chart creates it with the credentials of the system client of country config, from `countryconfig.integration_client_id` and `countryconfig.integration_client_secret` or from generated values.
+
 ### Improvements
 
 - Review auth_mode secret management for OpenCRVS helm chart [#14234](https://github.com/opencrvs/opencrvs-core/issues/14234)
@@ -435,6 +498,7 @@ A searched or deduplicated field must keep its type in every version, because se
 
 - Fixes two security vulnerabilities. Details will be published in security advisories.
 - Removed the unused `POST /upload` endpoint from the documents service, together with the `file-type` library it used. That library had a denial-of-service vulnerability, where a crafted file could stop the service from responding ([CVE-2026-31808](https://nvd.nist.gov/vuln/detail/CVE-2026-31808), Medium). The endpoint has had no consumer since the user-mgnt service was removed, and file uploads go through `POST /files`, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload` directly is affected, and it should send the file to `POST /files` instead. [#14326](https://github.com/opencrvs/opencrvs-core/pull/14326)
+- Removed the unused `POST /upload-vs-export` endpoint from the documents service. It accepted requests without authentication and stored the request body as a CSV file in the documents bucket. Its only caller was the nightly VS export job of the `scheduler` service, which was removed in 2.0.0, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload-vs-export` directly is affected. [#14549](https://github.com/opencrvs/opencrvs-core/pull/14549)
 
 ## 2.1.4
 
