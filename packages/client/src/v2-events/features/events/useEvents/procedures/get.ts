@@ -66,10 +66,9 @@ setQueryDefaults(trpcOptionsProxy.event.get, {
 
     const eventDocument = response
 
-    await Promise.all([
-      cacheFilesFromEventDocument(eventDocument),
-      precacheUsersFromEventDocument(eventDocument)
-    ])
+    // Files download in the background. Views that show a file wait for that file.
+    void cacheFilesFromEventDocument(eventDocument)
+    await precacheUsersFromEventDocument(eventDocument)
 
     return eventDocument
   }
@@ -78,10 +77,8 @@ setQueryDefaults(trpcOptionsProxy.event.get, {
 async function fetchEventForViewing(id: UUID): Promise<EventDocument> {
   const eventDocument = await trpcClient.event.get.query({ eventId: id })
 
-  await Promise.all([
-    cacheFilesFromEventDocument(eventDocument),
-    precacheUsersFromEventDocument(eventDocument)
-  ])
+  void cacheFilesFromEventDocument(eventDocument)
+  await precacheUsersFromEventDocument(eventDocument)
 
   return eventDocument
 }
