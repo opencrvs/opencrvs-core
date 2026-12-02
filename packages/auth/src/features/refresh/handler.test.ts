@@ -30,15 +30,28 @@ jest.mock('@auth/features/authenticate/service', () => {
   const actual = jest.requireActual('@auth/features/authenticate/service')
   return {
     ...actual,
-    recordUserAuditEvent: jest.fn().mockResolvedValue(undefined)
+    recordUserAuditEvent: jest.fn().mockResolvedValue(undefined),
+    internalClient: { user: { getById: { query: jest.fn() } } }
   }
 })
+
+/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires */
+let getUserById: jest.Mock
 
 describe('authenticate handler receives a request', () => {
   let server: AuthServer
 
   beforeEach(async () => {
     server = await createProductionEnvironmentServer()
+    // The server resets the modules, so read the mock after it starts.
+    getUserById = require('@auth/features/authenticate/service').internalClient
+      .user.getById.query
+    getUserById.mockResolvedValue({
+      id: '1',
+      role: 'NATIONAL_SYSTEM_ADMIN',
+      status: 'active',
+      credentialsUpdatedAt: null
+    })
   })
 
   describe('refresh expiring token', () => {
@@ -85,12 +98,6 @@ describe('authenticate handler receives a request', () => {
 
       expect(res.result).toBeDefined()
 
-      // The password was changed before the token was issued
-      fetch.mockResponseOnce(
-        JSON.stringify({
-          result: { data: { json: { passwordChangedAt: 0 } } }
-        })
-      )
       const refreshResponse: { result?: { token: string } } =
         await server.server.inject({
           method: 'POST',
@@ -178,14 +185,12 @@ describe('authenticate handler receives a request', () => {
     const issuedAt = Math.floor(Date.now() / 1000) - 60
 
     function refreshWithPasswordChangedAt(changedAtInSeconds: number) {
-      // The events service answers over tRPC, which wraps the result with superjson
-      fetch.mockResponseOnce(
-        JSON.stringify({
-          result: {
-            data: { json: { passwordChangedAt: changedAtInSeconds * 1000 } }
-          }
-        })
-      )
+      getUserById.mockResolvedValue({
+        id: '1',
+        role: 'NATIONAL_SYSTEM_ADMIN',
+        status: 'active',
+        credentialsUpdatedAt: new Date(changedAtInSeconds * 1000).toISOString()
+      })
       const token = jwt.sign(
         { scope: [], userType: 'user', iat: issuedAt },
         readFileSync(process.env.CERT_PRIVATE_KEY_PATH!),
