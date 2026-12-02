@@ -81,6 +81,13 @@ function subscribeToDownloads(listener: () => void) {
   }
 }
 
+/** Stops a download in progress from caching the file, and lets a new download start for it. */
+function cancelDownload(url: string) {
+  pendingDownloads.get(url)?.cancel()
+  pendingDownloads.delete(url)
+  notifyDownloadListeners()
+}
+
 /** Returns true while any of the files is downloading. */
 export function useIsDownloading(paths: (DocumentPath | FullDocumentPath)[]) {
   return useSyncExternalStore(subscribeToDownloads, () =>
@@ -136,9 +143,7 @@ export async function removeCached(filename: DocumentPath) {
   const normalizedUrl = toFileUrl(filename)
 
   // A download in progress must not cache the file again after the removal.
-  pendingDownloads.get(normalizedUrl)?.cancel()
-  pendingDownloads.delete(normalizedUrl)
-  notifyDownloadListeners()
+  cancelDownload(normalizedUrl)
 
   const cache = await findFileCache()
 
@@ -275,6 +280,36 @@ export async function precacheFile(path: DocumentPath | FullDocumentPath) {
   }
 }
 
+/** Downloads one batch of files and tracks it in pendingDownloads until it completes. */
+function startDownload(paths: string[], owner: FileOwner, cache: Cache) {
+  const cancelled = new Set<string>()
+
+  const promise = (async () => {
+    try {
+      const urls = await presignOwnerFiles(owner)
+      await cachePresigned(urls, paths, cache, (path) => cancelled.has(path))
+    } catch (error) {
+      warnUnlessExpected(error)
+    } finally {
+      paths.forEach((path) => {
+        // A removal can let a newer download take this path.
+        if (pendingDownloads.get(fileKey(path))?.promise === promise) {
+          pendingDownloads.delete(fileKey(path))
+        }
+      })
+      notifyDownloadListeners()
+    }
+  })()
+
+  paths.forEach((path) =>
+    pendingDownloads.set(fileKey(path), {
+      promise,
+      cancel: () => cancelled.add(path)
+    })
+  )
+  notifyDownloadListeners()
+}
+
 /**
  * Precaches the owner's files that are not cached already, signing them in
  * one call, and only when at least one is missing.
@@ -305,33 +340,7 @@ export async function precacheFiles(
   )
 
   if (filesToDownload.length > 0) {
-    const cancelled = new Set<string>()
-
-    // Download files, cache them and remove from pendingDownloads when done
-    const promise = presignOwnerFiles(owner)
-      .then(async (urls) =>
-        cachePresigned(urls, filesToDownload, cache, (path) =>
-          cancelled.has(path)
-        )
-      )
-      .catch(warnUnlessExpected)
-      .finally(() => {
-        filesToDownload.forEach((path) => {
-          // A removal can let a newer download take this path.
-          if (pendingDownloads.get(fileKey(path))?.promise === promise) {
-            pendingDownloads.delete(fileKey(path))
-          }
-        })
-        notifyDownloadListeners()
-      })
-
-    filesToDownload.forEach((path) =>
-      pendingDownloads.set(fileKey(path), {
-        promise,
-        cancel: () => cancelled.add(path)
-      })
-    )
-    notifyDownloadListeners()
+    startDownload(filesToDownload, owner, cache)
   }
 
   await Promise.all(

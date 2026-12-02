@@ -25,7 +25,6 @@ import {
   ActionType,
   AssignmentStatus,
   EventIndex,
-  getAcceptedActions,
   getAssignmentStatus,
   getOrThrow,
   TokenUserType
@@ -33,7 +32,7 @@ import {
 import { getUsersFullName } from '../utils'
 import { useAuthentication } from '@client/utils/userUtils'
 import { useEvents } from '../features/events/useEvents/useEvents'
-import { getFilepathsFromActionDocument } from '../features/files/cache'
+import { getEventFilepaths } from '../features/files/cache'
 import { useIsDownloading } from '../cache'
 import { useUsers } from '../hooks/useUsers'
 import { AssignModal } from './AssignModal'
@@ -118,9 +117,7 @@ export function DownloadButton({
   )
   // The record is available offline only after its files are downloaded.
   const isDownloadingFiles = useIsDownloading(
-    eventDocument.data
-      ? getFilepathsFromActionDocument(getAcceptedActions(eventDocument.data))
-      : []
+    eventDocument.data ? getEventFilepaths(eventDocument.data) : []
   )
 
   if (!read.visible) {

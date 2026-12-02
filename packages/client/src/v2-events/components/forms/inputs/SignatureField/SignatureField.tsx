@@ -39,6 +39,29 @@ const SignaturePreview = styled.img`
   display: block;
 `
 
+/** Shows the signature, or a spinner while its file downloads. */
+function SignatureImage({
+  id,
+  path,
+  alt,
+  className
+}: {
+  id: string
+  path: FileFieldValue['path']
+  alt: string
+  className?: string
+}) {
+  const isDownloading = useIsDownloading([path])
+
+  if (isDownloading) {
+    return <Spinner id={`${id}_downloading`} size={24} />
+  }
+
+  return (
+    <SignaturePreview alt={alt} className={className} src={toFileUrl(path)} />
+  )
+}
+
 interface SignatureFieldProps {
   name: string
   /**
@@ -83,7 +106,6 @@ function SignatureFieldInput({
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [signature, setSignature] = useState<FileFieldValue | undefined>(value)
-  const isDownloading = useIsDownloading(signature ? [signature.path] : [])
   // Formik's enableReinitialize updates `value` asynchronously after mount,
   // so useState(value) alone misses the first update. Sync explicitly here.
   useEffect(() => {
@@ -146,11 +168,8 @@ function SignatureFieldInput({
           </Stack>
         </>
       )}
-      {signature && isDownloading && (
-        <Spinner id={`${name}_downloading`} size={24} />
-      )}
-      {signature && !isDownloading && (
-        <SignaturePreview alt={modalTitle} src={toFileUrl(signature.path)} />
+      {signature && (
+        <SignatureImage alt={modalTitle} id={name} path={signature.path} />
       )}
       {signature && !disabled && (
         <Button
@@ -202,25 +221,20 @@ function SignatureFieldInput({
   )
 }
 
-const SignatureOutputPreview = styled(SignaturePreview)`
+const SignatureOutputImage = styled(SignatureImage)`
   max-width: 100%;
 `
 
 function SignatureOutput({ value }: { value?: FileFieldValue }) {
-  const isDownloading = useIsDownloading(value ? [value.path] : [])
-
   if (!value) {
     return null
   }
 
-  if (isDownloading) {
-    return <Spinner id="signature_downloading" size={24} />
-  }
-
   return (
-    <SignatureOutputPreview
+    <SignatureOutputImage
       alt="Signature preview"
-      src={toFileUrl(value.path)}
+      id="signature"
+      path={value.path}
     />
   )
 }
