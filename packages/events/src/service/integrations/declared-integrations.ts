@@ -91,17 +91,15 @@ function isManagedBySync(row: SystemClientRow) {
   return row.source === SystemClientSource.enum.config || row.createdBy === null
 }
 
-/**
- * Prepares the declared integrations for the sync. It compares them with the
- * hash file and the rows. It returns the integrations that the sync writes, the
- * rows that stay active, and the integrations that the sync skips. It writes
- * nothing.
- */
 function prepareDeclaredIntegrations(
   declared: IntegrationConfig[],
   secretHashes: Map<UUID, string> | null,
   rowsById: Map<UUID, SystemClientRow>
-) {
+): {
+  upserts: Map<UUID, DesiredIntegration>
+  keepActive: Set<UUID>
+  skipped: UUID[]
+} {
   const declaredIds = new Set(declared.map(({ clientId }) => clientId))
   for (const clientId of secretHashes?.keys() ?? []) {
     if (!declaredIds.has(clientId)) {
