@@ -26,9 +26,10 @@ import {
 import { mswServer } from '@events/tests/msw'
 import { env } from '@events/environment'
 
+// The input types of these actions only allow an empty declaration. The cast lets the tests send one.
 const declaration = {
   'applicant.name': { firstname: 'Changed', surname: 'Name' }
-}
+} as unknown as Record<string, never>
 
 const UNEXPECTED_DECLARATION_ERROR = {
   code: 'BAD_REQUEST',
@@ -87,9 +88,11 @@ async function requestPendingAction(
 }
 
 // CREATE, DELETE and READ take no declaration in their input.
+// CUSTOM actions are not covered here.
 type ActionWithoutDeclaration = Exclude<
   ActionType,
   | DeclarationUpdateActionType
+  | typeof ActionType.CUSTOM
   | typeof ActionType.CREATE
   | typeof ActionType.DELETE
   | typeof ActionType.READ
@@ -156,7 +159,7 @@ test.each(Object.entries(REQUESTS))(
 
 type ConfirmableActionWithoutDeclaration = Exclude<
   (typeof ConfirmableActions)[number],
-  DeclarationUpdateActionType
+  DeclarationUpdateActionType | typeof ActionType.CUSTOM
 >
 
 const ACCEPTS = {
@@ -200,7 +203,7 @@ const ACCEPTS = {
     }
   },
   [ActionType.PRINT_CERTIFICATE]: {
-    setup: [ActionType.DECLARE, ActionType.VALIDATE, ActionType.REGISTER],
+    setup: [ActionType.DECLARE, ActionType.REGISTER],
     accept: async ({ client, generator, eventId, user }) => {
       const payload = generator.event.actions.printCertificate(eventId)
       const actionId = await requestPendingAction(
@@ -222,7 +225,6 @@ const ACCEPTS = {
   [ActionType.REJECT_CORRECTION]: {
     setup: [
       ActionType.DECLARE,
-      ActionType.VALIDATE,
       ActionType.REGISTER,
       ActionType.REQUEST_CORRECTION
     ],

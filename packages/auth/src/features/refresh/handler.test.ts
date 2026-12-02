@@ -12,19 +12,25 @@ import { readFileSync } from 'fs'
 import * as jwt from 'jsonwebtoken'
 import { AuthServer } from '@auth/server'
 import { createProductionEnvironmentServer } from '@auth/tests/util'
-import {
-  DEFAULT_ROLES_DEFINITION,
-  SCOPES
-} from '@opencrvs/commons/authentication'
+import { encodeScope } from '@opencrvs/commons'
 import * as fetchAny from 'jest-fetch-mock'
-const fetch = fetchAny as fetchAny.FetchMock
 import { AuthenticateResponse } from '@auth/features/authenticate/handler'
+import { DEFAULT_ROLES_DEFINITION } from '@auth/features/authenticate/handler.test'
+const fetch = fetchAny as fetchAny.FetchMock
 
 jest.mock('@auth/features/verifyCode/service', () => {
   const actual = jest.requireActual('@auth/features/verifyCode/service')
   return {
     ...actual,
     sendVerificationCode: jest.fn().mockResolvedValue(undefined)
+  }
+})
+
+jest.mock('@auth/features/authenticate/service', () => {
+  const actual = jest.requireActual('@auth/features/authenticate/service')
+  return {
+    ...actual,
+    recordUserAuditEvent: jest.fn().mockResolvedValue(undefined)
   }
 })
 
@@ -79,6 +85,12 @@ describe('authenticate handler receives a request', () => {
 
       expect(res.result).toBeDefined()
 
+      // The password was changed before the token was issued
+      fetch.mockResponseOnce(
+        JSON.stringify({
+          result: { data: { json: { passwordChangedAt: 0 } } }
+        })
+      )
       const refreshResponse: { result?: { token: string } } =
         await server.server.inject({
           method: 'POST',
@@ -98,13 +110,13 @@ describe('authenticate handler receives a request', () => {
       const [, payload] = token.split('.')
       const body = JSON.parse(Buffer.from(payload, 'base64').toString())
       expect(body.scope).toEqual([
-        SCOPES.USER_CREATE,
-        SCOPES.USER_READ,
-        SCOPES.USER_UPDATE,
-        SCOPES.ORGANISATION_READ_LOCATIONS,
-        SCOPES.PERFORMANCE_READ,
-        SCOPES.PERFORMANCE_READ_DASHBOARDS,
-        SCOPES.PERFORMANCE_EXPORT_VITAL_STATISTICS
+        encodeScope({ type: 'user.create' }),
+        encodeScope({ type: 'user.read' }),
+        encodeScope({ type: 'user.edit' }),
+        encodeScope({ type: 'organisation.read-locations' }),
+        encodeScope({ type: 'performance.read' }),
+        encodeScope({ type: 'performance.read-dashboards' }),
+        encodeScope({ type: 'performance.vital-statistics-export' })
       ])
       expect(body.sub).toBe('1')
     })
@@ -166,8 +178,13 @@ describe('authenticate handler receives a request', () => {
     const issuedAt = Math.floor(Date.now() / 1000) - 60
 
     function refreshWithPasswordChangedAt(changedAtInSeconds: number) {
+      // The events service answers over tRPC, which wraps the result with superjson
       fetch.mockResponseOnce(
-        JSON.stringify({ passwordChangedAt: changedAtInSeconds * 1000 })
+        JSON.stringify({
+          result: {
+            data: { json: { passwordChangedAt: changedAtInSeconds * 1000 } }
+          }
+        })
       )
       const token = jwt.sign(
         { scope: [], userType: 'user', iat: issuedAt },
