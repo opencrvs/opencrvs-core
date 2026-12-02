@@ -12,7 +12,8 @@ name: Claude PR review
 # stricter review. .github/scripts/claude-review/risk.md has the rules. Claude
 # returns the level as structured output, and a later step adds the label
 # "risk: <level>" to the PR. A new review with "@claude review" updates the
-# label.
+# label. Then the workflow assigns 1 reviewer (2 for a high risk) and tells them
+# in Slack. See .github/scripts/claude-review/assign-reviewers.sh.
 
 on:
   pull_request:
@@ -74,6 +75,7 @@ jobs:
           mkdir -p .claude-review
           git show FETCH_HEAD:.github/scripts/claude-review/risk.md > .claude-review/risk.md
           git show FETCH_HEAD:.github/scripts/claude-review/risk-schema.json > .claude-review/risk-schema.json
+          git show FETCH_HEAD:.github/scripts/claude-review/assign-reviewers.sh > .claude-review/assign-reviewers.sh
           echo "schema=$(jq -c . .claude-review/risk-schema.json)" >> "$GITHUB_ENV"
 
       - uses: anthropics/claude-code-action@v1
@@ -206,3 +208,15 @@ jobs:
             -f "labels[]=risk: $risk" > /dev/null
 
           echo "**Risk: $risk.** $reason" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Assign reviewers and notify Slack
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: C08FCLKER8X
+        run: |
+          risk=$(jq -r '.risk // empty' <<< "$RESULT")
+          bash .claude-review/assign-reviewers.sh "$risk"
