@@ -518,7 +518,7 @@ export async function createServer() {
     path: '/config/integrations',
     handler: declaredIntegrationsHandler,
     options: {
-      auth: false,
+      auth: 'core',
       tags: ['api', 'integration'],
       description:
         'Returns the integrations that this country configuration declares. Events makes a system client for each one.'
