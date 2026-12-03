@@ -13,7 +13,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import styled from 'styled-components'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import {
   FieldType,
   tennisClubMembershipEvent,
@@ -44,8 +43,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const StyledFormFieldGenerator = styled(FormFieldGenerator)`
@@ -81,6 +79,7 @@ export const Default: StoryObj<typeof FormFieldGenerator> = {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },

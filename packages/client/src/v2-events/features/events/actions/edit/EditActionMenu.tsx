@@ -127,7 +127,7 @@ function EditActionModal({
   )
   const dialogForm = useDialogFormState()
   const modalValues = dialogForm.formValues
-  const annotationForm = formForConditionals(modalValues, declaration)
+  const annotationForm = formForConditionals(modalValues, declaration, null)
 
   const errorsOnField = fields.flatMap((field) =>
     flattenFormState(
@@ -193,6 +193,7 @@ function EditActionModal({
           eventConfig={eventConfiguration}
           fields={fields}
           id="edit-action-modal-form"
+          siblingValues={null}
         />
       )}
     </Dialog>

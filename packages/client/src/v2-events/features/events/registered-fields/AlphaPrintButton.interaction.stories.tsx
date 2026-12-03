@@ -14,7 +14,6 @@ import { within, expect } from 'storybook/test'
 import React from 'react'
 import styled from 'styled-components'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import {
   FormConditionalContext,
   ActionType,
@@ -44,8 +43,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const meta: Meta<typeof FormFieldGenerator> = {
@@ -106,6 +104,7 @@ function createAlphaPrintButtonStoryParameters(
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -208,6 +207,7 @@ export const WithTemporaryEventId: StoryObj<{}> = {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -272,6 +272,7 @@ export const RendersOnARouteWithoutAnEventId: StoryObj<{}> = {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },

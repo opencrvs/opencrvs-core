@@ -117,6 +117,7 @@ function scopeReferenceStory(
               fields={addressFields()}
               formValues={declaration}
               id="my-form"
+              siblingValues={null}
             />
           )
         },

@@ -34,7 +34,7 @@ const CONFIGURED_SECRET = '7514fe5f-6401-429b-8ac3-1f1c3dc40359'
 /** The country config client, registered with its configured id. */
 const COUNTRY_CONFIG_INTEGRATION = {
   id: '3c726498-2b2f-47ae-8e53-f6e406a0de13',
-  name: 'Country config'
+  name: 'Testland'
 }
 
 const mockFetch = vi.mocked(fetch)
@@ -104,7 +104,7 @@ describe('systemReadyHandler', () => {
         }
       }),
       expect.objectContaining({
-        name: 'Country config',
+        name: 'Testland',
         scopes: [encodeScope({ type: 'organisation.read-locations' })],
         credentials: {
           clientId: '3c726498-2b2f-47ae-8e53-f6e406a0de13',

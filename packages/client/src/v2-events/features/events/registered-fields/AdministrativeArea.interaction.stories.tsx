@@ -99,6 +99,7 @@ export const AdministrativeAreaWithCommunityLeader: StoryObj<
             fields={fields}
             formValues={declaration}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -162,6 +163,7 @@ export const AdministrativeAreaWithLocalRegistrar: StoryObj<
             fields={fields}
             formValues={declaration}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -227,6 +229,7 @@ export const AdministrativeAreaWithProvincialRegistrar: StoryObj<
             fields={fields}
             formValues={declaration}
             id="my-form"
+            siblingValues={null}
           />
         )
       },

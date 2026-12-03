@@ -869,6 +869,7 @@ export const NullsHiddenFieldUsingServerState: Story = {
             fields={nixConditionalFields}
             formValues={{}}
             id="nid-oauth-form"
+            siblingValues={null}
             onFormChange={onFormChangeSpy}
           />
         )

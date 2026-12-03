@@ -12,7 +12,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import { within, expect, fn, userEvent, waitFor } from 'storybook/test'
 import React from 'react'
-import superjson from 'superjson'
 import { noop } from 'lodash'
 import {
   ActionType,
@@ -102,8 +101,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 export const ReviewWithoutChanges: Story = {

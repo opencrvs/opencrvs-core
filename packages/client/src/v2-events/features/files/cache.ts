@@ -58,16 +58,15 @@ export function getFilepathsFromActionDocument(
   return _.uniq(filepaths)
 }
 
-export async function cacheFilesFromEventDocument(event: EventDocument) {
-  const actions = getAcceptedActions(event)
-  const fileNames = getFilepathsFromActionDocument(actions)
+/** The files that the accepted actions of the record reference. */
+export function getEventFilepaths(event: EventDocument): DocumentPath[] {
+  return getFilepathsFromActionDocument(getAcceptedActions(event))
+}
 
-  return precacheFiles(fileNames, { eventId: event.id })
+export async function cacheFilesFromEventDocument(event: EventDocument) {
+  return precacheFiles(getEventFilepaths(event), { eventId: event.id })
 }
 
 export async function removeCachedFiles(event: EventDocument) {
-  const actions = getAcceptedActions(event)
-  const fileNames = getFilepathsFromActionDocument(actions)
-
-  return Promise.all(fileNames.map(removeCached))
+  return Promise.all(getEventFilepaths(event).map(removeCached))
 }

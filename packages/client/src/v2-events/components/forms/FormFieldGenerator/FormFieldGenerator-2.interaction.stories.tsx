@@ -490,6 +490,7 @@ export const DisabledFormFields: StoryObj<typeof FormFieldGenerator> = {
             }))}
             formValues={declaration}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -547,6 +548,7 @@ export const EnabledFormFields: StoryObj<typeof FormFieldGenerator> = {
               'membership.duration': PlainDate.parse('2025-12-31')
             }}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -615,6 +617,7 @@ export const EnabledFormFieldsByEnableCondition: StoryObj<
               'applicant.age': 30
             }}
             id="my-form"
+            siblingValues={null}
           />
         )
       },

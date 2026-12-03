@@ -24,11 +24,16 @@ import {
   PanControls,
   PanViewer,
   Icon,
-  Stack
+  Stack,
+  Spinner
 } from '@opencrvs/components'
 import { buttonMessages, formMessages } from '@client/i18n/messages'
-import { toFileUrl, precacheFile } from '@client/v2-events/cache'
-import { PreviewErrorBox } from './PreviewErrorBox'
+import {
+  toFileUrl,
+  precacheFile,
+  useIsDownloading
+} from '@client/v2-events/cache'
+import { PreviewStatusBox } from './PreviewStatusBox'
 
 const ViewerWrapper = styled.div`
   position: fixed;
@@ -80,11 +85,13 @@ export function ImagePreview({
   const [rotation, setRotation] = useState(0)
   const [imageFailed, setImageFailed] = useState(false)
   const [isRetrying, setIsRetrying] = useState(false)
+  const isDownloading = useIsDownloading([previewImage.path])
 
   // ImagePreview isn't remounted when switching documents, so clear a previous document's failure state before the new one loads.
+  // A download that completes also clears it, so that the image loads again.
   useEffect(() => {
     setImageFailed(false)
-  }, [previewImage.path])
+  }, [previewImage.path, isDownloading])
 
   function zoomIn() {
     setZoom((prevState) => prevState + 0.2)
@@ -176,8 +183,13 @@ export function ImagePreview({
       />
 
       <ViewerContainer>
-        {imageFailed ? (
-          <PreviewErrorBox>
+        {isDownloading && (
+          <PreviewStatusBox>
+            <Spinner id="preview_image_downloading" size={32} />
+          </PreviewStatusBox>
+        )}
+        {!isDownloading && imageFailed && (
+          <PreviewStatusBox>
             {intl.formatMessage(formMessages.imageLoadFailed)}
             <Button
               id="preview_retry"
@@ -187,8 +199,9 @@ export function ImagePreview({
             >
               {intl.formatMessage(buttonMessages.retry)}
             </Button>
-          </PreviewErrorBox>
-        ) : (
+          </PreviewStatusBox>
+        )}
+        {!isDownloading && !imageFailed && (
           <PanViewer
             key={Math.random()}
             id="document_image"

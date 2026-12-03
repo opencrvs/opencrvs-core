@@ -132,7 +132,11 @@ function QuickActionModal({
     eventConfiguration
   )
 
-  const annotationForm = formForConditionals(modalValues, event.declaration)
+  const annotationForm = formForConditionals(
+    modalValues,
+    event.declaration,
+    null
+  )
 
   const errorsOnField = (config.fields ?? []).flatMap((field) =>
     flattenFormState(
@@ -213,6 +217,7 @@ function QuickActionModal({
           eventConfig={eventConfiguration}
           fields={config.fields ?? []}
           id={'quick-action-modal-form'}
+          siblingValues={null}
         />
       </Stack>
     </Dialog>

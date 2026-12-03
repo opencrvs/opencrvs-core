@@ -11,6 +11,11 @@
 import * as z from 'zod/v4'
 import * as _ from 'lodash'
 
+/** Distributes Omit over a union so each variant is narrowed correctly. */
+export type DistributiveOmit<T, K extends keyof T> = T extends unknown
+  ? Omit<T, K>
+  : never
+
 export function getOrThrow<T>(x: T, message: string) {
   if (x === undefined || x === null) {
     throw new Error(message)

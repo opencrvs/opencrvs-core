@@ -196,6 +196,7 @@ function Form(args: Args) {
       conditionalContext={getTestValidatorContext()}
       fields={args.fields}
       id="test-event-form"
+      siblingValues={null}
     />
   )
 }

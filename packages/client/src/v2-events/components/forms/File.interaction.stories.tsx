@@ -134,6 +134,7 @@ export const FileInputWithOptionTest: Story = {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -259,6 +260,7 @@ export const FileInputButton: Story = {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -378,6 +380,7 @@ export const FileInputPdfWithPreview: Story = {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -495,6 +498,7 @@ function maxImageSizeParameters(targetSize: { width: number; height: number }) {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },

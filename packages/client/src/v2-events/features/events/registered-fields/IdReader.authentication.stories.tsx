@@ -203,6 +203,7 @@ function AuthenticationStateStory({
         formTouched={initialTouched}
         formValues={initialValues}
         id="id-reader-authentication-states"
+        siblingValues={null}
       />
     </Stack>
   )

@@ -105,6 +105,7 @@ export const FileInputWithOption: StoryObj<typeof FormFieldGenerator> = {
               }
             ]}
             id="my-form"
+            siblingValues={null}
           />
         )
       },
@@ -146,6 +147,7 @@ export const FileInputWithoutOption: StoryObj<typeof StyledFormFieldGenerator> =
                 }
               ]}
               id="my-form"
+              siblingValues={null}
             />
           )
         },

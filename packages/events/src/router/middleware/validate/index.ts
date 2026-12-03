@@ -556,6 +556,21 @@ function validateCorrectableFields({
   return errors
 }
 
+/** Throws when an action that is not in `DeclarationUpdateActions` sends a declaration. */
+function throwWhenUnexpectedDeclaration(input: ActionInputWithType) {
+  if (DeclarationUpdateActions.validate(input.type)) {
+    return
+  }
+
+  const declarationErrors = Object.keys(input.declaration).map((key) => ({
+    message: errorMessages.unexpectedField.defaultMessage,
+    id: key,
+    value: input.declaration[key]
+  }))
+
+  throwWhenNotEmpty(declarationErrors)
+}
+
 /** Applies action specific rules for the input and throws on error. */
 function validateAction({
   input,
@@ -566,6 +581,8 @@ function validateAction({
   eventConfig: EventConfig
   context: ActionFormConditionalContext
 }): void {
+  throwWhenUnexpectedDeclaration(input)
+
   if (input.type === ActionType.NOTIFY || input.type === ActionType.EDIT) {
     throwWhenNotEmpty(
       validateNotifyAction({
@@ -695,6 +712,8 @@ export const validateAcceptAction: MiddlewareFunction<
     input,
     eventConfig
   })
+
+  throwWhenUnexpectedDeclaration(input)
 
   return next()
 }
