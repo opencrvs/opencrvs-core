@@ -456,6 +456,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 
 ### Improvements
 
+- The client logs the user out after they change their password in Settings. The login page then shows the message "Your password changed. Log in with your new password." Country configurations can translate it with the new `login.passwordChanged` row in `login.csv`. The client does not use `system.user.settings.passwordUpdated` any more, so country configurations can delete it from `client.csv`.
 - Review auth_mode secret management for OpenCRVS helm chart [#14234](https://github.com/opencrvs/opencrvs-core/issues/14234)
 - The `opencrvs-addon` chart has a `tolerations` value. With it, an add-on can run on a node that has a taint, for example a node that is kept for one app.
 - Roles no longer need a `label`. Nothing read it: the client names roles with the `event.history.role` message in `client.csv`, keyed by role id. The data seeder no longer rejects a role without a `label`, and ignores one that is still there. Country configurations can delete `label` from each role in `src/api/roles/roles.ts`, and the `userRole.*` rows it pointed to in `countryconfig.csv`. A role id that `event.history.role` does not list is shown as "Unknown". [#13981](https://github.com/opencrvs/opencrvs-core/issues/13981)

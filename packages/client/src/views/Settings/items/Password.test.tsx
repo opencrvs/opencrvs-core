@@ -71,7 +71,9 @@ describe('Password settings item', () => {
     component.find('button#confirm-button').simulate('click')
 
     await vi.waitFor(() =>
-      expect(window.location.assign).toHaveBeenCalledWith('/login?lang=en')
+      expect(window.location.assign).toHaveBeenCalledWith(
+        '/login?lang=en&reason=password-changed'
+      )
     )
   })
 })
