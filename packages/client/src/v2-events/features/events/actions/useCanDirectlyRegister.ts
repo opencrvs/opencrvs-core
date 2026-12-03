@@ -94,10 +94,15 @@ export function useCanDirectlyRegister(event: EventDocument) {
     return false
   }
 
-  // TODO: This index is not from the server. It adds a declare action that has not happened yet. https://github.com/opencrvs/opencrvs-core/issues/14485
+  // Evaluate against the would-be event document, so `$event` conditionals on REGISTER see the pending DECLARE.
+  // TODO: This event is not from the server. It adds a declare action that has not happened yet. https://github.com/opencrvs/opencrvs-core/issues/14485
   return isActionAvailable(
     registerActionConfig,
     { declaration: eventIndexAfterDeclare.declaration },
-    { eventIndex: eventIndexAfterDeclare, user: actionContext.user }
+    {
+      eventDocument: eventAfterDeclare,
+      eventConfig: eventConfiguration,
+      user: actionContext.user
+    }
   )
 }
