@@ -146,34 +146,15 @@ Core no longer sends a token with its requests to country config. It signs each 
 
 1. **Signing key.** Core signs with an Ed25519 key that auth, events and the data-seed job read from `CORE_REQUEST_SIGNING_KEY_PATH`. The Helm chart creates it as the secret `opencrvs-core-request-signing-key`, on install and on the upgrade, and keeps it across upgrades. To provide your own key, set `certs.request_signing_key_file`; do so if you render the chart with `helm template` or a GitOps tool, which cannot keep the generated key and make a new one on every render. To change the key, set the new key in `certs.request_signing_key_file` and the old one in `certs.previous_request_signing_key_file`, deploy, and remove the old key once every service runs with the new one. Locally, `pnpm dev` creates `.secrets/core-request-signing-key.pem`. Auth publishes the public key at `GET /.well-known/jwks.json`.
 
-2. **Register the `core` strategy.**
+2. **Run `opencrvs upgrade`.** It registers the `core` auth strategy, sets `auth: 'core'` on the routes that core calls, and removes the `isServiceToken` checks. It also gives country config a system client of its own for its calls to core (see [The services chart gives country config a system client](#the-services-chart-gives-country-config-a-system-client)). The upgrade lists each change that it could not make, with the file and the line.
 
-   ```ts
-   import { coreRequestAuth } from '@opencrvs/toolkit/request-signing'
+3. **Fix by hand.**
 
-   await server.register({
-     plugin: coreRequestAuth,
-     options: {
-       jwksUrl: new URL('/.well-known/jwks.json', AUTH_URL).toString()
-     }
-   })
-   ```
+   - A handler of a request from core no longer gets a token. The upgrade adds a TODO comment above each read of the token. If the code calls core, use a token from `getCoreApiToken()`, and add the scopes that the call needs to the "Country config" integration.
+   - A route with `auth: 'core'` cannot use `payload: { output: 'stream' }`.
+   - Tests that call these routes must sign their requests with `createTestCoreKey()` from `@opencrvs/toolkit/request-signing`.
 
-3. **Routes.** Set `auth: 'core'` on every route that only core calls:
-
-   - every `/config/*` route, including `/config/users` and `/config/locations`, which used `auth: false` or a user token
-   - `/certificates`
-   - `/trigger/events/{event}/actions/{action}` and every event-specific action route
-   - `/trigger/user/*`
-   - `/trigger/telemetry` and `/trigger/system/ready`
-
-   Other routes keep their current auth. A route with `auth: 'core'` must let Hapi read the body, so it cannot use `payload: { output: 'stream' }`.
-
-4. **Remove the service token checks.** `isServiceToken` and `SERVICE_USER_ID` are removed from `@opencrvs/toolkit/authentication`. Delete the checks that use them; `auth: 'core'` replaces them.
-
-5. **Calls from country config to core.** A handler of a request from core no longer gets a token: `request.auth.artifacts.token` and `request.headers.authorization` are empty. If your handlers call core, for example to read locations or to call MOSIP, give country config a system client of its own: declare an integration with the scopes it needs and get a token with `POST /auth/token`. The template does this with `COUNTRY_CONFIG_CLIENT_ID` and `COUNTRY_CONFIG_CLIENT_SECRET`; see `src/api/core-api-token.ts`.
-
-6. **Check.** Run `npx @opencrvs/toolkit verify-endpoints` against your country config. The `/config/*` endpoints must now reject a request that core did not sign.
+4. **Check.** Start your country config and run `npx @opencrvs/toolkit verify-endpoints`. The `/config/*` endpoints must reject a request that core did not sign.
 
 [#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
 
@@ -499,6 +480,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 ### Improvements
 
 - Review auth_mode secret management for OpenCRVS helm chart [#14234](https://github.com/opencrvs/opencrvs-core/issues/14234)
+- The `opencrvs-addon` chart has a `tolerations` value. With it, an add-on can run on a node that has a taint, for example a node that is kept for one app.
 - Roles no longer need a `label`. Nothing read it: the client names roles with the `event.history.role` message in `client.csv`, keyed by role id. The data seeder no longer rejects a role without a `label`, and ignores one that is still there. Country configurations can delete `label` from each role in `src/api/roles/roles.ts`, and the `userRole.*` rows it pointed to in `countryconfig.csv`. A role id that `event.history.role` does not list is shown as "Unknown". [#13981](https://github.com/opencrvs/opencrvs-core/issues/13981)
 - Refresh workqueues faster after an action on a record: only the searches the action can change are fetched again, instead of every search cached in the session [#14013](https://github.com/opencrvs/opencrvs-core/pull/14013)
 - Open the form page directly when changing a value on the declaration review page, without a confirmation dialog [#13975](https://github.com/opencrvs/opencrvs-core/issues/13975)
@@ -524,6 +506,13 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - Removed the unused `POST /upload-vs-export` endpoint from the documents service. It accepted requests without authentication and stored the request body as a CSV file in the documents bucket. Its only caller was the nightly VS export job of the `scheduler` service, which was removed in 2.0.0, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload-vs-export` directly is affected. [#14549](https://github.com/opencrvs/opencrvs-core/pull/14549)
 
 ## 2.1.4
+
+### Bug fixes
+
+- The utilities image now includes `minio-client` and GNU `coreutils`. The S3 backup and restore jobs of the dependencies chart installed them with `apk` on every run, which fails without access to a package repository. [#14293](https://github.com/opencrvs/opencrvs-core/pull/14293)
+- Fix monitoring alerts that never fired or were never delivered: "Successful SSH login", backup and restore errors, and service errors. After upgrading, restart the `filebeat` DaemonSet and the `elastalert` Deployment. [#14343](https://github.com/opencrvs/opencrvs-core/pull/14343)
+- Fix ElastAlert notifications being blocked by the default-deny egress network policy. [#14343](https://github.com/opencrvs/opencrvs-core/pull/14343)
+
 
 ### Improvements
 
@@ -577,7 +566,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 A country configuration for 2.1 keeps its Metabase, Postgres and Elasticsearch scripts under `assets/`, and carries its own Tilt library in `tilt/`, checking the Helm charts out from opencrvs-core instead of cloning opencrvs-helm-charts. `npx @opencrvs/toolkit upgrade` brings an existing one to the same layout, and keeps it on yarn:
 
 - moves `infrastructure/metabase`, `infrastructure/postgres` and `infrastructure/deployment` to `assets/`, 3-way merging your changes with the template's, and replaces `Dockerfile.assets` with the template's. `infrastructure/postgres/on-deploy.sh` is not moved: the chart runs its own. Files with conflicts are left unstaged, with conflict markers;
-- replaces `Tiltfile` and `tilt/` with the template's, keeping your `countryconfig_image_name`. Your own Helm values go in `tilt/helm/`, which later upgrades leave alone.
+- replaces `Tiltfile` and `tilt/` with the template's, keeping your `countryconfig_image_name`. Your own Helm values go in `tilt/helm/` and your own Tilt customisation in `tilt/custom.tilt`, which later upgrades leave alone.
 
 With `--docker-swarm`, `infrastructure/` stays put and `assets/` gets a copy. Afterwards review `git diff` for local changes to the replaced files, and delete whatever is left in `infrastructure/` once you no longer need it.
 

@@ -33,10 +33,20 @@ import { withCoreSignature } from '@opencrvs/commons/request-signing'
 import { env } from '@events/environment'
 import { getCoreSigningKey } from '@events/request-signing'
 
-/** Reads a configuration endpoint of country config, signed as core. */
-async function fetchConfig(path: string) {
+/**
+ * Reads a configuration endpoint of country config, signed as core.
+ * `timeout` is in milliseconds. If it is not given, the request has no time
+ * limit.
+ */
+export async function fetchConfig(
+  path: string,
+  { timeout }: { timeout?: number } = {}
+) {
   const url = new URL(path, env.COUNTRY_CONFIG_URL)
-  return fetch(url, withCoreSignature(getCoreSigningKey(), url))
+  return fetch(url, {
+    ...withCoreSignature(getCoreSigningKey(), url),
+    timeout
+  })
 }
 
 /**

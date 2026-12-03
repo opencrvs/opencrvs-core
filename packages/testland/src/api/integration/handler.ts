@@ -47,7 +47,7 @@ interface IntegrationConfig {
  * already holds. See `IntegrationConfig` above for what happens when they are
  * omitted.
  */
-const INTEGRATIONS: IntegrationConfig[] = [
+export const INTEGRATIONS: IntegrationConfig[] = [
   {
     name: 'MOSIP',
     scopes: [
@@ -173,9 +173,8 @@ export async function systemReadyHandler(
   request: Hapi.Request,
   h: Hapi.ResponseToolkit
 ) {
-  // Unreachable while INTEGRATIONS is non-empty, kept so this file stays a
-  // one-entry diff against packages/countryconfig-template, where the list
-  // ships empty and events need not be reachable at all.
+  // Unreachable while INTEGRATIONS is non-empty. A configuration that
+  // removes every integration then does not need events to be reachable.
   if (INTEGRATIONS.length === 0) {
     return h.response().code(200)
   }
