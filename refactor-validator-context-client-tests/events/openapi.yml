@@ -639,14 +639,8 @@ paths:
                 declaration:
                   default: {}
                   type: object
-                  propertyNames:
-                    type: string
-                  additionalProperties:
-                    description: Value that matches exactly one of the possible schema types
-                      (TextValue, DateValue, DateRangeFieldValue). The best
-                      matching schema is chosen by priority.
-                  description: Record of field-level changes made by an action. Supports partial
-                    updates and nullable values.
+                  properties: {}
+                  additionalProperties: false
                 annotation:
                   type: object
                   propertyNames:
@@ -1832,6 +1826,11 @@ paths:
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         - type: "null"
+                    source:
+                      type: string
+                      enum:
+                        - api
+                        - config
                   required:
                     - id
                     - name
@@ -1839,6 +1838,7 @@ paths:
                     - status
                     - createdAt
                     - createdBy
+                    - source
                   additionalProperties: false
         "400": *a1
         "401": *a2
@@ -1892,10 +1892,8 @@ paths:
                     type: object
                     properties:
                       data:
-                        type: object
-                        properties:
-                          json:
-                            type: string
+                        type: string
+                        description: Path of the uploaded file
 components:
   schemas:
     QueryType:
