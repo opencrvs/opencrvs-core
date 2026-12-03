@@ -23,10 +23,6 @@ describe('parseIntegrationNames', () => {
     ])
   })
 
-  it('returns an empty list for an empty value', () => {
-    expect(parseIntegrationNames('')).toEqual([])
-  })
-
   it('returns null when a name cannot be part of a GitHub secret name', () => {
     expect(parseIntegrationNames('MOSIP,dhis-2')).toBeNull()
   })

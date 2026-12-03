@@ -12,6 +12,9 @@ import { randomBytes } from 'crypto'
 
 const INTEGRATION_NAME = /^[A-Z0-9_]+$/
 
+/** Country config calls core with this integration, so every deployment needs it */
+export const COUNTRY_CONFIG_INTEGRATION = 'COUNTRYCONFIG'
+
 /**
  * Returns `null` when a name has characters other than A-Z, 0-9 and `_`,
  * because each name becomes part of a GitHub secret name.

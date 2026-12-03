@@ -50,6 +50,7 @@ import {
 import { derivedVariables } from './derived-variables'
 import { generateLongPassword, findExistingValue } from './utils'
 import {
+  COUNTRY_CONFIG_INTEGRATION,
   generateIntegrationSecret,
   getIntegrationSecretNames,
   parseIntegrationNames
@@ -964,14 +965,21 @@ export async function runSetupEnvironment() {
   const integrationNames =
     parseIntegrationNames(
       await input({
-        message: `${kleur.cyan('INTEGRATION_NAMES')}: Which integrations does the country configuration declare in GET /config/integrations? Write the names with commas between them, for example MOSIP,DHIS2. Leave it empty if there are none.`,
+        message: `${kleur.cyan('INTEGRATION_NAMES')}: Which integrations does the country configuration declare in GET /config/integrations? Write the names with commas between them, for example COUNTRYCONFIG,MOSIP. COUNTRYCONFIG is required, because country config calls core with it.`,
         default:
           process.env.INTEGRATION_NAMES ??
           existingIntegrationNames?.value ??
-          '',
-        validate: (value: string) =>
-          parseIntegrationNames(value) !== null ||
-          'Use only capital letters, digits and underscores in each name, for example MOSIP or DHIS2.'
+          COUNTRY_CONFIG_INTEGRATION,
+        validate: (value: string) => {
+          const names = parseIntegrationNames(value)
+          if (names === null) {
+            return 'Use only capital letters, digits and underscores in each name, for example MOSIP or DHIS2.'
+          }
+          return (
+            names.includes(COUNTRY_CONFIG_INTEGRATION) ||
+            `Add ${COUNTRY_CONFIG_INTEGRATION}. Country config calls core with it.`
+          )
+        }
       })
     ) ?? []
 
@@ -1071,21 +1079,12 @@ export async function runSetupEnvironment() {
     name: 'INTEGRATION_NAMES',
     type: 'VARIABLE' as const,
     didExist: existingIntegrationNames,
-    // Store an empty list only to clear a list that was set before
-    value:
-      integrationNames.length > 0 || existingIntegrationNames
-        ? integrationNames.join(',')
-        : null,
+    value: integrationNames.join(','),
     scope: 'ENVIRONMENT' as const
   })
   for (const integrationName of integrationNames) {
     const { clientId, clientSecret } =
       getIntegrationSecretNames(integrationName)
-    // COUNTRYCONFIG_INTEGRATION_CLIENT_* still has its own entries below. The
-    // cleanup removes them and this check, and the loop then makes them.
-    if (ALL_QUESTIONS.some(({ name }) => name === clientId)) {
-      continue
-    }
     // GitHub never returns the value of a secret, so keep the existing values
     // and make values only for a new integration
     for (const [secretName, newValue] of [
@@ -1236,40 +1235,6 @@ export async function runSetupEnvironment() {
       ),
       value: findExistingOrDefine(
         'POSTGRES_PASSWORD',
-        'SECRET',
-        'ENVIRONMENT',
-        generateLongPassword()
-      ),
-      scope: 'ENVIRONMENT' as const
-    },
-    {
-      name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
-      type: 'SECRET' as const,
-      didExist: findExistingValue(
-        'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
-        'SECRET',
-        'ENVIRONMENT',
-        existingValues
-      ),
-      value: findExistingOrDefine(
-        'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
-        'SECRET',
-        'ENVIRONMENT',
-        randomUUID()
-      ),
-      scope: 'ENVIRONMENT' as const
-    },
-    {
-      name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
-      type: 'SECRET' as const,
-      didExist: findExistingValue(
-        'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
-        'SECRET',
-        'ENVIRONMENT',
-        existingValues
-      ),
-      value: findExistingOrDefine(
-        'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
         'SECRET',
         'ENVIRONMENT',
         generateLongPassword()
