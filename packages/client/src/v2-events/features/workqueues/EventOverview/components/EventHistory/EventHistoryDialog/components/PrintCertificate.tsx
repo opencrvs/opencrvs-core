@@ -20,7 +20,7 @@ import {
   getPrintCertificatePages,
   getCurrentEventState,
   isFieldDisplayedOnReview,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import {
@@ -40,11 +40,11 @@ const verifiedMessage = {
 export function PrintCertificate({
   event,
   action,
-  validatorContext
+  conditionalContext
 }: {
   event: EventDocument
   action: PrintCertificateAction
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
 }) {
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const formPages = getPrintCertificatePages(eventConfiguration)
@@ -55,7 +55,10 @@ export function PrintCertificate({
   // These are form values, so their locations resolve at the record's form
   // anchor (date of event, falling back to creation) — not the action date.
   const anchor = recordAnchorDate(eventIndex)
-  const annotation = deepMerge(eventIndex.declaration, action.annotation ?? {})
+  const declarationWithAnnotation = deepMerge(
+    eventIndex.declaration,
+    action.annotation ?? {}
+  )
   const templateId = action.content?.templateId
   const certTemplateFieldConfig = useCertificateTemplateSelectorFieldConfig(
     event.type,
@@ -74,15 +77,21 @@ export function PrintCertificate({
 
   const content = formPages.flatMap((page) => {
     const fields = page.fields
-      .filter((f) => isFieldDisplayedOnReview(f, annotation, validatorContext))
-      .filter((f) => !isEmptyValue(f, annotation[f.id]))
+      .filter((f) =>
+        isFieldDisplayedOnReview(
+          f,
+          { declaration: declarationWithAnnotation },
+          conditionalContext
+        )
+      )
+      .filter((f) => !isEmptyValue(f, declarationWithAnnotation[f.id]))
       .map((field) => {
         const valueDisplay = (
           <Output
             anchor={anchor}
             eventConfig={eventConfiguration}
             field={field}
-            value={annotation[field.id]}
+            value={declarationWithAnnotation[field.id]}
           />
         )
 
@@ -104,7 +113,7 @@ export function PrintCertificate({
             defaultValue: false,
             required: true
           }}
-          value={annotation[page.id]}
+          value={declarationWithAnnotation[page.id]}
         />
       )
 

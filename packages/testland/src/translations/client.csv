@@ -18,6 +18,8 @@ advancedSearch.form.childDetails,The title of Child details accordion,Child deta
 advancedSearch.form.deceasedDetails,The title of Deceased details accordion,Deceased details,information du défunt
 advancedSearch.form.eventDetails,The title of event details accordion,Event details,Détails de l'évènement
 advancedSearch.form.fatherDetails,The title of Father details accordion,Father details,Information du père
+advancedSearch.form.fatherFirstname,Label of the search field for the first name of the father,Father's first name,Prénom du père
+advancedSearch.form.fatherSurname,Label of the search field for the surname of the father,Father's surname,Nom de famille du père
 advancedSearch.form.informantDetails,The title informant details form,Informant details,information de l'informateur
 advancedSearch.form.motherDetails,The title of Mother details accordion,Mother details,Information de la mère
 advancedSearch.form.recordStatusAny,Option for form field: status of record,Any status,Tout statut
@@ -1003,6 +1005,7 @@ review.signature.open,Label for button that opens the signature input,Sign,Signe
 saveAndExit.desc.saveDeclarationConfirm,Description for save declaration confirmation modal,All inputted data will be kept secure for future editing. Are you ready to save any changes to this declaration form?,Toutes les données saisies seront conservées en toute sécurité pour de futures modifications. Êtes-vous prêt à enregistrer les modifications apportées à ce formulaire de déclaration?
 saveAndExit.title.saveDeclarationConfirm,Title for save declaration confirmation modal,Save & exit?,Enregistrer et quitter?
 search.advancedSearch.result.title,Advanced search result title,Search results ({count}),résultat de la recherche pour ({count})
+search.criteria.noLongerApply,"Shown when values in a search link no longer fit their field, e.g. after the field changed, and were left out of the search",Some search criteria no longer apply,Certains critères de recherche ne s'appliquent plus
 search.noRecord,The no record text,"No records {slug, select, draft {in drafts} outbox {require processing} other {{title}}}","Aucun enregistrement {slug, select, draft {dans brouillons} outbox {à traiter} other {{title}}}"
 search.noResult,The no result text,No result,Pas de résultats”
 search.noResultFor,The no result text,No results for ”{param}”,Aucun résultat pour “{param}”

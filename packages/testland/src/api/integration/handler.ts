@@ -13,6 +13,8 @@ import fetch from 'node-fetch'
 import { encodeScope, Scope } from '@opencrvs/toolkit/scopes'
 import { logger } from '@countryconfig/logger'
 import {
+  COUNTRY_CONFIG_CLIENT_ID,
+  COUNTRY_CONFIG_CLIENT_SECRET,
   MOSIP_INTEGRATION_CLIENT_ID,
   MOSIP_INTEGRATION_CLIENT_SECRET,
   EVENTS_URL
@@ -55,6 +57,14 @@ const INTEGRATIONS: IntegrationConfig[] = [
     ],
     clientId: MOSIP_INTEGRATION_CLIENT_ID,
     clientSecret: MOSIP_INTEGRATION_CLIENT_SECRET
+  },
+  // Country config's own client, for its calls to core: core's requests to
+  // country config are signed and carry no token it could reuse.
+  {
+    name: 'Testland',
+    scopes: [{ type: 'organisation.read-locations' }],
+    clientId: COUNTRY_CONFIG_CLIENT_ID,
+    clientSecret: COUNTRY_CONFIG_CLIENT_SECRET
   }
 ]
 
@@ -163,9 +173,8 @@ export async function systemReadyHandler(
   request: Hapi.Request,
   h: Hapi.ResponseToolkit
 ) {
-  // Unreachable while INTEGRATIONS is non-empty, kept so this file stays a
-  // one-entry diff against packages/countryconfig-template, where the list
-  // ships empty and events need not be reachable at all.
+  // Unreachable while INTEGRATIONS is non-empty. A configuration that
+  // removes every integration then does not need events to be reachable.
   if (INTEGRATIONS.length === 0) {
     return h.response().code(200)
   }

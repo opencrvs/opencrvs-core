@@ -19,7 +19,6 @@ import {
   waitFor
 } from 'storybook/test'
 import React from 'react'
-import superjson from 'superjson'
 import { noop } from 'lodash'
 import {
   AddressFieldValue,
@@ -31,6 +30,7 @@ import {
   FieldType,
   DocumentPath,
   generateTranslationConfig,
+  never,
   TENNIS_CLUB_DECLARATION_FORM,
   tennisClubMembershipEvent,
   toPlainDate,
@@ -105,8 +105,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 export const ReviewWithoutChanges: Story = {
@@ -160,6 +159,7 @@ export const ReviewWithValidationErrors: Story = {
         <Review.ActionModal.Reject
           attachmentPath={eventAttachmentPath(storybookEventId)}
           close={close}
+          event={tennisClubMembershipEventDocument}
           eventConfiguration={tennisClubMembershipEvent}
         />
       ))
@@ -415,6 +415,107 @@ export const AccordionCollapsedWhenNoRequiredFieldsAndNoValues: Story = {
   }
 }
 
+/**
+ * Mirrors a household member page: nothing required, a checkbox kept off the
+ * review page and a field it reveals.
+ */
+const memberPageForm = defineDeclarationForm({
+  label: {
+    id: 'accordion.test.member.form.label',
+    defaultMessage: 'Accordion test form with a member page',
+    description: ''
+  },
+  pages: [
+    {
+      id: 'member',
+      title: {
+        id: 'accordion.test.member.title',
+        defaultMessage: 'Member',
+        description: ''
+      },
+      fields: [
+        {
+          id: 'member.name',
+          type: FieldType.NAME,
+          required: false,
+          label: {
+            id: 'accordion.test.member.name.label',
+            defaultMessage: 'Member name',
+            description: ''
+          }
+        },
+        {
+          id: 'member.exactDateUnknown',
+          type: FieldType.CHECKBOX,
+          required: false,
+          conditionals: [
+            {
+              type: ConditionalType.DISPLAY_ON_REVIEW,
+              conditional: never()
+            }
+          ],
+          label: {
+            id: 'accordion.test.member.exactDateUnknown.label',
+            defaultMessage: 'Exact date unknown',
+            description: ''
+          }
+        },
+        {
+          id: 'member.age',
+          type: FieldType.NUMBER,
+          required: false,
+          conditionals: [
+            {
+              type: ConditionalType.SHOW,
+              conditional: field('member.exactDateUnknown').isEqualTo(true)
+            }
+          ],
+          label: {
+            id: 'accordion.test.member.age.label',
+            defaultMessage: 'Age',
+            description: ''
+          }
+        }
+      ]
+    }
+  ]
+})
+
+export const AccordionCollapsedWhenPageWasCleared: Story = {
+  name: 'Accordion: collapsed when a cleared page leaves only empty or hidden values',
+  args: {
+    form: {
+      'member.name': { firstname: '', surname: '' },
+      'member.exactDateUnknown': false,
+      'member.age': 34
+    },
+    formConfig: memberPageForm,
+    title: 'Accordion collapse test - cleared page'
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Show')).toBeInTheDocument()
+    await expect(canvas.queryByText('Hide')).not.toBeInTheDocument()
+  }
+}
+
+export const AccordionExpandedWhenMemberHasAValue: Story = {
+  name: 'Accordion: expanded when a member field shown on review has a value',
+  args: {
+    form: {
+      'member.name': { firstname: '', surname: 'Lovelace' },
+      'member.exactDateUnknown': false
+    },
+    formConfig: memberPageForm,
+    title: 'Accordion expand test - member with a value'
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Hide')).toBeInTheDocument()
+    await expect(canvas.queryByText('Show')).not.toBeInTheDocument()
+  }
+}
+
 const annotationTextField: FieldConfig = {
   id: 'annotation.comment',
   type: FieldType.TEXT,
@@ -502,12 +603,12 @@ export const ReviewDuringCreateNoAnnotationFields: Story = {
             anchor={toPlainDate('2025-01-01')}
             annotation={{}}
             attachmentPath={eventAttachmentPath(storybookEventId)}
+            conditionalContext={getTestValidatorContext()}
             form={mockDeclaration}
             formConfig={TENNIS_CLUB_DECLARATION_FORM}
             readonlyMode={false}
             reviewFields={[reviewCommentField, reviewSignatureField]}
             title="Member declaration for John Doe"
-            validatorContext={getTestValidatorContext()}
             onAnnotationChange={noop}
             onEdit={noop}
           />
@@ -639,6 +740,7 @@ export const AcceptModalWithFormFields: Story = {
           onConfirm: generateTranslationConfig('Confirm')
         }}
         declaration={{}}
+        event={tennisClubMembershipEventDocument}
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[modalCommentsField, modalCategoryField]}
@@ -718,6 +820,7 @@ export const AcceptModalWithRequiredField: Story = {
           onConfirm: generateTranslationConfig('Confirm')
         }}
         declaration={{}}
+        event={tennisClubMembershipEventDocument}
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[acceptModalRequiredField]}
@@ -767,6 +870,7 @@ export const RejectModalWithFormFields: Story = {
       <Review.ActionModal.Reject
         attachmentPath={eventAttachmentPath(storybookEventId)}
         close={rejectModalWithFormFieldsClose}
+        event={tennisClubMembershipEventDocument}
         eventConfiguration={tennisClubMembershipEvent}
         fields={[modalCommentsField, modalCategoryField]}
       />

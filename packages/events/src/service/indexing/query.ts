@@ -62,7 +62,8 @@ function dateClauseToElasticQuery(
 
 /**
  * Generates an Elasticsearch query to search within `document.declaration`
- * using the provided search payload.
+ * using the provided search payload. Each field is read from the first of
+ * `eventConfigs` that has it, so pass the versions of an event in lookup order.
  */
 function generateQuery(
   event: QueryInputType,
@@ -357,6 +358,12 @@ export function withJurisdictionFilters({
   query: estypes.QueryDslQueryContainer
   scopesV2: ResolvedRecordScopeV2[]
 }): estypes.QueryDslQueryContainer {
+  // With no scopes, the caller has access to no records. Without this check,
+  // the code below returns the query with no jurisdiction filter.
+  if (!scopesV2.length) {
+    return { bool: { must_not: { match_all: {} } } }
+  }
+
   const scopeQueries = scopesV2
     .map((scope) => {
       const must: estypes.QueryDslQueryContainer[] = []

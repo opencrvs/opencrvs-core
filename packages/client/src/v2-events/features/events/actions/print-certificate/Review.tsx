@@ -48,6 +48,7 @@ import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents
 import { useModal } from '@client/v2-events/hooks/useModal'
 import { FormLayout } from '@client/v2-events/layouts'
 import { usePrintableCertificate } from '@client/v2-events/hooks/usePrintableCertificate'
+import { useCertificateFonts } from '@client/v2-events/hooks/useCertificateFonts'
 import { useAppConfig } from '@client/v2-events/hooks/useAppConfig'
 import { useUsers } from '@client/v2-events/hooks/useUsers'
 import { useLocations } from '@client/v2-events/hooks/useLocations'
@@ -58,7 +59,7 @@ import { useEventConfigurationForRecord } from '@client/v2-events/features/event
 import { useOnlineStatus } from '@client/utils'
 import { getUserDetails } from '@client/profile/profileSelectors'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { useAdministrativeAreas } from '../../../../hooks/useAdministrativeAreas'
 
 const CertificateContainer = styled.div`
@@ -173,7 +174,10 @@ export function Review() {
   const fullEvent = getEvent.useGetEventFromCache(eventId)
   const { eventConfiguration } = useEventConfigurationForRecord(fullEvent)
   const fullEventIndex = getCurrentEventState(fullEvent, eventConfiguration)
-  const validatorContext = useValidatorContext(fullEvent)
+  const conditionalContext = useActionFormConditionalContext(
+    fullEvent,
+    eventConfiguration
+  )
 
   const userIds = getUserIdsFromActions(getAcceptedActions(fullEvent))
 
@@ -235,6 +239,9 @@ export function Review() {
     certificateConfig,
     language
   })
+
+  const fontsLoaded = useCertificateFonts(certificateConfig?.fonts)
+
   /**
    * If there are validation errors in the form, redirect to the
    * print certificate form page, since the user should not be able to
@@ -243,7 +250,8 @@ export function Review() {
   const validationErrorExist = validationErrorsInActionFormExist({
     formConfig,
     form: annotation,
-    context: validatorContext
+    annotates: fullEventIndex.declaration,
+    conditionalContext
   })
 
   if (validationErrorExist) {
@@ -259,7 +267,8 @@ export function Review() {
     )
   }
 
-  if (!svgCode) {
+  // Wait until the certificate is generated and the fonts are loaded before showing the review page.
+  if (!svgCode || !fontsLoaded) {
     return <Spinner id="review-certificate-loading" />
   }
 

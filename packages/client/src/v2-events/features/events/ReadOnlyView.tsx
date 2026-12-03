@@ -9,7 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import React, { useEffect, useMemo } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   useTypedParams,
@@ -41,7 +41,7 @@ import { Review as ReviewComponent } from '@client/v2-events/features/events/com
 import { useIntlFormatMessageWithFlattenedParams } from '@client/v2-events/messages/utils'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
 import { useDrafts } from '@client/v2-events/features/drafts/useDrafts'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { recordAnchorDate } from '@client/v2-events/utils'
 import { useAuthentication } from '@client/utils/userUtils'
 import { useOnlineStatus } from '@client/utils'
@@ -72,7 +72,6 @@ const OfflineMessageWrapper = styled.div`
 function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
   const events = useEvents()
   const event = events.getEvent.useGetOrDownloadEvent(eventId)
-  const validatorContext = useValidatorContext(event)
 
   const maybeAuth = useAuthentication()
   const authentication = getOrThrow(
@@ -84,6 +83,10 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
   const draft = useRemoteDraftByEventId(event.id)
   const { eventConfiguration: configuration } =
     useEventConfigurationForRecord(event)
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    configuration
+  )
 
   const eventStateWithDraft = useMemo(() => {
     const eventState = getCurrentEventState(event, configuration)
@@ -113,16 +116,19 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
     return Object.keys(cleaned).length > 0 ? cleaned : undefined
   }, [event, draft])
 
+  // A new event object or assignment status must not remove the files. Only leaving the record does.
+  const latestRef = useRef({ event, assignmentStatus })
+  latestRef.current = { event, assignmentStatus }
+
   useEffect(() => {
     return () => {
-      if (assignmentStatus === AssignmentStatus.ASSIGNED_TO_SELF) {
+      const latest = latestRef.current
+      if (latest.assignmentStatus === AssignmentStatus.ASSIGNED_TO_SELF) {
         return
       }
-      void (async () => {
-        await removeCachedFiles(event)
-      })()
+      void removeCachedFiles(latest.event)
     }
-  }, [event, assignmentStatus])
+  }, [event.id])
 
   const actionConfiguration = configuration.actions.find(
     (a) => a.type === ActionType.READ
@@ -139,11 +145,11 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
       anchor={recordAnchorDate(eventStateWithDraft)}
       annotation={annotation}
       attachmentPath={eventAttachmentPath(eventId)}
+      conditionalContext={conditionalContext}
       form={eventStateWithDraft.declaration}
       formConfig={formConfig}
       reviewFields={fields}
       title={formatMessage(title, eventStateWithDraft.declaration)}
-      validatorContext={validatorContext}
       onEdit={noop}
     />
   )

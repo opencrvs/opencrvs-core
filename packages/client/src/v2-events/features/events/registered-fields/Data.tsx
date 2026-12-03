@@ -13,6 +13,7 @@ import { IntlShape, useIntl } from 'react-intl'
 import styled from 'styled-components'
 import { get, isEqual } from 'lodash'
 import {
+  FormConditionalContext,
   EventState,
   FieldProps,
   FieldType,
@@ -30,7 +31,6 @@ import {
 } from '@opencrvs/commons/client'
 import { List } from '@opencrvs/components'
 import { Output } from '@client/v2-events/features/events/components/Output'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
 import { makeFormikFieldIdOpenCRVSCompatible } from '@client/v2-events/components/forms/utils'
 import { parseFieldReferenceToValue } from '@client/v2-events/components/forms/FormFieldGenerator/utils'
 
@@ -116,15 +116,16 @@ function DataInput({
   label,
   formData,
   allKnownFields,
+  conditionalContext,
   onChange,
   id
 }: FieldProps<'DATA'> & {
   formData: EventState
   allKnownFields: FieldConfig[]
+  conditionalContext: FormConditionalContext
   onChange: (value: DataFieldValue) => void
 }) {
   const intl = useIntl()
-  const validatorContext = useValidatorContext()
   const { subtitle, data } = configuration
   const title = label.defaultMessage ? intl.formatMessage(label) : ''
 
@@ -139,7 +140,7 @@ function DataInput({
           )
         }
         const visibleConfigs = configs.filter((f) =>
-          isFieldVisible(f, formData, validatorContext)
+          isFieldVisible(f, { declaration: formData }, conditionalContext)
         )
 
         // We don't want to display fields that are conditionally hidden in the original form configuration

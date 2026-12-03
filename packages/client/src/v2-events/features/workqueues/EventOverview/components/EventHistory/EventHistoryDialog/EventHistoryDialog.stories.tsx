@@ -105,7 +105,10 @@ const fullEvent = {
 const argbase = {
   userName: 'Jane Doe',
   fullEvent,
-  validatorContext: getTestValidatorContext(),
+  conditionalContext: getTestValidatorContext(undefined, {
+    event: fullEvent,
+    eventConfig: tennisClubMembershipEvent
+  }),
   action: {
     ...actionBase
   }
@@ -117,7 +120,10 @@ const meta: Meta<typeof EventHistoryDialog> = {
   args: {
     userName: 'Jane Doe',
     fullEvent,
-    validatorContext: getTestValidatorContext(),
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: fullEvent,
+      eventConfig: tennisClubMembershipEvent
+    }),
     isAwaitingConfirmation: false
   }
 }
@@ -289,6 +295,10 @@ export const RegisteredWithDialogFormValues: Story = {
     ...argbase,
     title: 'Registered',
     fullEvent: eventWithRegisterDialogFormAnnotation,
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: eventWithRegisterDialogFormAnnotation,
+      eventConfig: eventConfigurationWithRegisterForm
+    }),
     action: registerActionWithDialogFormAnnotation
   },
   parameters: {
