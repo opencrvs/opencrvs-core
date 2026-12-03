@@ -20,24 +20,31 @@ In opencrvs-core, each release line has one branch, `release/X.Y.x`. All the pat
 
 1. Verify `CHANGELOG.md` and `package.json` match the release version.
 2. Dispatch [`publish-toolkit-to-npm` workflow](https://github.com/opencrvs/opencrvs-core/actions/workflows/publish-toolkit-to-npm.yml) — `ref: release/X.Y.x`, `version: X.Y.Z`.
+   > On 1.9.x, skip steps 2–4. The 1.9.x workflow has no `version` input. It publishes `X.Y.Z` when you publish the release in step 11.
 3. Approve the run in the `npm-publish` environment (any `@opencrvs/developers` member).
 4. Verify the toolkit version is visible on npm.
 5. Bump `@opencrvs/toolkit` to `X.Y.Z` in `packages/countryconfig-template/package.json`.
    > ⚠️ Run `pnpm install` to update lockfile. Relies on the toolkit already being published to npm in section 2.
-6. Merge the version bump into `release/X.Y.x` through a PR.
-7. Tag the release on `release/X.Y.x`:
+6. On 2.0.x and newer, change the previous version to `vX.Y.Z` in the Helm charts:
+   - `version` and `appVersion` in each `charts/*/Chart.yaml`
+   - the image tags in `charts/opencrvs-services/values.yaml` and `charts/dependencies/values.yaml`
+   - `core_images_tag` in `packages/countryconfig-template/Tiltfile`, if the file has it
+
+   > ⚠️ If you skip this step, the Helm chart release fails on the tag, and the charts in the tag deploy the previous images.
+7. Merge the changes from steps 5 and 6 into `release/X.Y.x` through a PR.
+8. Tag the release on `release/X.Y.x`:
    ```bash
    git tag vX.Y.Z
    git push origin tag vX.Y.Z
    ```
-   > ⚠️ Tag as soon as step 6 is merged — from step 2 until this tag exists, `create-countryconfig@X.Y.Z` scaffolds from the previous release tag.
-8. The [`build-images-from-branch` pipeline](https://github.com/opencrvs/opencrvs-core/actions/workflows/build-images-from-branch.yml) triggers automatically. Ensure it succeeds.
-9. Verify the docker images published — compare sizes against the previous release with `compare-image-sizes.sh` (in the repo root) and report unusual increases:
+   > ⚠️ Tag as soon as step 7 is merged — from step 2 until this tag exists, `create-countryconfig@X.Y.Z` scaffolds from the previous release tag.
+9. The [`build-images-from-branch` pipeline](https://github.com/opencrvs/opencrvs-core/actions/workflows/build-images-from-branch.yml) triggers automatically. Ensure it succeeds.
+10. Verify the docker images published — compare sizes against the previous release with `compare-image-sizes.sh` (in the repo root) and report unusual increases:
    ```bash
    ./compare-image-sizes.sh v<previous> vX.Y.Z   # e.g. ./compare-image-sizes.sh v2.1.0 v2.2.0
    ```
    Requires `crane` and `jq`.
-10. Publish the draft release on GitHub [here](https://github.com/opencrvs/opencrvs-core/releases). This starts `init-release` for the next patch, X.Y.(Z+1).
+11. Publish the draft release on GitHub [here](https://github.com/opencrvs/opencrvs-core/releases). This starts `init-release` for the next patch, X.Y.(Z+1). Select "Set as the latest release" only for the newest release line.
 
 ## 3. infrastructure -repo
 
