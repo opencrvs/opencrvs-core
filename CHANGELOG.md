@@ -2,6 +2,10 @@
 
 ## 2.1.4
 
+### Security
+
+- Fixes a security vulnerability. Details will be published in a security advisory.
+
 ### Bug fixes
 
 - The utilities image now includes `minio-client` and GNU `coreutils`. The S3 backup and restore jobs of the dependencies chart installed them with `apk` on every run, which fails without access to a package repository. [#14293](https://github.com/opencrvs/opencrvs-core/pull/14293)
