@@ -4,7 +4,7 @@
 
 ### Security
 
-- Fixes a security vulnerability. Details will be published in a security advisory.
+- Fixes three security vulnerabilities. Details will be published in security advisories.
 
 ### Improvements
 
