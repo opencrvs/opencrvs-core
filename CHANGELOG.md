@@ -1,5 +1,7 @@
 # Changelog
 
+## 1.9.25
+
 ## 1.9.24
 
 ### Security
