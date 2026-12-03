@@ -8,6 +8,8 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+import { readFileSync } from 'fs'
+import * as jwt from 'jsonwebtoken'
 import { AuthServer } from '@auth/server'
 import { createProductionEnvironmentServer } from '@auth/tests/util'
 import {
@@ -157,6 +159,52 @@ describe('authenticate handler receives a request', () => {
         }
       })
       expect(refreshResponse.statusCode).toBe(401)
+    })
+  })
+
+  describe('password change', () => {
+    const issuedAt = Math.floor(Date.now() / 1000) - 60
+
+    function refreshWithPasswordChangedAt(changedAtInSeconds: number) {
+      fetch.mockResponseOnce(
+        JSON.stringify({ passwordChangedAt: changedAtInSeconds * 1000 })
+      )
+      const token = jwt.sign(
+        { scope: [], userType: 'user', iat: issuedAt },
+        readFileSync(process.env.CERT_PRIVATE_KEY_PATH!),
+        {
+          subject: '1',
+          algorithm: 'RS256',
+          expiresIn: 600,
+          audience: ['opencrvs:auth-user'],
+          issuer: 'opencrvs:auth-service'
+        }
+      )
+      return server.server.inject<{ token: string }>({
+        method: 'POST',
+        url: '/refreshToken',
+        payload: { token }
+      })
+    }
+
+    it('after the token was issued → 401', async () => {
+      const res = await refreshWithPasswordChangedAt(issuedAt + 1)
+
+      expect(res.statusCode).toBe(401)
+    })
+
+    it('later in the same second as the token was issued → 401', async () => {
+      // The token could come from just before the change, so it is refused.
+      const res = await refreshWithPasswordChangedAt(issuedAt + 0.8)
+
+      expect(res.statusCode).toBe(401)
+    })
+
+    it('before the token was issued → returns a new token', async () => {
+      const res = await refreshWithPasswordChangedAt(issuedAt - 1)
+
+      expect(res.statusCode).toBe(200)
+      expect(res.result!.token).toBeDefined()
     })
   })
 })

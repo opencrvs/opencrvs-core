@@ -23,6 +23,10 @@ import createUser from '@user-mgnt/features/createUser/handler'
 import getUser, {
   getUserRequestSchema
 } from '@user-mgnt/features/getUser/handler'
+import getPasswordChangedAtHandler, {
+  requestSchema as getPasswordChangedAtRequestSchema,
+  responseSchema as getPasswordChangedAtResponseSchema
+} from '@user-mgnt/features/getPasswordChangedAt/handler'
 import getUserMobile, {
   requestSchema as userIdSchema,
   responseSchema as resMobileSchema
@@ -124,6 +128,22 @@ export const getRoutes = () => {
         auth: false,
         tags: ['api'],
         description: 'Health check endpoint'
+      }
+    },
+    {
+      method: 'POST',
+      path: '/getPasswordChangedAt',
+      handler: getPasswordChangedAtHandler,
+      options: {
+        auth: false,
+        tags: ['api'],
+        description: 'Returns when the password of the user last changed',
+        validate: {
+          payload: getPasswordChangedAtRequestSchema
+        },
+        response: {
+          schema: getPasswordChangedAtResponseSchema
+        }
       }
     },
     {

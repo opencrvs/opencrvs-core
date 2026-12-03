@@ -20,13 +20,17 @@ import * as mockingoose from 'mockingoose'
 
 const fetch = fetchMock as fetchMock.FetchMock
 
-const createToken = (subject: string) =>
-  jwt.sign({ scope: [SCOPES.USER_UPDATE] }, readFileSync('./test/cert.key'), {
-    subject,
-    algorithm: 'RS256',
-    issuer: 'opencrvs:auth-service',
-    audience: 'opencrvs:user-mgnt-user'
-  })
+const createToken = (subject: string, iat?: number) =>
+  jwt.sign(
+    { scope: [SCOPES.USER_UPDATE], ...(iat !== undefined && { iat }) },
+    readFileSync('./test/cert.key'),
+    {
+      subject,
+      algorithm: 'RS256',
+      issuer: 'opencrvs:auth-service',
+      audience: 'opencrvs:user-mgnt-user'
+    }
+  )
 
 const token = createToken('5d10885374be318fa7689f0b')
 
@@ -107,6 +111,71 @@ describe('activateUser handler', () => {
     )
     // The victim's credentials were never touched
     expect(updateSpy).not.toHaveBeenCalled()
+  })
+  it('returns 401 when the token was issued before the password reset', async () => {
+    const logSpy = jest.spyOn(logger, 'error')
+    // The token is issued now, and the reset happens one minute later.
+    mockingoose(User).toReturn(
+      { ...mockUser, passwordChangedAt: Date.now() + 60_000 },
+      'findOne'
+    )
+    mockingoose(User).toReturn({}, 'update')
+    const updateSpy = jest.spyOn(User, 'update')
+
+    const res = await server.server.inject({
+      method: 'POST',
+      url: '/activateUser',
+      payload: activatePayload,
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
+
+    expect(res.statusCode).toBe(401)
+    expect(logSpy).toHaveBeenLastCalledWith(
+      'Token was issued before the last password change for user: 5d10885374be318fa7689f0b'
+    )
+    expect(updateSpy).not.toHaveBeenCalled()
+  })
+  it('returns 401 when the token was issued earlier in the same second as the reset', async () => {
+    // The token could come from just before the reset, so it is refused.
+    const issuedAt = Math.floor(Date.now() / 1000) - 60
+    mockingoose(User).toReturn(
+      { ...mockUser, passwordChangedAt: issuedAt * 1000 + 800 },
+      'findOne'
+    )
+    mockingoose(User).toReturn({}, 'update')
+    const updateSpy = jest.spyOn(User, 'update')
+
+    const res = await server.server.inject({
+      method: 'POST',
+      url: '/activateUser',
+      payload: activatePayload,
+      headers: {
+        Authorization: `Bearer ${createToken(mockUser._id, issuedAt)}`
+      }
+    })
+
+    expect(res.statusCode).toBe(401)
+    expect(updateSpy).not.toHaveBeenCalled()
+  })
+  it('activates the user when the token was issued after the password reset', async () => {
+    mockingoose(User).toReturn(
+      { ...mockUser, passwordChangedAt: Date.now() - 60_000 },
+      'findOne'
+    )
+    mockingoose(User).toReturn({}, 'update')
+
+    const res = await server.server.inject({
+      method: 'POST',
+      url: '/activateUser',
+      payload: activatePayload,
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
+
+    expect(res.statusCode).toBe(201)
   })
   it('returns 401 for invalid user', async () => {
     const logSpy = jest.spyOn(logger, 'error')
