@@ -70,12 +70,6 @@ export type ConfirmedActionInput = DistributiveOmit<
   'declaration'
 > & { declaration: ActionUpdate }
 
-/** An action input that the service stores. The country config can add a declaration to any action. */
-export type ConfirmedActionInput = DistributiveOmit<
-  ActionInputWithType,
-  'declaration'
-> & { declaration: ActionUpdate }
-
 export class EventNotFoundError extends TRPCError {
   constructor(id: string) {
     super({
