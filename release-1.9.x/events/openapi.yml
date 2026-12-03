@@ -846,7 +846,7 @@ paths:
                 - transactionId
                 - type
               default:
-                transactionId: 9530a71c-dbf1-4b87-94da-ad66c43c04a1
+                transactionId: 16a6f72f-3496-49dd-a74d-73d83cef7bca
                 type: birth
       responses:
         "200":
@@ -936,7 +936,7 @@ paths:
                 - transactionId
               default:
                 eventId: <event-id-here>
-                transactionId: d91957a5-e6d8-46d5-b13c-0b52ef63097d
+                transactionId: e582d4fe-5de1-4d14-bb69-0a0d872c34f4
                 declaration: {}
                 annotation: {}
                 type: NOTIFY
@@ -1168,10 +1168,8 @@ paths:
                   type: string
                 declaration:
                   type: object
-                  additionalProperties: {}
-                  description: Record of field-level changes made by an action. Supports partial
-                    updates and nullable values.
-                  default: *a6
+                  additionalProperties: false
+                  default: {}
                 annotation:
                   type: object
                   additionalProperties: {}
