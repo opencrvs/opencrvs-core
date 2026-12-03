@@ -10,7 +10,6 @@
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { expect, screen, userEvent, within } from 'storybook/test'
 import {
   ActionType,
@@ -21,6 +20,7 @@ import {
   generateEventConfig,
   generateEventDocument,
   generateTranslationConfig,
+  jsonTransformer,
   TestUserRole,
   toVersionedEventConfig
 } from '@opencrvs/commons/client'
@@ -93,7 +93,7 @@ const editedDeclaration = { 'applicant.name': EDITED_NAME }
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
   links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  transformer: { input: jsonTransformer, output: jsonTransformer }
 })
 
 const meta: Meta<typeof ReviewIndex> = {
