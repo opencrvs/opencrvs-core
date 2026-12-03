@@ -31,7 +31,8 @@ const appModulePath = require('app-module-path')
 appModulePath.addPath(path.join(__dirname, '../'))
 
 async function main() {
-  // The event configurations come from country config, which needs signed requests.
+  // The reindex reads the event configurations from country config and sends
+  // it the records for analytics. Both need requests that core signs.
   getCoreSigningKey()
   await ensureConnection()
 

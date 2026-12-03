@@ -10,7 +10,6 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { inject } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import {
   ActionStatus,
@@ -28,6 +27,7 @@ import {
   tennisClubMembershipEvent,
   versionedTennisClubMembershipEvent
 } from '@opencrvs/commons/fixtures'
+import { CoreRequestVerification } from '@opencrvs/commons/request-signing'
 import { setupTestCase } from '@events/tests/utils'
 import {
   getEventAliasName,
@@ -36,6 +36,7 @@ import {
   getOrCreateClient
 } from '@events/storage/elasticsearch'
 import { mswServer } from '@events/tests/msw'
+import { verifySignedByCore } from '@events/tests/request-signing'
 import { env } from '@events/environment'
 import { runReindex } from '@events/service/reindex'
 import {
@@ -379,25 +380,48 @@ test('reindex data is searchable via alias immediately after alias swap', async 
   )
 })
 
-test('runReindex sends no request other than reading the event configurations', async () => {
-  const requests: string[] = []
-  const onRequest = ({ request }: { request: Request }) => {
-    if (!request.url.includes(inject('ELASTICSEARCH_URI'))) {
-      requests.push(`${request.method} ${request.url}`)
-    }
-  }
-  mswServer.events.on('request:start', onRequest)
+test('runReindex sends each batch to country config signed by core and without a token', async () => {
+  const batches: EventDocument[][] = []
+  const verifications: CoreRequestVerification[] = []
+  const authorizations: (string | null)[] = []
+  mswServer.use(
+    http.post(`${env.COUNTRY_CONFIG_URL}/reindex`, async ({ request }) => {
+      verifications.push(await verifySignedByCore(request))
+      authorizations.push(request.headers.get('authorization'))
+      batches.push((await request.json()) as EventDocument[])
+      return HttpResponse.json({})
+    })
+  )
 
-  try {
-    await runReindex()
-  } finally {
-    mswServer.events.removeListener('request:start', onRequest)
-  }
+  await runReindex()
 
-  for (const request of requests) {
-    expect(request).toBe(`GET ${env.COUNTRY_CONFIG_URL}/config/events`)
-  }
+  expect(verifications).toEqual([{ valid: true, keyid: expect.any(String) }])
+  expect(authorizations).toEqual([null])
+  expect(batches.flat().map(({ trackingId }) => trackingId)).toEqual([
+    event.trackingId
+  ])
 })
+
+test('runReindex fails and keeps the live index when country config rejects a batch', async () => {
+  await runReindex()
+  const before = await getLiveAndTemporaryIndices()
+  mswServer.use(
+    http.post(
+      `${env.COUNTRY_CONFIG_URL}/reindex`,
+      () => new HttpResponse(null, { status: 500 })
+    )
+  )
+
+  await expect(runReindex()).rejects.toThrow(
+    'Country config did not accept the reindex batch: 500 Internal Server Error'
+  )
+
+  const after = await getLiveAndTemporaryIndices()
+  expect(after.liveIndex).toEqual(before.liveIndex)
+  expect(after.temporaryIndices).toHaveLength(0)
+  const [latest] = await getReindexingStatusHistory()
+  expect(latest.status).toBe('failed')
+}, 60_000)
 
 test('runReindex records completed status in reindexing_status index', async () => {
   await runReindex()

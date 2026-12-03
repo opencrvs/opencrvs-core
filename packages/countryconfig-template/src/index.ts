@@ -35,6 +35,7 @@ import {
   COUNTRY_CONFIG_PORT,
   AUTH_URL,
   DEFAULT_TIMEOUT,
+  GATEWAY_URL,
   THIRTY_MINUTES_IN_MILLISECONDS
 } from '@countryconfig/constants'
 import {
@@ -78,14 +79,20 @@ import {
 
 import { onRegisterHandler } from './api/registration'
 import { coreRequestAuth } from '@opencrvs/toolkit/request-signing'
+import { getCoreApiToken } from '@countryconfig/api/core-api-token'
 import { workqueueconfigHandler } from './api/workqueue/handler'
 import getUserNotificationRoutes from './config/routes/userNotificationRoutes'
 import {
+  importAdministrativeAreas,
   importEvent,
+  importEvents,
+  importLocations,
   syncLocationLevels,
   syncLocationStatistics
 } from './analytics/analytics'
 import { getClient } from './analytics/postgres'
+import { env } from './environment'
+import { createClient } from '@opencrvs/toolkit/api'
 import { Event } from './events/utils/types'
 
 export interface ITokenPayload {
@@ -457,6 +464,41 @@ export async function createServer() {
   })
 
   server.route({
+    method: 'POST',
+    path: '/reindex',
+    options: {
+      auth: 'core'
+    },
+    handler: async (req, h) => {
+      if (!env.ANALYTICS_DATABASE_URL) {
+        logger.warn(
+          'Skipping reindex, no ANALYTICS_DATABASE_URL environment variable set.'
+        )
+        return h.response().code(200)
+      }
+
+      const batch = req.payload as EventDocument[]
+      const client = getClient()
+
+      try {
+        await client.transaction().execute(async (trx) => {
+          await importEvents(batch, trx)
+        })
+
+        await syncLocations()
+
+        logger.info(`Reindexed batch of ${batch.length} events into analytics.`)
+
+        return h.response().code(200)
+      } catch (e) {
+        logger.error(e)
+
+        return h.response({ error: 'Unexpected error' }).code(500)
+      }
+    }
+  })
+
+  server.route({
     method: 'GET',
     path: '/config/events',
     handler: getEventsHandler,
@@ -609,6 +651,33 @@ export async function createServer() {
     }
     return h.continue
   })
+
+  let lastLocationSyncAt = 0
+  const ONE_HOUR_MS = 60 * 60 * 1000
+
+  async function syncLocations() {
+    const now = Date.now()
+    // Sync locations at most once per hour rather than every call
+    if (now - lastLocationSyncAt > ONE_HOUR_MS) {
+      let token: string
+      try {
+        token = await getCoreApiToken()
+      } catch (error) {
+        logger.warn(`Reindex: locations not synced. ${String(error)}`)
+        return
+      }
+      const url = new URL('events', GATEWAY_URL).toString()
+      const apiClient = createClient(url, `Bearer ${token}`)
+      const locations = await apiClient.locations.list.query()
+      const administrativeAreas =
+        await apiClient.administrativeAreas.list.query()
+
+      await importAdministrativeAreas(administrativeAreas)
+      await importLocations(locations)
+      lastLocationSyncAt = now
+      logger.info('Reindex: locations synced into analytics.')
+    }
+  }
 
   async function stop() {
     await server.stop()

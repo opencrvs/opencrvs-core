@@ -8,8 +8,12 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+import fetch from 'node-fetch'
 import { getUUID, logger, UUID } from '@opencrvs/commons'
 import { EventDocument, VersionedEventConfig } from '@opencrvs/commons/events'
+import { withCoreSignature } from '@opencrvs/commons/request-signing'
+import { env } from '@events/environment'
+import { getCoreSigningKey } from '@events/request-signing'
 
 import {
   getEventsByIdsInTrx,
@@ -36,6 +40,32 @@ import {
 const REINDEX_CONCURRENCY = 4
 
 const PROGRESS_WRITE_INTERVAL_MS = 2000
+
+/** Sends a batch of records to country config, which writes them to its analytics database. */
+async function reindexBatchToCountryConfig(
+  batch: EventDocument[]
+): Promise<void> {
+  const start = new Date()
+
+  const url = new URL('/reindex', env.COUNTRY_CONFIG_URL)
+  const response = await fetch(
+    url,
+    withCoreSignature(getCoreSigningKey(), url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(batch)
+    })
+  )
+  const batchId = batch[0]?.id ?? 'unknown'
+  logger.info(
+    `Batch ${batchId}: Reindex batch to country config took ${new Date().valueOf() - start.valueOf()} ms`
+  )
+  if (!response.ok) {
+    throw new Error(
+      `Country config did not accept the reindex batch: ${response.status} ${response.statusText}`
+    )
+  }
+}
 
 async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   let retries = 0
@@ -84,9 +114,12 @@ async function reindexSearch(
     const batchId = batch[0]?.id ?? 'unknown'
     logger.info(`Batch ${batchId}: ${batch.length} events to index`)
 
-    await withRetry(async () =>
-      indexEventsInBulk(batch, configurations, getTemporaryIndexOf)
-    )
+    await Promise.all([
+      withRetry(async () =>
+        indexEventsInBulk(batch, configurations, getTemporaryIndexOf)
+      ),
+      withRetry(async () => reindexBatchToCountryConfig(batch))
+    ])
 
     await onBatchProcessed?.(batch.length)
     logger.info(
@@ -96,7 +129,7 @@ async function reindexSearch(
 
   /*
    * Starts each batch without waiting for it, so the next batch can be read from
-   * Postgres while this one is written to Elasticsearch.
+   * Postgres while this one is written to Elasticsearch and country config.
    * Only blocks once REINDEX_CONCURRENCY batches are already in flight.
    */
   try {

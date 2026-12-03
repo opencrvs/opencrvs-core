@@ -121,6 +121,7 @@ OpenCRVS Core calls the following endpoints. You can run `npx @opencrvs/toolkit 
 - `POST /trigger/user/*`: one route per user notification, such as `/trigger/user/user-created`, `/trigger/user/reset-password` or `/trigger/user/2fa`, to be sent to users by SMS, email or another method
 - `GET /trigger/system/ready`: called by the events service on startup to register integrations
 - `POST /trigger/telemetry`: receives usage reports from the events service
+- `POST /reindex`: receives the records in batches when core rebuilds its search indices, to fill the analytics database
 
 **Other**
 

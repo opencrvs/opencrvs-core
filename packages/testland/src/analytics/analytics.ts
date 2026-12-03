@@ -238,6 +238,13 @@ async function upsertAnalyticsEventActions(
   return
 }
 
+export async function importEvents(events: EventDocument[], trx: Kysely<any>) {
+  if (events.length === 0) {
+    return
+  }
+  await upsertAnalyticsEventActions(events, trx)
+}
+
 export async function importEvent(event: EventDocument, trx: Kysely<any>) {
   const eventConfig = findEventConfig(event)
   if (!eventConfig) {
@@ -251,10 +258,6 @@ export async function importEvent(event: EventDocument, trx: Kysely<any>) {
   logger.info(`Event with id "${event.id}" logged into analytics`)
 }
 
-/*
- * Nothing calls this function now. Core no longer sends records to country config during a reindex.
- * It stays for the move to the analytics API: https://github.com/opencrvs/opencrvs-core/issues/14270
- */
 export async function importAdministrativeAreas(
   administrativeAreas: AdministrativeArea[]
 ) {
@@ -324,10 +327,6 @@ export function sortAdministrativeAreasByParentFirst(
   return result
 }
 
-/*
- * Nothing calls this function now. Core no longer sends records to country config during a reindex.
- * It stays for the move to the analytics API: https://github.com/opencrvs/opencrvs-core/issues/14270
- */
 export async function importLocations(locations: Location[]) {
   const client = getClient()
 

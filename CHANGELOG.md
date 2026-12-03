@@ -167,11 +167,12 @@ See [Upgrade guidance](#core-signs-its-requests-to-country-config-migrate-your-c
 - `GET /internal/service-token` is removed from auth, along with `isServiceToken` and `SERVICE_USER_ID` from `@opencrvs/toolkit/authentication`.
 - `triggerUserEventNotification` from `@opencrvs/toolkit/notification` takes the core `signingKey` instead of an `authHeader`.
 - Gateway's `GET /forms` is removed. Gateway's `GET /config` and `GET /publicConfig` read the application configuration and the certificates from events, and gateway no longer calls country config.
+- Core also signs the batches of records that it sends to `POST /reindex` on country config, and sends no token with them. `opencrvs upgrade` sets `auth: 'core'` on the `/reindex` route. A deployment no longer needs a proxy rule that blocks `/reindex`.
 
 [#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
 #### The Elasticsearch reindex runs as a job in the events image
 
-The reindex now runs in its own process with the same environment and secrets as the events service. It needs no token, and it does not send requests to country config, except to get the event configurations [#14242](https://github.com/opencrvs/opencrvs-core/issues/14242):
+The reindex now runs in its own process with the same environment and secrets as the events service. It needs no token. It gets the event configurations from country config, and it sends each batch of records to `POST /reindex` on country config for the analytics database. Core signs both requests [#14242](https://github.com/opencrvs/opencrvs-core/issues/14242):
 
 - **Kubernetes:** the `elasticsearch-reindex` Helm hook and the `on-db-restore-cronjob` run `pnpm reindex:prod` in the `ocrvs-events` image. They do not use the `ocrvs-utilities` image or `assets/elasticsearch/reindex.sh` any more. The hook runs when `elasticsearch.reindex_enabled` is `true`. If the reindex fails, the hook fails.
 - **Docker Swarm:** run the same command as a replicated job, with the network, secrets and environment of the events service:
@@ -185,12 +186,12 @@ The reindex now runs in its own process with the same environment and secrets as
 - **Local development:** `pnpm reindex` runs the reindex in-process.
 - Only one reindex can run at a time. A second reindex exits with an error and does not change the indices.
 - If a record cannot be indexed, the reindex fails with a non-zero exit code. Before, it skipped the record.
+- If country config does not accept a batch of records after 5 tries, the reindex fails.
 
 These items are removed:
 
 - `GET /internal/reindexing-token` on auth, and `POST /events/reindex` and `GET /events/reindex` on events.
 - The `record.reindex` scope. If a role holds it, the events service does not start. `opencrvs upgrade` removes it for you: the `remove-reindex-scope` codemod removes `record.reindex` from the roles in `src/api/roles/roles.ts`.
-- Core no longer sends records to `POST /reindex` on country config. If your country config uses this route to fill an analytics database, move to the analytics API ([#14270](https://github.com/opencrvs/opencrvs-core/issues/14270)). The countryconfig template removes the route.
 - If you changed `assets/elasticsearch/reindex.sh` or `.github/workflows/reindex.yml`, move your changes to the new job.
 
 #### `POST /auth/token` no longer accepts parameters in the query string
