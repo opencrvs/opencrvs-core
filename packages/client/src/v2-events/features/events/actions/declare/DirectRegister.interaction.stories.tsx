@@ -18,10 +18,12 @@ import {
   ConditionalType,
   event,
   EventConfig,
+  generateEventConfig,
   generateEventDocument,
+  generateTranslationConfig,
   getCurrentEventState,
   not,
-  tennisClubMembershipEvent
+  TENNIS_CLUB_MEMBERSHIP
 } from '@opencrvs/commons/client'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
@@ -41,24 +43,28 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
 })
 
 // Register is disabled once declared, so direct register (declare + register) must never be allowed
-const eventConfig = JSON.parse(
-  JSON.stringify({
-    ...tennisClubMembershipEvent,
-    actions: tennisClubMembershipEvent.actions.map((action) =>
-      action.type === ActionType.REGISTER
-        ? {
-            ...action,
-            conditionals: [
-              {
-                type: ConditionalType.ENABLE,
-                conditional: not(event.hasAction(ActionType.DECLARE))
-              }
-            ]
-          }
-        : action
-    )
-  })
-) as EventConfig
+// event.hasAction() returns the schema with chainable methods (withFields, minCount, ...).
+// The offline storage writes configs to IndexedDB, which cannot store functions, so drop them with a JSON round trip.
+const eventConfig: EventConfig = JSON.parse(
+  JSON.stringify(
+    generateEventConfig({
+      id: TENNIS_CLUB_MEMBERSHIP,
+      fields: [],
+      actions: [
+        {
+          type: ActionType.REGISTER,
+          label: generateTranslationConfig('Register'),
+          conditionals: [
+            {
+              type: ConditionalType.ENABLE,
+              conditional: not(event.hasAction(ActionType.DECLARE))
+            }
+          ]
+        }
+      ]
+    })
+  )
+)
 
 const createdEventDocument = generateEventDocument({
   configuration: eventConfig,

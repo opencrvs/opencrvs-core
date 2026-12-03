@@ -21,11 +21,14 @@ import {
   ActionType,
   ConditionalType,
   defineConditional,
+  event,
   EventConfig,
+  generateEventConfig,
   generateEventDocument,
+  generateTranslationConfig,
   ITokenPayload,
   not,
-  tennisClubMembershipEvent
+  TENNIS_CLUB_MEMBERSHIP
 } from '@opencrvs/commons/client'
 import { AppRouter, queryClient, TRPCProvider } from '@client/v2-events/trpc'
 import { userDetails } from '@client/tests/util'
@@ -65,12 +68,17 @@ const withinPostingPeriod = defineConditional({
 function withRegisterConditionals(
   conditionals: ActionConfig['conditionals']
 ): EventConfig {
-  return {
-    ...tennisClubMembershipEvent,
-    actions: tennisClubMembershipEvent.actions.map((action) =>
-      action.type === ActionType.REGISTER ? { ...action, conditionals } : action
-    )
-  } as EventConfig
+  return generateEventConfig({
+    id: TENNIS_CLUB_MEMBERSHIP,
+    fields: [],
+    actions: [
+      {
+        type: ActionType.REGISTER,
+        label: generateTranslationConfig('Register'),
+        conditionals
+      }
+    ]
+  })
 }
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
@@ -114,12 +122,12 @@ async function canDirectlyRegister(config: EventConfig) {
     tRPCMsw.administrativeAreas.list.query(() => [])
   )
 
-  const event = generateEventDocument({
+  const record = generateEventDocument({
     configuration: config,
     actions: [{ type: ActionType.CREATE }]
   })
 
-  const { result } = renderHook(() => useCanDirectlyRegister(event), {
+  const { result } = renderHook(() => useCanDirectlyRegister(record), {
     wrapper
   })
   await waitFor(() => expect(result.current).not.toBeNull())
@@ -141,5 +149,17 @@ describe('useCanDirectlyRegister', () => {
     // Declaring now starts the posting period, so register must stay disabled.
     // The backend evaluates the same conditional against the event document and rejects the register.
     expect(await canDirectlyRegister(config)).toBe(false)
+  })
+
+  test('allows direct register when register requires a declare action', async () => {
+    const config = withRegisterConditionals([
+      {
+        type: ConditionalType.ENABLE,
+        conditional: event.hasAction(ActionType.DECLARE)
+      }
+    ])
+
+    // The declare is not stored yet, so only the simulated one can satisfy the rule.
+    expect(await canDirectlyRegister(config)).toBe(true)
   })
 })
