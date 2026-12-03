@@ -23,7 +23,13 @@ import { UUID, getUUID } from '../uuid'
 export const BaseActionInput = z.object({
   eventId: UUID,
   transactionId: z.string(),
-  declaration: ActionUpdate.default({}),
+  /**
+   * We assume an empty object on 'declaration' if the action does not support it.
+   *
+   * We have a follow up issue to improve the payload schemas for each action input:
+   * https://github.com/opencrvs/opencrvs-core/issues/14557
+   */
+  declaration: z.object({}).strict().default({}),
   annotation: ActionUpdate.optional(),
   originalActionId: UUID.optional(), // should not be part of base action.
   keepAssignment: z.boolean().optional(),
@@ -42,6 +48,10 @@ export const BaseActionInput = z.object({
   )
 })
 
+export const BaseDeclarationActionInput = BaseActionInput.extend(
+  z.object({ declaration: ActionUpdate.default({}) }).shape
+)
+
 const CreateActionInput = BaseActionInput.extend(
   z.object({
     type: z.literal(ActionType.CREATE).default(ActionType.CREATE),
@@ -52,7 +62,7 @@ const CreateActionInput = BaseActionInput.extend(
   }).shape
 )
 
-export const RegisterActionInput = BaseActionInput.extend(
+export const RegisterActionInput = BaseDeclarationActionInput.extend(
   z.strictObject({
     type: z.literal(ActionType.REGISTER).default(ActionType.REGISTER),
     registrationNumber: z.string().optional()
@@ -61,9 +71,15 @@ export const RegisterActionInput = BaseActionInput.extend(
 
 export type RegisterActionInput = z.infer<typeof RegisterActionInput>
 
-export const NotifyActionInput = BaseActionInput.extend(
+export const NotifyActionInput = BaseDeclarationActionInput.extend(
   z.object({
     type: z.literal(ActionType.NOTIFY).default(ActionType.NOTIFY),
+    declaration: BaseDeclarationActionInput.shape.declaration.describe(
+      'Values for fields of the notification form, keyed by field id. Fields outside the notification form are rejected. Only these values become part of the record declaration, so any id that needs to be searchable must be a declaration field.'
+    ),
+    annotation: BaseDeclarationActionInput.shape.annotation.describe(
+      'Values for notify-only fields (NOTIFY review and form fields), keyed by field id. These are stored on the NOTIFY action, not in the record declaration.'
+    ),
     // For normal users, the createdAtLocation is resolved on the backend from the user's primaryOfficeId.
     createdAtLocation: UUID.nullish().describe(
       'A valid office location ID. This is required for system users performing actions. The provided location must be a leaf-location, i.e. it must not have any children locations.'
@@ -81,13 +97,15 @@ export const NotifyActionInput = BaseActionInput.extend(
 
 export type NotifyActionInput = z.infer<typeof NotifyActionInput>
 
-export const DeclareActionInput = BaseActionInput.extend(
+export const DeclareActionInput = BaseDeclarationActionInput.extend(
   z.object({
     type: z.literal(ActionType.DECLARE).default(ActionType.DECLARE)
   }).shape
 )
 
-export const EditActionInput = BaseActionInput.extend(
+export type DeclareActionInput = z.infer<typeof DeclareActionInput>
+
+export const EditActionInput = BaseDeclarationActionInput.extend(
   z.object({
     type: z.literal(ActionType.EDIT).default(ActionType.EDIT)
   }).shape
@@ -104,8 +122,6 @@ export const PrintCertificateActionInput = BaseActionInput.extend(
   }).shape
 )
 
-export type DeclareActionInput = z.infer<typeof DeclareActionInput>
-
 export const RejectDeclarationActionInput = BaseActionInput.extend(
   z.object({
     type: z.literal(ActionType.REJECT).default(ActionType.REJECT),
@@ -116,7 +132,7 @@ export type RejectDeclarationActionInput = z.infer<
   typeof RejectDeclarationActionInput
 >
 
-export const DuplicateDetectedActionInput = BaseActionInput.extend(
+export const DuplicateDetectedActionInput = BaseDeclarationActionInput.extend(
   z.object({
     type: z
       .literal(ActionType.DUPLICATE_DETECTED)
@@ -191,7 +207,7 @@ export const UnassignActionInput = BaseActionInput.extend(
 
 export type UnassignActionInput = z.infer<typeof UnassignActionInput>
 
-export const RequestCorrectionActionInput = BaseActionInput.extend(
+export const RequestCorrectionActionInput = BaseDeclarationActionInput.extend(
   z.object({
     type: z
       .literal(ActionType.REQUEST_CORRECTION)
@@ -217,7 +233,7 @@ export type RejectCorrectionActionInput = z.infer<
   typeof RejectCorrectionActionInput
 >
 
-export const ApproveCorrectionActionInput = BaseActionInput.extend(
+export const ApproveCorrectionActionInput = BaseDeclarationActionInput.extend(
   z.object({
     requestId: z.string(),
     type: z
