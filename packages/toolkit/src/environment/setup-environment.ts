@@ -1081,6 +1081,11 @@ export async function runSetupEnvironment() {
   for (const integrationName of integrationNames) {
     const { clientId, clientSecret } =
       getIntegrationSecretNames(integrationName)
+    // COUNTRYCONFIG_INTEGRATION_CLIENT_* still has its own entries below. The
+    // cleanup removes them and this check, and the loop then makes them.
+    if (ALL_QUESTIONS.some(({ name }) => name === clientId)) {
+      continue
+    }
     // GitHub never returns the value of a secret, so keep the existing values
     // and make values only for a new integration
     for (const [secretName, newValue] of [

@@ -32,8 +32,8 @@ export function parseIntegrationNames(value: string): string[] | null {
 /** The sync workflow in the infrastructure repo reads the same names. */
 export function getIntegrationSecretNames(name: string) {
   return {
-    clientId: `INTEGRATION_${name}_CLIENT_ID`,
-    clientSecret: `INTEGRATION_${name}_CLIENT_SECRET`
+    clientId: `${name}_INTEGRATION_CLIENT_ID`,
+    clientSecret: `${name}_INTEGRATION_CLIENT_SECRET`
   }
 }
 

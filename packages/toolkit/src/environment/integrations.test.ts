@@ -35,8 +35,8 @@ describe('parseIntegrationNames', () => {
 describe('getIntegrationSecretNames', () => {
   it('returns the secret names that the sync workflow reads', () => {
     expect(getIntegrationSecretNames('MOSIP')).toEqual({
-      clientId: 'INTEGRATION_MOSIP_CLIENT_ID',
-      clientSecret: 'INTEGRATION_MOSIP_CLIENT_SECRET'
+      clientId: 'MOSIP_INTEGRATION_CLIENT_ID',
+      clientSecret: 'MOSIP_INTEGRATION_CLIENT_SECRET'
     })
   })
 })
