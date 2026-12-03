@@ -11,7 +11,7 @@
 
 import * as z from 'zod/v4'
 import { ActionBase, ActionStatus } from './ActionDocument'
-import { BaseActionInput } from './ActionInput'
+import { BaseDeclarationActionInput } from './ActionInput'
 import { ActionTypes } from './ActionType'
 import { UUID } from '../uuid'
 
@@ -34,7 +34,9 @@ export const Draft = z
     'A temporary storage for an action. Stored with details of the event, creator and creation time.'
   )
 
-export const DraftInput = BaseActionInput.omit({ waitFor: true }).extend({
+export const DraftInput = BaseDeclarationActionInput.omit({
+  waitFor: true
+}).extend({
   type: ActionTypes.exclude([ActionTypes.enum.DELETE]),
   status: z.enum([
     ActionStatus.Requested,

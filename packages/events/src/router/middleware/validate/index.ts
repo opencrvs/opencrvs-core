@@ -400,6 +400,23 @@ function validateCorrectableFields({
   return errors
 }
 
+/** Throws when an action that is not in `DeclarationUpdateActions` sends a declaration. */
+function throwWhenUnexpectedDeclaration(input: ActionInputWithType) {
+  if (DeclarationUpdateActions.safeParse(input.type).success) {
+    return
+  }
+
+  const declarationErrors = Object.entries(input.declaration).map(
+    ([key, value]) => ({
+      message: errorMessages.unexpectedField.defaultMessage,
+      id: key,
+      value
+    })
+  )
+
+  throwWhenNotEmpty(declarationErrors)
+}
+
 export const validateAction: MiddlewareFunction<
   TrpcContext,
   OpenApiMeta,
@@ -407,6 +424,8 @@ export const validateAction: MiddlewareFunction<
   unknown,
   ActionInputWithType
 > = async ({ input, next, ctx }) => {
+  throwWhenUnexpectedDeclaration(input)
+
   const actionType = input.type
 
   const event = await getEventById(input.eventId)
@@ -491,6 +510,22 @@ export const validateAction: MiddlewareFunction<
   }
 
   throw new Error('Trying to validate unsupported action type')
+}
+
+/**
+ * Guard for validating .accept action.
+ * accept is called by the country config when the response could not be returned immediately.
+ */
+export const validateAcceptAction: MiddlewareFunction<
+  TrpcContext,
+  OpenApiMeta,
+  unknown,
+  unknown,
+  ActionInputWithType
+> = async ({ input, next }) => {
+  throwWhenUnexpectedDeclaration(input)
+
+  return next()
 }
 
 // When performing actions via REST API, we need to ensure that a valid 'createdAtLocation' is provided in the payload.
