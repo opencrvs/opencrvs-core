@@ -31,7 +31,11 @@ import {
   versionedTennisClubMembershipEvent,
   FieldType,
   PageTypes,
-  generateTranslationConfig
+  generateTranslationConfig,
+  ConditionalType,
+  field,
+  generateEventConfig,
+  not
 } from '@opencrvs/commons/client'
 import { tennisClubMembershipEventDocument } from '@client/v2-events/features/events/fixtures'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
@@ -901,5 +905,96 @@ export const LateHttpResponseDoesNotClearPreviousPage: Story = {
         await canvas.findByTestId('text__collector____name')
       ).toHaveValue('Nomen')
     })
+  }
+}
+
+const APPLICANT_NAME = { firstname: 'Riku', surname: 'Rouvila' }
+const TEMPLATE_ID = 'test-certificate'
+
+const configWithPrintFieldShownByDeclaration = generateEventConfig({
+  id: 'print-review-test',
+  fields: [
+    {
+      id: 'applicant.name',
+      type: FieldType.NAME,
+      label: generateTranslationConfig('Applicant name')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register')
+    },
+    {
+      type: ActionType.PRINT_CERTIFICATE,
+      label: generateTranslationConfig('Print certificate'),
+      printForm: {
+        label: generateTranslationConfig('Print certificate'),
+        pages: [
+          {
+            id: 'collector.applicant-check',
+            type: PageTypes.enum.FORM,
+            title: generateTranslationConfig('Applicant check'),
+            fields: [
+              {
+                id: 'collector.applicant-confirmed',
+                type: FieldType.TEXT,
+                required: true,
+                label: generateTranslationConfig('Confirm the applicant name'),
+                conditionals: [
+                  {
+                    type: ConditionalType.SHOW,
+                    conditional: not(field('applicant.name').isFalsy())
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+})
+
+const registeredEventWithApplicantName = generateEventDocument({
+  configuration: configWithPrintFieldShownByDeclaration,
+  actions: [
+    { type: ActionType.CREATE, user: registrar },
+    {
+      type: ActionType.DECLARE,
+      user: registrar,
+      declarationOverrides: { 'applicant.name': APPLICANT_NAME }
+    },
+    {
+      type: ActionType.REGISTER,
+      user: registrar,
+      declarationOverrides: { 'applicant.name': APPLICANT_NAME }
+    }
+  ]
+})
+
+export const ReviewSendsBackForRequiredFieldShownByDeclaration: Story = {
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    offline: {
+      configs: [configWithPrintFieldShownByDeclaration],
+      events: [registeredEventWithApplicantName]
+    },
+    reactRouter: {
+      router: {
+        initialPath: '/',
+        element: <Outlet />,
+        children: [routesConfig]
+      },
+      initialPath: ROUTES.V2.EVENTS.PRINT_CERTIFICATE.REVIEW.buildPath(
+        { eventId: registeredEventWithApplicantName.id },
+        { templateId: TEMPLATE_ID }
+      )
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await canvas.findByText('Confirm the applicant name')
   }
 }
