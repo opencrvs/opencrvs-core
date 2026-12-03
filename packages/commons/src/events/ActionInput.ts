@@ -25,7 +25,13 @@ extendZodWithOpenApi(z)
 export const BaseActionInput = z.object({
   eventId: UUID,
   transactionId: z.string(),
-  declaration: ActionUpdate.default({}),
+  /**
+   * We assume an empty object on 'declaration' if the action does not support it.
+   *
+   * We have a follow up issue to improve the payload schemas for each action input:
+   * https://github.com/opencrvs/opencrvs-core/issues/14557
+   */
+  declaration: z.object({}).strict().default({}),
   annotation: ActionUpdate.optional(),
   originalActionId: UUID.optional(), // should not be part of base action.
   keepAssignment: z.boolean().optional(),
@@ -37,6 +43,10 @@ export const BaseActionInput = z.object({
   )
 })
 
+export const BaseDeclarationActionInput = BaseActionInput.extend({
+  declaration: ActionUpdate.default({})
+})
+
 const CreateActionInput = BaseActionInput.merge(
   z.object({
     type: z.literal(ActionType.CREATE).default(ActionType.CREATE),
@@ -44,7 +54,7 @@ const CreateActionInput = BaseActionInput.merge(
   })
 )
 
-export const RegisterActionInput = BaseActionInput.merge(
+export const RegisterActionInput = BaseDeclarationActionInput.merge(
   z.object({
     type: z.literal(ActionType.REGISTER).default(ActionType.REGISTER),
     registrationNumber: z.string().optional()
@@ -53,7 +63,7 @@ export const RegisterActionInput = BaseActionInput.merge(
 
 export type RegisterActionInput = z.infer<typeof RegisterActionInput>
 
-export const ValidateActionInput = BaseActionInput.merge(
+export const ValidateActionInput = BaseDeclarationActionInput.merge(
   z.object({
     type: z.literal(ActionType.VALIDATE).default(ActionType.VALIDATE)
   })
@@ -61,7 +71,7 @@ export const ValidateActionInput = BaseActionInput.merge(
 
 export type ValidateActionInput = z.infer<typeof ValidateActionInput>
 
-export const NotifyActionInput = BaseActionInput.merge(
+export const NotifyActionInput = BaseDeclarationActionInput.merge(
   z.object({
     type: z.literal(ActionType.NOTIFY).default(ActionType.NOTIFY)
   })
@@ -77,7 +87,7 @@ export const NotifyActionInput = BaseActionInput.merge(
 
 export type NotifyActionInput = z.infer<typeof NotifyActionInput>
 
-export const DeclareActionInput = BaseActionInput.merge(
+export const DeclareActionInput = BaseDeclarationActionInput.merge(
   z.object({
     type: z.literal(ActionType.DECLARE).default(ActionType.DECLARE)
   })
@@ -104,7 +114,7 @@ export type RejectDeclarationActionInput = z.infer<
   typeof RejectDeclarationActionInput
 >
 
-export const DuplicateDetectedActionInput = BaseActionInput.merge(
+export const DuplicateDetectedActionInput = BaseDeclarationActionInput.merge(
   z.object({
     type: z
       .literal(ActionType.DUPLICATE_DETECTED)
@@ -168,7 +178,7 @@ export const UnassignActionInput = BaseActionInput.merge(
 
 export type UnassignActionInput = z.infer<typeof UnassignActionInput>
 
-export const RequestCorrectionActionInput = BaseActionInput.merge(
+export const RequestCorrectionActionInput = BaseDeclarationActionInput.merge(
   z.object({
     type: z
       .literal(ActionType.REQUEST_CORRECTION)
@@ -194,7 +204,7 @@ export type RejectCorrectionActionInput = z.infer<
   typeof RejectCorrectionActionInput
 >
 
-export const ApproveCorrectionActionInput = BaseActionInput.merge(
+export const ApproveCorrectionActionInput = BaseDeclarationActionInput.merge(
   z.object({
     requestId: z.string(),
     type: z
