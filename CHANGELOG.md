@@ -456,6 +456,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 
 ### Improvements
 
+- The client logs the user out after they change their password in Settings. The login page then shows the message "Your password changed. Log in with your new password." Country configurations can translate it with the new `login.passwordChanged` row in `login.csv`. The client does not use `system.user.settings.passwordUpdated` any more, so country configurations can delete it from `client.csv`.
 - Review auth_mode secret management for OpenCRVS helm chart [#14234](https://github.com/opencrvs/opencrvs-core/issues/14234)
 - The `opencrvs-addon` chart has a `tolerations` value. With it, an add-on can run on a node that has a taint, for example a node that is kept for one app.
 - Roles no longer need a `label`. Nothing read it: the client names roles with the `event.history.role` message in `client.csv`, keyed by role id. The data seeder no longer rejects a role without a `label`, and ignores one that is still there. Country configurations can delete `label` from each role in `src/api/roles/roles.ts`, and the `userRole.*` rows it pointed to in `countryconfig.csv`. A role id that `event.history.role` does not list is shown as "Unknown". [#13981](https://github.com/opencrvs/opencrvs-core/issues/13981)
@@ -479,6 +480,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 ### Security
 
 - Fixes two security vulnerabilities. Details will be published in security advisories.
+- Fixes a security vulnerability. Details will be published in a security advisory.
 - Removed the unused `POST /upload` endpoint from the documents service, together with the `file-type` library it used. That library had a denial-of-service vulnerability, where a crafted file could stop the service from responding ([CVE-2026-31808](https://nvd.nist.gov/vuln/detail/CVE-2026-31808), Medium). The endpoint has had no consumer since the user-mgnt service was removed, and file uploads go through `POST /files`, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload` directly is affected, and it should send the file to `POST /files` instead. [#14326](https://github.com/opencrvs/opencrvs-core/pull/14326)
 - Removed the unused `POST /upload-vs-export` endpoint from the documents service. It accepted requests without authentication and stored the request body as a CSV file in the documents bucket. Its only caller was the nightly VS export job of the `scheduler` service, which was removed in 2.0.0, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload-vs-export` directly is affected. [#14549](https://github.com/opencrvs/opencrvs-core/pull/14549)
 
