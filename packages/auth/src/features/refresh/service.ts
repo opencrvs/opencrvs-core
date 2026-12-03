@@ -24,7 +24,8 @@ export async function refreshToken(
   userId: string,
   userType: TokenUserType,
   familyId: string,
-  jti: string
+  jti: string,
+  issuedAt: number
 ): Promise<{ token: string; refreshToken: string }> {
   const consumed = await consume(familyId, jti)
 
@@ -40,7 +41,8 @@ export async function refreshToken(
   }
   // consumed.status is 'rotate' or 'grace' here (missing/reuse already threw)
 
-  const { role, status } = await internalClient.user.getById.query(userId)
+  const { role, status, credentialsUpdatedAt } =
+    await internalClient.user.getById.query(userId)
   // Mirror the login rule: only a deactivated user is blocked. A `pending` user
   // is mid-onboarding and must be able to refresh (otherwise the 10-min access
   // token expiring — or the refresh-only handoff itself — kicks them to /login
@@ -48,6 +50,17 @@ export async function refreshToken(
   if (status === 'deactivated') {
     await revokeFamily(familyId)
     throw new RefreshTokenError('user is deactivated')
+  }
+
+  // A password change ends every session that started before it. `iat` has
+  // whole seconds, so a token from the same second as the change is also
+  // refused, because it could come from just before the change.
+  if (
+    credentialsUpdatedAt &&
+    issuedAt <= Math.floor(Date.parse(credentialsUpdatedAt) / 1000)
+  ) {
+    await revokeFamily(familyId)
+    throw new RefreshTokenError('password changed after the token was issued')
   }
 
   const roleScopeMappings = await getUserRoleScopeMapping()
