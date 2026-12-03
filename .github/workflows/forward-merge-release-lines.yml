@@ -17,7 +17,8 @@
 # Each hop carries the previous hops' resolved conflicts, so it only has to
 # merge one line's worth of differences. Conflicts are resolved by Claude Code
 # only after a reviewer approves the Resolve conflicts job, so no tokens are
-# spent on a line that shouldn't get the changes. The logic lives in
+# spent on a line that shouldn't get the changes. The approval is asked for in
+# Slack (secret SLACK_BOT_TOKEN; the bot must be in the channel). The logic lives in
 # .github/scripts/forward-merge/, which runs locally too.
 #
 # Pushes and PRs use ocrvs-bot's fine-grained token (secret
@@ -112,6 +113,42 @@ jobs:
           GH_TOKEN: ${{ secrets.CORE_FORWARD_MERGE_TOKEN || github.token }}
           CAN_PUSH_WORKFLOWS: ${{ secrets.CORE_FORWARD_MERGE_TOKEN != '' }}
         run: bash "$RUNNER_TEMP/forward-merge/open-pr.sh"
+
+  # Resolve conflicts waits for an approval and runs no steps until then, so
+  # this job asks for it in Slack. Reviewers get an alert when they add their
+  # GitHub handle as a Slack keyword.
+  notify:
+    name: Ask for approval in Slack
+    needs: [plan, forward-merge]
+    if: needs.plan.outputs.conflicted == 'true' && inputs.dry_run != true
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Post in Slack
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: C08FCLKER8X
+          SOURCE_BRANCH: ${{ needs.plan.outputs.source }}
+          TARGET_BRANCH: ${{ needs.plan.outputs.target }}
+          HOP: ${{ needs.plan.outputs.hop }}
+          REVIEWERS: ${{ needs.plan.outputs.reviewers }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          pr_branch=$(jq -r .pr_branch <<< "$HOP")
+          files=$(jq -r '.conflicts | map("`\(.)`") | join(", ")' <<< "$HOP")
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$pr_branch" --base "$TARGET_BRANCH" \
+            --json number,url --jq '.[] | "<\(.url)|#\(.number)>"')
+          text=":warning: The forward merge of \`$SOURCE_BRANCH\` into \`$TARGET_BRANCH\` ${pr:+($pr) }has conflicts in $files."
+          text+=" <$RUN_URL|Approve *Resolve conflicts*> to let Claude resolve them."
+          if [ -n "$REVIEWERS" ]; then text+=" Reviewers: ${REVIEWERS//,/, }."; fi
+          jq -n --arg channel "$SLACK_CHANNEL" --arg text "$text" \
+              '{channel: $channel, text: $text, unfurl_links: false}' |
+            curl -sS -X POST https://slack.com/api/chat.postMessage \
+              -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
+              -H 'Content-type: application/json; charset=utf-8' \
+              --data @- | jq -e '.ok' > /dev/null || echo "::warning::The Slack message failed"
 
   # Waits for a reviewer to approve, in the forward-merge-claude environment,
   # before Claude spends tokens on a merge.

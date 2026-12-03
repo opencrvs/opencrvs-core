@@ -8,44 +8,27 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import fetch from 'node-fetch'
-import { resolve } from 'url'
-import { createToken, ITokenPayload } from '@auth/features/authenticate/service'
+import {
+  createToken,
+  internalClient,
+  ITokenPayload
+} from '@auth/features/authenticate/service'
 import { WEB_USER_JWT_AUDIENCES, JWT_ISSUER } from '@auth/constants'
-import { env } from '@auth/environment'
-import { TokenUserType } from '@opencrvs/commons/authentication'
+import { TokenUserType } from '@opencrvs/commons'
 
 class RefreshTokenError extends Error {}
 
-async function getPasswordChangedAt(
-  userId: string
-): Promise<number | undefined> {
-  const res = await fetch(
-    resolve(env.USER_MANAGEMENT_URL, '/getPasswordChangedAt'),
-    {
-      method: 'POST',
-      body: JSON.stringify({ userId }),
-      headers: { 'Content-Type': 'application/json' }
-    }
-  )
-  if (!res.ok) {
-    throw new RefreshTokenError(
-      `Failed to get the password change time: ${res.status}`
-    )
-  }
-  const { passwordChangedAt } = await res.json()
-  return passwordChangedAt
-}
-
-export async function refreshToken(payload: ITokenPayload): Promise<string> {
+export async function refreshToken(payload: ITokenPayload) {
   if (payload.userType !== TokenUserType.enum.system) {
-    const passwordChangedAt = await getPasswordChangedAt(payload.sub)
+    const { credentialsUpdatedAt } = await internalClient.user.getById.query(
+      payload.sub
+    )
     // A password change ends every session that started before it. `iat` has
     // whole seconds, so a token from the same second as the change is also
     // refused, because it could come from just before the change.
     if (
-      passwordChangedAt !== undefined &&
-      payload.iat <= Math.floor(passwordChangedAt / 1000)
+      credentialsUpdatedAt &&
+      payload.iat <= Math.floor(Date.parse(credentialsUpdatedAt) / 1000)
     ) {
       throw new RefreshTokenError('password changed after the token was issued')
     }
