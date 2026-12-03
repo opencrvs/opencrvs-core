@@ -16,6 +16,7 @@ import {
   ActionStatus,
   ActionType,
   AddressType,
+  DeclarationUpdateActions,
   encodeScope,
   EventDocument,
   generateRegistrationNumber,
@@ -1017,6 +1018,20 @@ const BAD_ANNOTATION = {
   'annotation.hidden': 22
 }
 
+/** The input schema refuses a declaration on actions that cannot send one. */
+const UNEXPECTED_DECLARATION_ERROR = {
+  code: 'BAD_REQUEST',
+  cause: {
+    issues: [
+      expect.objectContaining({
+        code: 'unrecognized_keys',
+        path: ['declaration'],
+        keys: Object.keys(BAD_DECLARATION)
+      })
+    ]
+  }
+}
+
 describe.each(Object.entries(PENDING_ACTIONS))(
   '%s reject',
   (type, requestPendingAction) => {
@@ -1121,7 +1136,11 @@ describe.each(Object.entries(PENDING_ACTIONS))(
           declaration: BAD_DECLARATION,
           annotation: BAD_ANNOTATION
         })
-      ).rejects.toThrow(expectedError)
+      ).rejects.toMatchObject(
+        DeclarationUpdateActions.validate(type)
+          ? { message: expect.stringContaining(expectedError) }
+          : UNEXPECTED_DECLARATION_ERROR
+      )
     })
   }
 )
