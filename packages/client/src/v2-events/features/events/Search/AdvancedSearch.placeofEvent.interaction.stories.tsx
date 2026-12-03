@@ -13,7 +13,6 @@ import React from 'react'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { userEvent, within, expect } from 'storybook/test'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import {
   ChildOnboardingEvent,
   EventConfig,
@@ -22,7 +21,10 @@ import {
   tennisClubMembershipEvent,
   TestUserRole,
   UUID,
-  user
+  user,
+  toVersionedEventConfig,
+  versionedTennisClubMembershipEvent,
+  versionedFootballClubMembershipEvent
 } from '@opencrvs/commons/client'
 import * as selectEvent from '@client/v2-events/select-event'
 import { testDataGenerator } from '@client/tests/test-data-generators'
@@ -46,8 +48,7 @@ export default meta
 type Story = StoryObj<typeof AdvancedSearch>
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
-  links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  links: [httpLink({ url: '/api/events' })]
 })
 
 /**
@@ -98,9 +99,9 @@ const mswConfig = {
     events: [
       tRPCMsw.event.config.get.query(() => {
         return [
-          childOnboardingWithHealthFacilitySearch,
-          tennisClubMembershipEvent,
-          footballClubMembershipEvent
+          toVersionedEventConfig(childOnboardingWithHealthFacilitySearch),
+          versionedTennisClubMembershipEvent,
+          versionedFootballClubMembershipEvent
         ]
       })
     ],

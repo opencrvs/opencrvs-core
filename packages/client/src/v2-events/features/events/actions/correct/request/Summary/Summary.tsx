@@ -33,19 +33,19 @@ import {
   Frame,
   Icon
 } from '@opencrvs/components'
-import { Check } from '@opencrvs/components/lib/icons'
+import { Check } from '@opencrvs/components/icons'
 import { messages as registerMessages } from '@client/i18n/messages/views/register'
 import { messages as correctionMessages } from '@client/i18n/messages/views/correction'
 import { constantsMessages } from '@client/i18n/messages'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
 import { useEventFormNavigation } from '@client/v2-events/features/events/useEventFormNavigation'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { ROUTES } from '@client/v2-events/routes'
 import { useActionAnnotation } from '@client/v2-events/features/events/useActionAnnotation'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
 import { getChangedDeclarationDiff } from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { CorrectionDetails } from './CorrectionDetails'
 
 const messages = defineMessages({
@@ -90,9 +90,12 @@ export function Summary() {
   const intl = useIntl()
 
   const events = useEvents()
-  const event = events.getEvent.getFromCache(eventId)
-  const validatorContext = useValidatorContext(event)
-  const { eventConfiguration } = useEventConfiguration(event.type)
+  const event = events.getEvent.useGetEventFromCache(eventId)
+  const { eventConfiguration } = useEventConfigurationForRecord(event)
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    eventConfiguration
+  )
   const eventIndex = getCurrentEventState(event, eventConfiguration)
   const togglePrompt = () => setShowPrompt(!showPrompt)
 
@@ -113,16 +116,20 @@ export function Summary() {
       form,
       previousFormValues,
       eventConfiguration,
-      validatorContext
+      conditionalContext
     )
 
     const valuesThatGotHidden = fields.filter((field) => {
       const wasVisible = isFieldVisible(
         field,
-        previousFormValues,
-        validatorContext
+        { declaration: previousFormValues },
+        conditionalContext
       )
-      const isHidden = !isFieldVisible(field, form, validatorContext)
+      const isHidden = !isFieldVisible(
+        field,
+        { declaration: form },
+        conditionalContext
+      )
       return wasVisible && isHidden
     })
 
@@ -143,7 +150,7 @@ export function Summary() {
       transactionId: generateTransactionId(),
       annotation,
       event,
-      context: validatorContext,
+      context: conditionalContext,
       fullEvent: event
     }
 
@@ -169,7 +176,7 @@ export function Summary() {
     previousFormValues,
     navigate,
     userMayCorrect,
-    validatorContext,
+    conditionalContext,
     eventConfiguration,
     backTo
   ])
@@ -269,11 +276,11 @@ export function Summary() {
           <CorrectionDetails
             annotation={annotation}
             backTo={backTo}
+            conditionalContext={conditionalContext}
             editable={true}
             event={event}
             form={form}
             requesting={!userMayCorrect}
-            validatorContext={validatorContext}
           />
         </Content>
       </Frame>

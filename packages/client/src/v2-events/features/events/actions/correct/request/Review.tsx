@@ -24,7 +24,7 @@ import {
 import { Button } from '@opencrvs/components'
 import { buttonMessages } from '@client/i18n/messages'
 import { Review as ReviewComponent } from '@client/v2-events/features/events/components/Review'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { useIntlFormatMessageWithFlattenedParams } from '@client/v2-events/messages/utils'
@@ -33,8 +33,8 @@ import { recordAnchorDate } from '@client/v2-events/utils'
 import { ROUTES } from '@client/v2-events/routes'
 import { makeFormFieldIdFormikCompatible } from '@client/v2-events/components/forms/utils'
 import { validationErrorsInActionFormExist } from '@client/v2-events/components/forms/validation'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
-import { hasDeclarationFieldChanged } from '../utils'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
+import { hasDeclarationFieldChanged } from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
 
 export function Review() {
   const { eventId } = useTypedParams(ROUTES.V2.EVENTS.REQUEST_CORRECTION.REVIEW)
@@ -45,11 +45,13 @@ export function Review() {
   const navigate = useNavigate()
   const events = useEvents()
 
-  const event = events.getEvent.getFromCache(eventId)
-  const validatorContext = useValidatorContext(event)
+  const event = events.getEvent.useGetEventFromCache(eventId)
 
-  const { eventConfiguration: configuration } = useEventConfiguration(
-    event.type
+  const { eventConfiguration: configuration } =
+    useEventConfigurationForRecord(event)
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    configuration
   )
   const eventIndex = getCurrentEventState(event, configuration)
 
@@ -67,7 +69,7 @@ export function Review() {
       form,
       previousFormValues,
       configuration,
-      validatorContext
+      conditionalContext
     )
   )
   const anyValuesHaveChanged = changedFields.length > 0
@@ -87,7 +89,7 @@ export function Review() {
   const incomplete = validationErrorsInActionFormExist({
     formConfig,
     form,
-    context: validatorContext
+    conditionalContext
   })
 
   return (
@@ -95,6 +97,7 @@ export function Review() {
       <ReviewComponent.Body
         anchor={recordAnchorDate(eventIndex)}
         attachmentPath={eventAttachmentPath(eventId)}
+        conditionalContext={conditionalContext}
         form={form}
         formConfig={formConfig}
         isCorrection={true}
@@ -104,7 +107,6 @@ export function Review() {
           previousFormValues
         )}
         treatMissingValuesAsCleared={true}
-        validatorContext={validatorContext}
         onEdit={({ pageId, fieldId }) => {
           navigate(
             ROUTES.V2.EVENTS.REQUEST_CORRECTION.PAGES.buildPath(

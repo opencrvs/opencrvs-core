@@ -26,6 +26,7 @@ import {
   FieldConfig,
   FieldUpdateValue,
   getActionConfig,
+  findActionDialogCopy,
   runFieldValidations,
   UUID,
   getCurrentEventState,
@@ -41,24 +42,28 @@ import { buttonMessages } from '@client/i18n/messages'
 import { ROUTES } from '@client/v2-events/routes'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { useDialogFormState } from '@client/v2-events/hooks/useDialogFormState'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
+import { formForConditionals } from '@client/v2-events/components/forms/formValues'
 import { TranslationTextWithFormatModifier } from '../../components/TranslationTextWithFormatModifier'
 import { useModal } from '../../../../hooks/useModal'
 import { actionLabels } from '../../../workqueues/Actions/utils'
 import { register } from './register'
 import { archive } from './archive'
 import { unarchive } from './unarchive'
+import { revoke } from './revoke'
+import { reinstate } from './reinstate'
 
 const quickActions = {
   [ActionType.REGISTER]: register,
   [ActionType.ARCHIVE]: archive,
-  [ActionType.UNARCHIVE]: unarchive
+  [ActionType.UNARCHIVE]: unarchive,
+  [ActionType.REVOKE_REGISTRATION]: revoke,
+  [ActionType.REINSTATE_REGISTRATION]: reinstate
 } as const satisfies Partial<Record<ActionType, QuickActionConfig>>
 
 interface ModalConfig {
   label?: MessageDescriptor
-  supportingCopy?: MessageDescriptor
   confirmButtonType?: ButtonType
   confirmButtonLabel?: MessageDescriptor
   fields?: FieldConfig[]
@@ -93,17 +98,21 @@ interface ModalResult {
 const DefaultIcons = {
   [ActionType.REGISTER]: 'PencilLine',
   [ActionType.ARCHIVE]: 'Archive',
-  [ActionType.UNARCHIVE]: 'ArchiveTray'
+  [ActionType.UNARCHIVE]: 'ArchiveTray',
+  [ActionType.REVOKE_REGISTRATION]: 'XCircle',
+  [ActionType.REINSTATE_REGISTRATION]: 'ArrowCounterClockwise'
 } as const
 
 function QuickActionModal({
   close,
   config,
+  dialogCopy,
   eventId,
   eventConfiguration
 }: {
   close: (result: ModalResult) => void
   config: ModalConfig & { label: MessageDescriptor }
+  dialogCopy?: MessageDescriptor
   eventId: UUID
   eventConfiguration: EventConfig
 }) {
@@ -118,25 +127,32 @@ function QuickActionModal({
    * fields evaluate their conditionals against it, and the print button
    * prints it.
    */
-  const validatorContext = useValidatorContext(eventDocument)
+  const conditionalContext = useActionFormConditionalContext(
+    eventDocument,
+    eventConfiguration
+  )
+
+  const annotationForm = formForConditionals(
+    modalValues,
+    event.declaration,
+    null
+  )
 
   const errorsOnField = (config.fields ?? []).flatMap((field) =>
     flattenFormState(
       runFieldValidations({
         field,
-        form: modalValues,
+        form: annotationForm,
         value: modalValues[field.id],
-        context: validatorContext
+        context: conditionalContext
       })
     ).flatMap(([, errs]) => errs)
   )
 
   const confirm = () => {
-    const visibleFields = omitHiddenFields(
-      config.fields ?? [],
-      modalValues,
-      validatorContext
-    )
+    const visibleFields =
+      omitHiddenFields(config.fields ?? [], annotationForm, conditionalContext)
+        .annotation ?? {}
 
     close({ result: true, values: visibleFields })
   }
@@ -185,25 +201,23 @@ function QuickActionModal({
       onClose={() => close({ result: false })}
     >
       <Stack alignItems="left" direction="column" gap={16}>
-        {config.supportingCopy && (
+        {dialogCopy && (
           <TranslationTextWithFormatModifier
             color="supportingCopy"
             element="p"
-            message={config.supportingCopy}
+            message={dialogCopy}
             variant="reg16"
           />
         )}
         <FormFieldGenerator
           {...dialogForm}
+          annotates={event.declaration}
           attachmentPath={eventAttachmentPath(eventId)}
+          conditionalContext={conditionalContext}
           eventConfig={eventConfiguration}
           fields={config.fields ?? []}
           id={'quick-action-modal-form'}
-          // Pass in the complete declaration form values so that read-only declaration data is available for Data components or calculations.
-          validatorContext={{
-            ...validatorContext,
-            baseFormState: event.declaration
-          }}
+          siblingValues={null}
         />
       </Stack>
     </Dialog>
@@ -226,7 +240,7 @@ export function useQuickActionModal(
     const config = quickActions[actionType]
     const label = actionLabels[actionType]
     const actionConfig = getActionConfig({ actionType, eventConfiguration })
-    const supportingCopy = actionConfig?.supportingCopy
+    const dialogCopy = findActionDialogCopy(eventConfiguration, actionType)
 
     const { result, values } = await openModal<ModalResult>((close) => (
       <QuickActionModal
@@ -235,13 +249,13 @@ export function useQuickActionModal(
           label,
           actionType,
           icon: isValidIcon(actionConfig?.icon) ? actionConfig.icon : undefined,
-          supportingCopy,
           fields:
             actionConfig && 'form' in actionConfig
               ? actionConfig.form
               : undefined,
           ...config.modal
         }}
+        dialogCopy={dialogCopy}
         eventConfiguration={eventConfiguration}
         eventId={eventIndex.id}
       />
@@ -297,10 +311,10 @@ export function useCustomActionModal(
         config={{
           ...customActionConfigBase,
           label: actionConfig.label,
-          supportingCopy: actionConfig.supportingCopy,
           fields: actionConfig.form,
           icon: isValidIcon(actionConfig.icon) ? actionConfig.icon : undefined
         }}
+        dialogCopy={actionConfig.dialogCopy}
         eventConfiguration={eventConfiguration}
         eventId={eventId}
       />
