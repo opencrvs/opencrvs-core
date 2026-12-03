@@ -53,14 +53,6 @@ do
   esac
 done
 
-# When testland runs (no --no-testland), give events the hashes of the dev
-# integration secrets in packages/testland/src/environment.ts. Update both together.
-# The file is committed, because testland keeps the plain dev secrets until
-# /trigger/system/ready is removed. After that, make it in .secrets/ instead.
-if [ -z "${OTHER_LERNA_FLAGS:-}" ] && [ -z "${INTEGRATION_SECRET_HASHES_PATH:-}" ]; then
-  export INTEGRATION_SECRET_HASHES_PATH="$(cd "$(dirname "$0")" && pwd)/integration-secret-hashes.json"
-fi
-
 # List of directories
 dirs=(
   "data/elasticsearch"
@@ -92,6 +84,24 @@ fi
 # Added after the JWT keys, so existing checkouts get it without new JWT keys.
 if [ ! -f "$PROJECT_ROOT/.secrets/core-request-signing-key.pem" ]; then
   pnpm dev:secrets:gen:request-signing
+fi
+
+# When testland runs (no --no-testland), give events the hashes of the secrets
+# of the integrations that testland declares. The client ids and the Testland
+# secret are the dev defaults in packages/testland/src/environment.ts. Update
+# both together. The MOSIP secret is made once for each checkout. A local
+# mosip-api reads it as OPENCRVS_CLIENT_SECRET.
+if [ -z "${OTHER_LERNA_FLAGS:-}" ] && [ -z "${INTEGRATION_SECRET_HASHES_PATH:-}" ]; then
+  MOSIP_SECRET_FILE="$PROJECT_ROOT/.secrets/mosip-integration-client-secret"
+  if [ ! -f "$MOSIP_SECRET_FILE" ]; then
+    openssl rand -hex 32 > "$MOSIP_SECRET_FILE"
+  fi
+  sha256() { printf '%s' "$1" | openssl dgst -sha256 -r | cut -d' ' -f1; }
+  export INTEGRATION_SECRET_HASHES_PATH="$PROJECT_ROOT/.secrets/integration-secret-hashes.json"
+  printf '{"%s":"%s","%s":"%s"}\n' \
+    23953953-51aa-42ca-b443-2426a7d21c61 "$(sha256 "$(cat "$MOSIP_SECRET_FILE")")" \
+    3c726498-2b2f-47ae-8e53-f6e406a0de13 "$(sha256 0fe62f63-657a-40fb-a406-cec6657dc0cc)" \
+    > "$INTEGRATION_SECRET_HASHES_PATH"
 fi
 
 if $dependencies; then
