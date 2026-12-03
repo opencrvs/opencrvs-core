@@ -12,7 +12,6 @@ import * as React from 'react'
 import { vi } from 'vitest'
 import { setupServer } from 'msw/node'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { createStore } from '@client/store'
 import { createTestComponent, userDetails } from '@client/tests/util'
 import { setUserDetails } from '@client/profile/profileActions'
@@ -20,8 +19,7 @@ import { AppRouter, queryClient, TRPCProvider } from '@client/v2-events/trpc'
 import { usePassword } from '@client/views/Settings/items/Password'
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
-  links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  links: [httpLink({ url: '/api/events' })]
 })
 
 const server = setupServer(
