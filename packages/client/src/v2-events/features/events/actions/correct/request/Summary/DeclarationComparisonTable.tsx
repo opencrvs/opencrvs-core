@@ -23,20 +23,22 @@ import {
   getDeclaration,
   getDeclarationFields,
   isFieldDisplayedOnReview,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
-import { Table } from '@opencrvs/components/lib/Table'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { Table } from '@opencrvs/components'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { messages as correctionMessages } from '@client/i18n/messages/views/correction'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
 import { Output } from '@client/v2-events/features/events/components/Output'
 import { recordAnchorDate } from '@client/v2-events/utils'
 import {
   getAnnotationComparisonForField,
-  getReviewFormFields,
+  getReviewFormFields
+} from '@client/v2-events/features/events/actions/annotationUtils'
+import {
+  getChangedDeclarationDiff,
   hasFieldChanged
-} from '@client/v2-events/features/events/actions/correct/utils'
-import { getChangedDeclarationDiff } from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
+} from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
 
 const TableHeader = styled.th`
   text-transform: uppercase;
@@ -46,7 +48,7 @@ const TableHeader = styled.th`
 interface BaseDeclarationComparisonTableProps {
   fullEvent: EventDocument
   eventConfig: EventConfig
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
   id: string
 }
 
@@ -103,7 +105,7 @@ function DeclarationComparisonTableComponent({
   fullEvent,
   eventConfig,
   id,
-  validatorContext
+  conditionalContext
 }: DeclarationComparisonTableProps) {
   const acceptedActions = getAcceptedActions(fullEvent)
   const index = acceptedActions.findIndex((a) => a.id === action?.id)
@@ -112,7 +114,7 @@ function DeclarationComparisonTableComponent({
   const reviewFormFields = getReviewFormFields(eventConfig)
 
   const intl = useIntl()
-  const { eventConfiguration } = useEventConfiguration(fullEvent.type)
+  const { eventConfiguration } = useEventConfigurationForRecord(fullEvent)
 
   const eventBeforeUpdate = action
     ? sliceEventAt(fullEvent, action.id, false)
@@ -143,7 +145,7 @@ function DeclarationComparisonTableComponent({
           form,
           previousDeclaration,
           eventConfiguration,
-          validatorContext
+          conditionalContext
         )
       }
     : applyDeclarationToEventIndex(
@@ -159,7 +161,7 @@ function DeclarationComparisonTableComponent({
         f,
         acceptedActions,
         index,
-        validatorContext
+        conditionalContext
       )
 
       const { currentAnnotations, previousAnnotations, valueHasChanged } =
@@ -205,14 +207,18 @@ function DeclarationComparisonTableComponent({
               )
           )
           .filter((field) =>
-            isFieldDisplayedOnReview(field, latestDeclaration, validatorContext)
+            isFieldDisplayedOnReview(
+              field,
+              { declaration: latestDeclaration },
+              conditionalContext
+            )
           )
           .filter((f) =>
             hasFieldChanged(
               f,
               latestDeclaration,
               previousDeclaration,
-              validatorContext
+              conditionalContext
             )
           )
           .map((f) => {

@@ -17,8 +17,6 @@ import {
   ActionType,
   EventDocument,
   getUUID,
-  getDeclaration,
-  getActionReview,
   getCurrentEventState,
   EventStatus,
   getActionConfig,
@@ -35,32 +33,33 @@ import {
   AttachmentPath,
   eventAttachmentPath
 } from '@opencrvs/commons/client'
-import { DropdownMenu } from '@opencrvs/components/lib/Dropdown'
-import { CaretDown } from '@opencrvs/components/lib/Icon/all-icons'
-import { Icon, Dialog, Stack, Button } from '@opencrvs/components'
+import { Dialog, Stack, Button } from '@opencrvs/components'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { useDialogFormState } from '@client/v2-events/hooks/useDialogFormState'
 import { useEventFormNavigation } from '@client/v2-events/features/events/useEventFormNavigation'
-import { messages as actionMessages } from '@client/i18n/messages/views/action'
 import { ROUTES } from '@client/v2-events/routes'
 import { useModal } from '@client/v2-events/hooks/useModal'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import {
+  useActionConditionalContext,
+  useActionFormConditionalContext
+} from '@client/v2-events/hooks/useConditionalContext'
 import { validationErrorsInActionFormExist } from '@client/v2-events/components/forms/validation'
 import { actionIcons } from '@client/v2-events/features/workqueues/Actions/utils'
-import { getChangedDeclarationDiff } from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
-import { useEventConfiguration } from '../../useEventConfiguration'
+import {
+  getChangedDeclarationDiff,
+  hasDeclarationFieldChanged,
+  hasFieldChanged
+} from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
+import { formForConditionals } from '@client/v2-events/components/forms/formValues'
 import { useActionAnnotation } from '../../useActionAnnotation'
 import { useEventFormData } from '../../useEventFormData'
 import { TranslationTextWithFormatModifier } from '../../components/TranslationTextWithFormatModifier'
 import { useCanDirectlyRegister } from '../useCanDirectlyRegister'
-import {
-  aggregateAnnotations,
-  getReviewFormFields,
-  hasDeclarationFieldChanged,
-  hasFieldChanged
-} from '../correct/utils'
+import { ActionMenuDropdown } from '../ActionMenuDropdown'
+import { aggregateAnnotations, getReviewFormFields } from '../annotationUtils'
+import { useEditForm } from './useEditForm'
 
 export const commentLabel = {
   id: 'event.edit.comment.label',
@@ -103,33 +102,40 @@ interface EditActionModalResult {
 
 function EditActionModal({
   title,
-  supportingCopy,
+  dialogCopy,
   close,
   fields = [],
   eventConfiguration,
   declaration,
-  attachmentPath
+  attachmentPath,
+  event
 }: {
   attachmentPath: AttachmentPath
+  /** Record the action is taken on, for fields that act on it, e.g. a print button. */
+  event: EventDocument
   title: MessageDescriptor
-  supportingCopy?: MessageDescriptor
+  dialogCopy?: MessageDescriptor
   close: (result: EditActionModalResult) => void
   fields?: FieldConfig[]
   eventConfiguration: EventConfig
   declaration: EventState
 }) {
   const intl = useIntl()
-  const validatorContext = useValidatorContext()
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    eventConfiguration
+  )
   const dialogForm = useDialogFormState()
   const modalValues = dialogForm.formValues
+  const annotationForm = formForConditionals(modalValues, declaration, null)
 
   const errorsOnField = fields.flatMap((field) =>
     flattenFormState(
       runFieldValidations({
         field,
-        form: modalValues,
+        form: annotationForm,
         value: modalValues[field.id],
-        context: validatorContext
+        context: conditionalContext
       })
     ).flatMap(([, errs]) => errs)
   )
@@ -154,7 +160,9 @@ function EditActionModal({
           onClick={() =>
             close({
               confirmed: true,
-              values: omitHiddenFields(fields, modalValues, validatorContext)
+              values:
+                omitHiddenFields(fields, annotationForm, conditionalContext)
+                  .annotation ?? {}
             })
           }
         >
@@ -166,12 +174,12 @@ function EditActionModal({
       width={800}
       onClose={() => close({ confirmed: false })}
     >
-      {supportingCopy && (
+      {dialogCopy && (
         <Stack>
           <TranslationTextWithFormatModifier
             color="grey500"
             element="p"
-            message={supportingCopy}
+            message={dialogCopy}
             variant="reg16"
           />
         </Stack>
@@ -179,11 +187,13 @@ function EditActionModal({
       {fields.length > 0 && (
         <FormFieldGenerator
           {...dialogForm}
+          annotates={declaration}
           attachmentPath={attachmentPath}
+          conditionalContext={conditionalContext}
           eventConfig={eventConfiguration}
           fields={fields}
           id="edit-action-modal-form"
-          validatorContext={{ ...validatorContext, baseFormState: declaration }}
+          siblingValues={null}
         />
       )}
     </Dialog>
@@ -191,7 +201,7 @@ function EditActionModal({
 }
 
 function useEditActions(event: EventDocument) {
-  const { eventConfiguration } = useEventConfiguration(event.type)
+  const { eventConfiguration, formConfig, reviewConfig } = useEditForm(event)
   const eventIndex = getCurrentEventState(event, eventConfiguration)
   const navigate = useNavigate()
   const { isActionAllowed } = useUserAllowedActions(eventIndex)
@@ -201,10 +211,15 @@ function useEditActions(event: EventDocument) {
   const { closeActionView } = useEventFormNavigation()
   const [modal, openModal] = useModal()
   const events = useEvents()
-  const formConfig = getDeclaration(eventConfiguration)
   const declaration = useEventFormData((state) => state.getFormValues())
-  const validatorContext = useValidatorContext(event)
-  const reviewConfig = getActionReview(eventConfiguration, ActionType.DECLARE)
+  const actionContext = useActionConditionalContext({
+    eventDocument: event,
+    eventConfig: eventConfiguration
+  })
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    eventConfiguration
+  )
 
   const formFields = formConfig.pages.flatMap((page) => page.fields)
   const declarationDiff = getChangedDeclarationDiff(
@@ -212,7 +227,7 @@ function useEditActions(event: EventDocument) {
     declaration,
     eventIndex.declaration,
     eventConfiguration,
-    validatorContext
+    conditionalContext
   )
   const changedFields = formFields.filter((f) =>
     hasDeclarationFieldChanged(
@@ -220,7 +235,8 @@ function useEditActions(event: EventDocument) {
       declaration,
       eventIndex.declaration,
       eventConfiguration,
-      validatorContext
+      conditionalContext,
+      formFields
     )
   )
 
@@ -230,15 +246,11 @@ function useEditActions(event: EventDocument) {
   const reviewFormFields = getReviewFormFields(eventConfiguration)
 
   const changedAnnotationFields = reviewFormFields.filter((f) =>
-    hasFieldChanged(f, originalAnnotation, annotation, validatorContext)
+    hasFieldChanged(f, originalAnnotation, annotation, conditionalContext)
   )
 
   const anyValuesHaveChanged =
     changedFields.length > 0 || changedAnnotationFields.length > 0
-
-  if (!reviewConfig) {
-    throw new Error('Review config not found')
-  }
 
   const actionConfig = getActionConfig({
     eventConfiguration,
@@ -249,7 +261,11 @@ function useEditActions(event: EventDocument) {
   const isTargetActionEnabled = (actionType: ActionType) => {
     const targetConfig = getActionConfig({ eventConfiguration, actionType })
     return targetConfig
-      ? isActionEnabled(targetConfig, eventIndex, validatorContext)
+      ? isActionEnabled(
+          targetConfig,
+          { declaration: eventIndex.declaration },
+          actionContext
+        )
       : true
   }
 
@@ -257,14 +273,11 @@ function useEditActions(event: EventDocument) {
     formConfig,
     form: declaration,
     annotation,
-    context: validatorContext,
+    conditionalContext,
     reviewFields: reviewConfig.fields
   })
 
-  const dialogCopy =
-    actionConfig && 'dialogCopy' in actionConfig
-      ? actionConfig.dialogCopy
-      : null
+  const dialogCopy = actionConfig?.dialogCopy
 
   return {
     modals: [modal],
@@ -280,12 +293,13 @@ function useEditActions(event: EventDocument) {
                   attachmentPath={eventAttachmentPath(event.id)}
                   close={close}
                   declaration={declaration}
+                  dialogCopy={dialogCopy?.register}
+                  event={event}
                   eventConfiguration={eventConfiguration}
                   fields={getActionFormFields(
                     eventConfiguration,
                     ActionType.REGISTER
                   )}
-                  supportingCopy={dialogCopy?.register}
                   title={messages.editAndRegisterLabel}
                 />
               )
@@ -319,12 +333,13 @@ function useEditActions(event: EventDocument) {
                   attachmentPath={eventAttachmentPath(event.id)}
                   close={close}
                   declaration={declaration}
+                  dialogCopy={dialogCopy?.declare}
+                  event={event}
                   eventConfiguration={eventConfiguration}
                   fields={getActionFormFields(
                     eventConfiguration,
                     ActionType.DECLARE
                   )}
-                  supportingCopy={dialogCopy?.declare}
                   title={messages.editAndDeclareLabel}
                 />
               )
@@ -360,12 +375,13 @@ function useEditActions(event: EventDocument) {
                   attachmentPath={eventAttachmentPath(event.id)}
                   close={close}
                   declaration={declaration}
+                  dialogCopy={dialogCopy?.notify}
+                  event={event}
                   eventConfiguration={eventConfiguration}
                   fields={getActionFormFields(
                     eventConfiguration,
                     ActionType.NOTIFY
                   )}
-                  supportingCopy={dialogCopy?.notify}
                   title={messages.editAndNotifyLabel}
                 />
               )
@@ -385,7 +401,9 @@ function useEditActions(event: EventDocument) {
           }
         },
         disabled:
-          !anyValuesHaveChanged || !isTargetActionEnabled(ActionType.NOTIFY),
+          hasValidationErrors ||
+          !anyValuesHaveChanged ||
+          !isTargetActionEnabled(ActionType.NOTIFY),
         hidden:
           !isActionAllowed(ActionType.NOTIFY) ||
           eventIndex.status !== EventStatus.enum.NOTIFIED
@@ -406,35 +424,7 @@ function useEditActions(event: EventDocument) {
 
 /** Menu component available on the Edit-action review page. */
 export function EditActionMenu({ event }: { event: EventDocument }) {
-  const intl = useIntl()
   const { actions, modals } = useEditActions(event)
 
-  return (
-    <>
-      <DropdownMenu id="action">
-        <DropdownMenu.Trigger asChild>
-          <Button
-            data-testid="action-dropdownMenu"
-            size="medium"
-            type="primary"
-          >
-            {intl.formatMessage(actionMessages.action)} <CaretDown />
-          </Button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content>
-          {actions.map(({ onClick, icon, label, disabled }, index) => (
-            <DropdownMenu.Item
-              key={index}
-              disabled={disabled}
-              onClick={onClick}
-            >
-              <Icon color="currentColor" name={icon} size="small" />
-              {intl.formatMessage(label)}
-            </DropdownMenu.Item>
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu>
-      {modals}
-    </>
-  )
+  return <ActionMenuDropdown actions={actions} modals={modals} />
 }

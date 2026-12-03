@@ -9,13 +9,15 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { Button } from '@opencrvs/components/lib/Button'
+import { Button, Spinner } from '@opencrvs/components'
 import { Avatar } from '@client/components/Avatar'
 import { constantsMessages } from '@client/i18n/messages'
 import { useOnlineStatus } from '@client/utils'
-import { Spinner } from '@opencrvs/components/lib/Spinner'
-import { Download, Downloaded } from '@opencrvs/components/lib/icons'
-import { ConnectionError } from '@opencrvs/components/lib/icons/ConnectionError'
+import {
+  Download,
+  Downloaded,
+  ConnectionError
+} from '@opencrvs/components/icons'
 import React from 'react'
 import { useIntl } from 'react-intl'
 import ReactTooltip from 'react-tooltip'
@@ -32,6 +34,8 @@ import {
 import { getUsersFullName } from '../utils'
 import { useAuthentication } from '@client/utils/userUtils'
 import { useEvents } from '../features/events/useEvents/useEvents'
+import { getEventFilepaths } from '../features/files/cache'
+import { useIsDownloading } from '../cache'
 import { useUsers } from '../hooks/useUsers'
 import { AssignModal } from './AssignModal'
 import { useResolveAssignmentActionConditionals } from '../features/workqueues/Actions/useActionConfigurationResolver'
@@ -110,8 +114,12 @@ export function DownloadButton({
   const assignmentStatus = getAssignmentStatus(event, authentication.sub)
 
   const eventDocument = getEvent.useFindEventFromCache(event.id)
-  const isAssignMutationFetching = actions.assignment.assign.isAssigning(
+  const isAssignMutationFetching = actions.assignment.assign.useIsAssigning(
     event.id
+  )
+  // The record is available offline only after its files are downloaded.
+  const isDownloadingFiles = useIsDownloading(
+    eventDocument.data ? getEventFilepaths(eventDocument.data) : []
   )
 
   if (!read.visible) {
@@ -136,7 +144,11 @@ export function DownloadButton({
     )
   }
 
-  if (eventDocument.isFetching || isAssignMutationFetching) {
+  if (
+    eventDocument.isFetching ||
+    isAssignMutationFetching ||
+    isDownloadingFiles
+  ) {
     return (
       <StatusIndicator
         className={className}
