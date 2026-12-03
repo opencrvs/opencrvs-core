@@ -35,7 +35,7 @@ vi.mock('./analytics', async (importOriginal) => ({
   importEvents: vi.fn()
 }))
 
-// The test does not sync locations, so it has no token for calls to core.
+// Tests have no core API token, so syncLocations logs a warning and skips the locations.
 vi.mock('@countryconfig/api/core-api-token', () => ({
   getCoreApiToken: vi.fn().mockRejectedValue(new Error('No token in tests'))
 }))
