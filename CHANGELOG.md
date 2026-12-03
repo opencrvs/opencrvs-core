@@ -476,6 +476,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - Keep a 24px gutter beside a `Content` card at every width, so the workqueue and other card pages no longer sit flush against the side navigation and the browser window on screens narrower than the card's maximum [#13391](https://github.com/opencrvs/opencrvs-core/issues/13391)
 - Show images from the declaration and from the print form on the certificate preview. Files from `FILE` and `FILE_WITH_OPTIONS` fields reached the certificate as relative paths, so the browser did not find them in its cache and showed a broken image [#14187](https://github.com/opencrvs/opencrvs-core/issues/14187)
 - Store the signature that an administrator attaches when they create a user. Before, the client did not upload the file, and the user was saved with a path to a file that did not exist. Other sessions showed a broken image on the "Edit details" page of the user and on certificates. Now the user editor chooses the id of the new user, uploads the signature to `users/<id>/`, and sends the id to `user.create`. `user.create` accepts an optional `id`, and rejects the request if the signature file does not exist yet. Users that were created with a signature before this fix have no stored file, so an administrator must add their signature again. To find these users: `SELECT id FROM app.users WHERE signature_path LIKE 'users/tmp-%';` [#14350](https://github.com/opencrvs/opencrvs-core/issues/14350)
+- Declaring and registering in one step now applies the register action's conditionals that read the record's history (`$event`), for example a rule that a declaration must be on display for 10 days before it can be registered. Before, such rules were ignored there and Register stayed enabled, although the same record declared first could not be registered. [#13953](https://github.com/opencrvs/opencrvs-core/issues/13953)
 
 ### Security
 
@@ -485,6 +486,10 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - Removed the unused `POST /upload-vs-export` endpoint from the documents service. It accepted requests without authentication and stored the request body as a CSV file in the documents bucket. Its only caller was the nightly VS export job of the `scheduler` service, which was removed in 2.0.0, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload-vs-export` directly is affected. [#14549](https://github.com/opencrvs/opencrvs-core/pull/14549)
 
 ## 2.1.4
+
+### Security
+
+- Fixes three security vulnerabilities. Details will be published in security advisories.
 
 ### Bug fixes
 
