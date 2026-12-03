@@ -1832,6 +1832,11 @@ paths:
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         - type: "null"
+                    source:
+                      type: string
+                      enum:
+                        - api
+                        - config
                   required:
                     - id
                     - name
@@ -1839,6 +1844,7 @@ paths:
                     - status
                     - createdAt
                     - createdBy
+                    - source
                   additionalProperties: false
         "400": *a1
         "401": *a2
