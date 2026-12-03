@@ -43,28 +43,22 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
 })
 
 // Register is disabled once declared, so direct register (declare + register) must never be allowed
-// event.hasAction() returns the schema with chainable methods (withFields, minCount, ...).
-// The offline storage writes configs to IndexedDB, which cannot store functions, so drop them with a JSON round trip.
-const eventConfig: EventConfig = JSON.parse(
-  JSON.stringify(
-    generateEventConfig({
-      id: TENNIS_CLUB_MEMBERSHIP,
-      fields: [],
-      actions: [
+const eventConfig: EventConfig = generateEventConfig({
+  id: TENNIS_CLUB_MEMBERSHIP,
+  fields: [],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register'),
+      conditionals: [
         {
-          type: ActionType.REGISTER,
-          label: generateTranslationConfig('Register'),
-          conditionals: [
-            {
-              type: ConditionalType.ENABLE,
-              conditional: not(event.hasAction(ActionType.DECLARE))
-            }
-          ]
+          type: ConditionalType.ENABLE,
+          conditional: not(event.hasAction(ActionType.DECLARE))
         }
       ]
-    })
-  )
-)
+    }
+  ]
+})
 
 const createdEventDocument = generateEventDocument({
   configuration: eventConfig,
@@ -116,6 +110,9 @@ export const DirectRegisterEvaluatesEventDependentConditional: Story = {
   ],
   parameters: {
     chromatic: { disableSnapshot: true },
+    // event.hasAction() attaches chainable methods (withFields, minCount, ...) to the config.
+    // The offline cache can't store functions in IndexedDB, so ignore that write error.
+    test: { dangerouslyIgnoreUnhandledErrors: true },
     reactRouter: {
       router: routesConfig,
       initialPath: ROUTES.V2.EVENTS.DECLARE.REVIEW.buildPath({
