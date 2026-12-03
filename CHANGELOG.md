@@ -7,6 +7,7 @@
 - The utilities image now includes `minio-client` and GNU `coreutils`. The S3 backup and restore jobs of the dependencies chart installed them with `apk` on every run, which fails without access to a package repository. [#14293](https://github.com/opencrvs/opencrvs-core/pull/14293)
 - Fix monitoring alerts that never fired or were never delivered: "Successful SSH login", backup and restore errors, and service errors. After upgrading, restart the `filebeat` DaemonSet and the `elastalert` Deployment. [#14343](https://github.com/opencrvs/opencrvs-core/pull/14343)
 - Fix ElastAlert notifications being blocked by the default-deny egress network policy. [#14343](https://github.com/opencrvs/opencrvs-core/pull/14343)
+- Declaring and registering in one step now applies the register action's conditionals that read the record's history (`$event`), for example a rule that a declaration must be on display for 10 days before it can be registered. Before, such rules were ignored there and Register stayed enabled, although the same record declared first could not be registered. [#13953](https://github.com/opencrvs/opencrvs-core/issues/13953)
 
 
 ### Improvements
