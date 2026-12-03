@@ -25,10 +25,17 @@ export const GET_USER_DETAILS_SUCCESS =
 const GET_USER_DETAILS_FAILED = 'PROFILE/GET_USER_DETAILS_FAILED' as const
 export const USER_DETAILS_AVAILABLE = 'PROFILE/USER_DETAILS_AVAILABLE' as const
 
+/**
+ * Why the client sends the user to the login page. The login page reads it
+ * from the `reason` query parameter and shows a message for it.
+ */
+export type LogoutReason = 'password-changed'
+
 type RedirectToAuthenticationAction = {
   type: typeof REDIRECT_TO_AUTHENTICATION
   payload: {
     redirectBack: boolean
+    reason?: LogoutReason
   }
 }
 
@@ -111,11 +118,13 @@ export const getStorageUserDetailsFailed =
   })
 
 export const redirectToAuthentication = (
-  redirectBack = false
+  redirectBack = false,
+  reason?: LogoutReason
 ): RedirectToAuthenticationAction => ({
   type: REDIRECT_TO_AUTHENTICATION,
   payload: {
-    redirectBack
+    redirectBack,
+    reason
   }
 })
 

@@ -168,4 +168,4 @@ for f in ["./examples/opencrvs-services/values.yaml", "./helm/opencrvs-services/
   if "enabled" in dashboards:
     dashboards_enabled = bool(dashboards["enabled"])
 if dashboards_enabled:
-  k8s_resource("dashboards", labels=["1.OpenCRVS"], resource_deps=deploy_deps + opensrvs_predeploy_jobs)
+  k8s_resource("dashboards", labels=["1.OpenCRVS"], resource_deps=dependencies + opensrvs_predeploy_jobs)
