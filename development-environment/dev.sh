@@ -53,6 +53,14 @@ do
   esac
 done
 
+# When testland runs (no --no-testland), give events the hashes of the dev
+# integration secrets in packages/testland/src/environment.ts. Update both together.
+# The file is committed, because testland keeps the plain dev secrets until
+# /trigger/system/ready is removed. After that, make it in .secrets/ instead.
+if [ -z "${OTHER_LERNA_FLAGS:-}" ] && [ -z "${INTEGRATION_SECRET_HASHES_PATH:-}" ]; then
+  export INTEGRATION_SECRET_HASHES_PATH="$(cd "$(dirname "$0")" && pwd)/integration-secret-hashes.json"
+fi
+
 # List of directories
 dirs=(
   "data/elasticsearch"
