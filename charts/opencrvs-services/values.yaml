@@ -386,15 +386,16 @@ countryconfig:
     tag: v2.1.0
   port: 3040
   # The credentials of the system client that country config calls core with.
-  # Country config registers the client in events on startup, with the id and the
-  # secret from this Secret.
   # - If the Secret exists, the chart does not render it. The chart never changes
   #   or replaces credentials that are in use.
   # - If the Secret does not exist, the chart creates it. It takes the id from
   #   countryconfig.integration_client_id and the secret from
   #   countryconfig.integration_client_secret. If a value is empty, the chart
   #   generates one.
-  # IMPORTANT: To replace the credentials, delete the Secret and upgrade the chart
+  # If the Secret integration-secret-hashes does not exist, the chart also makes
+  # it with the hash of this secret, so that events makes the integration.
+  # IMPORTANT: To replace the credentials, delete the Secret and upgrade the chart.
+  # Without the sync workflow, also delete integration-secret-hashes.
   integration_client_secret_name: countryconfig-integration-client
   # Valid UUIDv4 string, for example "f47ac10b-58cc-4372-a567-0e02b2c3d479"
   integration_client_id: ''
