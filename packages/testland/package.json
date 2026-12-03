@@ -1,6 +1,6 @@
 {
   "name": "@opencrvs/testland",
-  "version": "2.1.4",
+  "version": "2.1.5",
   "description": "OpenCRVS country configuration for reference data",
   "os": [
     "darwin",
