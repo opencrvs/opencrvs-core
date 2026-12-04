@@ -136,7 +136,7 @@ jobs:
         run: find .nx/cache -mindepth 2 -maxdepth 2 -name source -type f -delete
 
       - name: Save Nx cache
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .nx/cache
           key: nx-deps-${{ github.sha }}
@@ -221,7 +221,7 @@ jobs:
       # their inputs match the last develop run.
       - name: Restore Nx cache
         if: steps.check-scripts.outputs.skip != 'true'
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         id: nx-cache
         with:
           path: .nx/cache
@@ -325,7 +325,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Restore Nx cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         id: nx-cache
         with:
           path: .nx/cache
@@ -387,7 +387,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Restore Nx cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: .nx/cache
           key: nx-deps-${{ github.sha }}
@@ -582,7 +582,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Restore Nx cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: .nx/cache
           key: nx-deps-${{ github.sha }}
@@ -736,7 +736,7 @@ jobs:
           command: pnpm install --frozen-lockfile
 
       - name: Restore Nx cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: .nx/cache
           key: nx-deps-${{ github.sha }}
