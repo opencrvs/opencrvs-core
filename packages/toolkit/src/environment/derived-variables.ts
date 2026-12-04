@@ -193,12 +193,5 @@ export const derivedVariables = [
     valueType: 'VARIABLE',
     type: 'disabled',
     scope: 'ENVIRONMENT'
-  },
-  {
-    name: 'INTEGRATION_NAMES',
-    valueLabel: 'INTEGRATION_NAMES',
-    valueType: 'VARIABLE',
-    type: 'disabled',
-    scope: 'ENVIRONMENT'
   }
 ] as const

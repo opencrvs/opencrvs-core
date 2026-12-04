@@ -8,51 +8,56 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
-  addCountryConfigIntegration,
-  generateIntegrationSecret,
-  getIntegrationSecretNames,
-  parseIntegrationNames
+  getIntegrationSecretName,
+  parseIntegrationNames,
+  readIntegrationNames
 } from './integrations'
 
-describe('addCountryConfigIntegration', () => {
-  it('puts COUNTRYCONFIG first, once', () => {
-    expect(addCountryConfigIntegration([])).toEqual(['COUNTRYCONFIG'])
-    expect(addCountryConfigIntegration(['MOSIP', 'COUNTRYCONFIG'])).toEqual([
-      'COUNTRYCONFIG',
-      'MOSIP'
-    ])
-  })
-})
-
 describe('parseIntegrationNames', () => {
-  it('returns the names without spaces, empty items and duplicates', () => {
-    expect(parseIntegrationNames(' MOSIP, DHIS2,,MOSIP ')).toEqual([
-      'MOSIP',
-      'DHIS2'
-    ])
+  it('returns the names without spaces, empty items, duplicates and COUNTRYCONFIG', () => {
+    expect(
+      parseIntegrationNames(' MOSIP, DHIS2,,MOSIP,COUNTRYCONFIG ')
+    ).toEqual(['MOSIP', 'DHIS2'])
   })
 
-  it('returns null when a name cannot be part of a GitHub secret name', () => {
+  it('returns an empty list for an empty value', () => {
+    expect(parseIntegrationNames('')).toEqual([])
+  })
+
+  it('returns null when a name cannot be part of an environment variable name', () => {
     expect(parseIntegrationNames('MOSIP,dhis-2')).toBeNull()
   })
 })
 
-describe('getIntegrationSecretNames', () => {
-  it('returns the secret names that the sync workflow reads', () => {
-    expect(getIntegrationSecretNames('MOSIP')).toEqual({
-      clientId: 'MOSIP_INTEGRATION_CLIENT_ID',
-      clientSecret: 'MOSIP_INTEGRATION_CLIENT_SECRET'
-    })
+describe('getIntegrationSecretName', () => {
+  it('returns the Secret name that the chart makes', () => {
+    expect(getIntegrationSecretName('MOSIP')).toBe('mosip-integration-client')
+    expect(getIntegrationSecretName('MY_APP')).toBe('my-app-integration-client')
   })
 })
 
-describe('generateIntegrationSecret', () => {
-  it('makes a different secret from 32 random bytes each time', () => {
-    const secret = generateIntegrationSecret()
+describe('readIntegrationNames', () => {
+  function writeValues(content: string) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'integrations-'))
+    const file = path.join(dir, 'values.yaml')
+    fs.writeFileSync(file, content)
+    return file
+  }
 
-    expect(Buffer.from(secret, 'base64url')).toHaveLength(32)
-    expect(generateIntegrationSecret()).not.toBe(secret)
+  it('returns the names in the integrations list', () => {
+    const file = writeValues(
+      'integrations:\n  - name: MOSIP\n    secretName: mosip-integration-client\n'
+    )
+    expect(readIntegrationNames(file)).toEqual(['MOSIP'])
+  })
+
+  it('returns an empty list when the file or the list does not exist', () => {
+    expect(readIntegrationNames('/does/not/exist/values.yaml')).toEqual([])
+    expect(readIntegrationNames(writeValues('hostname: x\n'))).toEqual([])
   })
 })

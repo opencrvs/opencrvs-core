@@ -23,7 +23,7 @@ interface IntegrationConfig {
  * makes the client id and the secret of each one, and gives events only the
  * hash of the secret. So no secret is here. Read each client id from the
  * environment, for example MOSIP_INTEGRATION_CLIENT_ID for the integration
- * that INTEGRATION_NAMES lists as MOSIP.
+ * that the chart's `integrations` list names MOSIP.
  */
 export const INTEGRATIONS: IntegrationConfig[] = [
   // Country config's own client, for its calls to core: core's requests to

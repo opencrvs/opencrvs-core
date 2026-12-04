@@ -9,7 +9,6 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { randomUUID } from 'crypto'
 import { Octokit } from '@octokit/core'
 import kleur from 'kleur'
 import prompts, { PromptObject } from 'prompts'
@@ -50,11 +49,9 @@ import {
 import { derivedVariables } from './derived-variables'
 import { generateLongPassword, findExistingValue } from './utils'
 import {
-  COUNTRY_CONFIG_INTEGRATION,
-  addCountryConfigIntegration,
-  generateIntegrationSecret,
-  getIntegrationSecretNames,
-  parseIntegrationNames
+  getIntegrationSecretName,
+  parseIntegrationNames,
+  readIntegrationNames
 } from './integrations'
 
 import { error, info, log, success, warn } from './logger'
@@ -94,7 +91,10 @@ import { askQuestionWithEditor } from './editor-questions'
 import { selectWithCustom, getIndexFromChoices } from './questions-helper'
 import { validateRegistryCredentials } from './registry'
 import { manageUsers } from './manage-users'
-import { getEnvironmentInventoryPath } from './paths'
+import {
+  getEnvironmentInventoryPath,
+  getEnvironmentServicesValuesPath
+} from './paths'
 
 function questionToPrompt<T extends string>({
   valueType,
@@ -957,28 +957,18 @@ export async function runSetupEnvironment() {
   await promptAndStoreAnswer(emailQuestions, existingValues)
 
   log('\n', kleur.bold().underline('INTEGRATIONS'))
-  const existingIntegrationNames = findExistingValue(
-    'INTEGRATION_NAMES',
-    'VARIABLE',
-    'ENVIRONMENT',
-    existingValues
-  )
-  const existingOtherIntegrationNames = (
-    parseIntegrationNames(
-      process.env.INTEGRATION_NAMES ?? existingIntegrationNames?.value ?? ''
-    ) ?? []
-  ).filter((name) => name !== COUNTRY_CONFIG_INTEGRATION)
-  const integrationNames = addCountryConfigIntegration(
+  const integrationNames =
     parseIntegrationNames(
       await input({
-        message: `${kleur.cyan('INTEGRATION_NAMES')}: Which other integrations does the country configuration declare in GET /config/integrations? Write the names with commas between them, for example MOSIP,DHIS2. Leave it empty if there are none.`,
-        default: existingOtherIntegrationNames.join(','),
+        message: `${kleur.cyan('Integrations')}: Which integrations other than country config does the country configuration declare in GET /config/integrations? Write the names with commas between them, for example MOSIP,DHIS2. Leave it empty if there are none. The chart makes the client id and the secret of each one.`,
+        default: readIntegrationNames(
+          getEnvironmentServicesValuesPath(environment)
+        ).join(','),
         validate: (value: string) =>
           parseIntegrationNames(value) !== null ||
           'Use only capital letters, digits and underscores in each name, for example MOSIP or DHIS2.'
       })
     ) ?? []
-  )
 
   const allAnswers = ALL_ANSWERS.reduce((acc, answer) => {
     return { ...acc, ...answer }
@@ -1072,49 +1062,6 @@ export async function runSetupEnvironment() {
     scope: 'ENVIRONMENT' as const
   })
   derivedUpdates.push(...ssl_answers)
-  derivedUpdates.push({
-    name: 'INTEGRATION_NAMES',
-    type: 'VARIABLE' as const,
-    didExist: existingIntegrationNames,
-    value: integrationNames.join(','),
-    scope: 'ENVIRONMENT' as const
-  })
-  for (const integrationName of integrationNames) {
-    const { clientId, clientSecret } =
-      getIntegrationSecretNames(integrationName)
-    // GitHub never returns the value of a secret, so keep the existing values
-    // and make values only for a new integration
-    for (const [secretName, newValue] of [
-      [clientId, randomUUID()],
-      [clientSecret, generateIntegrationSecret()]
-    ] as const) {
-      // Otherwise the script lists these secrets as unknown
-      ALL_QUESTIONS.push({
-        name: secretName,
-        valueLabel: secretName,
-        valueType: 'SECRET',
-        type: 'disabled',
-        scope: 'ENVIRONMENT'
-      })
-      derivedUpdates.push({
-        name: secretName,
-        type: 'SECRET' as const,
-        didExist: findExistingValue(
-          secretName,
-          'SECRET',
-          'ENVIRONMENT',
-          existingValues
-        ),
-        value: findExistingOrDefine(
-          secretName,
-          'SECRET',
-          'ENVIRONMENT',
-          newValue
-        ),
-        scope: 'ENVIRONMENT' as const
-      })
-    }
-  }
   if (configureBackup) {
     derivedUpdates.push({
       name: 'BACKUP_ENCRYPTION_PASSPHRASE',
@@ -1731,7 +1678,11 @@ export async function runSetupEnvironment() {
     restore_host: restoreHost || '',
     backup_enabled: configureBackup ? true : false,
     backup_type: backupType,
-    backup_host: backupHost || ''
+    backup_host: backupHost || '',
+    integrations: integrationNames.map((name) => ({
+      name,
+      secretName: getIntegrationSecretName(name)
+    }))
   })
 
   log('\n', kleur.bold().underline('Updating workflow files'))
