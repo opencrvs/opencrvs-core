@@ -51,6 +51,7 @@ import { derivedVariables } from './derived-variables'
 import { generateLongPassword, findExistingValue } from './utils'
 import {
   COUNTRY_CONFIG_INTEGRATION,
+  addCountryConfigIntegration,
   generateIntegrationSecret,
   getIntegrationSecretNames,
   parseIntegrationNames
@@ -962,26 +963,22 @@ export async function runSetupEnvironment() {
     'ENVIRONMENT',
     existingValues
   )
-  const integrationNames =
+  const existingOtherIntegrationNames = (
+    parseIntegrationNames(
+      process.env.INTEGRATION_NAMES ?? existingIntegrationNames?.value ?? ''
+    ) ?? []
+  ).filter((name) => name !== COUNTRY_CONFIG_INTEGRATION)
+  const integrationNames = addCountryConfigIntegration(
     parseIntegrationNames(
       await input({
-        message: `${kleur.cyan('INTEGRATION_NAMES')}: Which integrations does the country configuration declare in GET /config/integrations? Write the names with commas between them, for example COUNTRYCONFIG,MOSIP. COUNTRYCONFIG is required, because country config calls core with it.`,
-        default:
-          process.env.INTEGRATION_NAMES ??
-          existingIntegrationNames?.value ??
-          COUNTRY_CONFIG_INTEGRATION,
-        validate: (value: string) => {
-          const names = parseIntegrationNames(value)
-          if (names === null) {
-            return 'Use only capital letters, digits and underscores in each name, for example MOSIP or DHIS2.'
-          }
-          return (
-            names.includes(COUNTRY_CONFIG_INTEGRATION) ||
-            `Add ${COUNTRY_CONFIG_INTEGRATION}. Country config calls core with it.`
-          )
-        }
+        message: `${kleur.cyan('INTEGRATION_NAMES')}: Which other integrations does the country configuration declare in GET /config/integrations? Write the names with commas between them, for example MOSIP,DHIS2. Leave it empty if there are none.`,
+        default: existingOtherIntegrationNames.join(','),
+        validate: (value: string) =>
+          parseIntegrationNames(value) !== null ||
+          'Use only capital letters, digits and underscores in each name, for example MOSIP or DHIS2.'
       })
     ) ?? []
+  )
 
   const allAnswers = ALL_ANSWERS.reduce((acc, answer) => {
     return { ...acc, ...answer }

@@ -10,10 +10,21 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  addCountryConfigIntegration,
   generateIntegrationSecret,
   getIntegrationSecretNames,
   parseIntegrationNames
 } from './integrations'
+
+describe('addCountryConfigIntegration', () => {
+  it('puts COUNTRYCONFIG first, once', () => {
+    expect(addCountryConfigIntegration([])).toEqual(['COUNTRYCONFIG'])
+    expect(addCountryConfigIntegration(['MOSIP', 'COUNTRYCONFIG'])).toEqual([
+      'COUNTRYCONFIG',
+      'MOSIP'
+    ])
+  })
+})
 
 describe('parseIntegrationNames', () => {
   it('returns the names without spaces, empty items and duplicates', () => {

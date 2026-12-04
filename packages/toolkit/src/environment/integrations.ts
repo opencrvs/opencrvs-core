@@ -33,6 +33,14 @@ export function parseIntegrationNames(value: string): string[] | null {
 }
 
 /** The sync workflow in the infrastructure repo reads the same names. */
+/** Country config always calls core with its own client, so nobody lists it. */
+export function addCountryConfigIntegration(names: string[]) {
+  return [
+    COUNTRY_CONFIG_INTEGRATION,
+    ...names.filter((name) => name !== COUNTRY_CONFIG_INTEGRATION)
+  ]
+}
+
 export function getIntegrationSecretNames(name: string) {
   return {
     clientId: `${name}_INTEGRATION_CLIENT_ID`,
