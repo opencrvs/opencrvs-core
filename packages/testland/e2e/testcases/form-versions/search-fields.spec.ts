@@ -22,7 +22,8 @@ import { createVersionedRecord } from '@e2e/support/form-versions'
 /**
  * Version 'initial' keeps the father's name in the TEXT fields `father.firstname`
  * and `father.surname`. Version 'v2' keeps it in the NAME field `father.name`.
- * The search inputs and the deduplication of version 'initial' list both fields.
+ * The father's name input searches all 3 fields. The deduplication of version 'initial'
+ * lists each TEXT field with the NAME field.
  */
 
 /** A name that no other record has, so that search finds only the records of the test. */
@@ -70,7 +71,7 @@ function getFatherDetails(father: { firstname: string; surname: string }) {
 const INITIAL_ONLY_FIELDS = { 'father.maritalStatus': 'MARRIED' }
 
 test.describe("Search fields across birth versions: the father's name", () => {
-  test("The father's first name and surname inputs find records of both versions", async ({
+  test("The father's name input finds records of both versions", async ({
     page
   }) => {
     const token = await getToken(CREDENTIALS.REGISTRAR)
@@ -95,14 +96,14 @@ test.describe("Search fields across birth versions: the father's name", () => {
       ...getFatherDetails(father)
     })
 
-    await test.step("Search by the father's first name and surname", async () => {
+    await test.step("Search by the father's name", async () => {
       await login(page, CREDENTIALS.REGISTRAR)
       await page.click('#searchType')
       await expectInUrl(page, 'advanced-search')
       await page.getByText('Birth', { exact: true }).click()
       await page.getByText('Father details').click()
-      await type(page, '#father____firstname', father.firstname)
-      await type(page, '#father____surname', father.surname)
+      await type(page, '#firstname', father.firstname)
+      await type(page, '#surname', father.surname)
       await page.click('#search')
       await expect(page).toHaveURL(/.*\/search-result/)
     })
