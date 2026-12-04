@@ -2,6 +2,10 @@
 
 ## 2.1.5
 
+### Bug fixes
+
+- The "Kubernetes Pods" view of the Kibana Infrastructure inventory shows the pods again. Dropped the `kubernetes.pod.uid` field from Filebeat and metricbeat `drop_fields` list, which this view needs. [#14620](https://github.com/opencrvs/opencrvs-core/pull/14620)
+
 ## 2.1.4
 
 ### Security
