@@ -9,7 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import React, { useEffect, useMemo } from 'react'
+import React, { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   useTypedParams,
@@ -26,11 +26,8 @@ import {
   deepMerge,
   EventState,
   getDeclaration,
-  getOrThrow,
   getCurrentEventState,
   UUID,
-  getAssignmentStatus,
-  AssignmentStatus,
   eventAttachmentPath
 } from '@opencrvs/commons/client'
 import { Content, ContentSize } from '@opencrvs/components/lib/Content'
@@ -43,12 +40,10 @@ import { withSuspense } from '@client/v2-events/components/withSuspense'
 import { useDrafts } from '@client/v2-events/features/drafts/useDrafts'
 import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
 import { recordAnchorDate } from '@client/v2-events/utils'
-import { useAuthentication } from '@client/utils/userUtils'
 import { useOnlineStatus } from '@client/utils'
 import { queryClient, useTRPC } from '@client/v2-events/trpc'
 
 import { useCanAccessEventWithScopes } from '@client/v2-events/hooks/useCanAccessEventWithScopes'
-import { removeCachedFiles } from '../files/cache'
 
 const messages = defineMessages({
   offlineTitle: {
@@ -74,12 +69,6 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
   const event = events.getEvent.useGetOrDownloadEvent(eventId)
   const validatorContext = useValidatorContext(event)
 
-  const maybeAuth = useAuthentication()
-  const authentication = getOrThrow(
-    maybeAuth,
-    'Authentication is not available but is required'
-  )
-
   const { getRemoteDraftByEventId } = useDrafts()
   const draft = getRemoteDraftByEventId(event.id)
   const { eventConfiguration: configuration } = useEventConfiguration(
@@ -93,11 +82,6 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
       ? applyDraftToEventIndex(eventState, draft, configuration)
       : eventState
   }, [draft, event, configuration])
-
-  const assignmentStatus = getAssignmentStatus(
-    eventStateWithDraft,
-    authentication.sub
-  )
 
   const { formatMessage } = useIntlFormatMessageWithFlattenedParams()
 
@@ -113,17 +97,6 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
 
     return Object.keys(cleaned).length > 0 ? cleaned : undefined
   }, [event, draft])
-
-  useEffect(() => {
-    return () => {
-      if (assignmentStatus === AssignmentStatus.ASSIGNED_TO_SELF) {
-        return
-      }
-      void (async () => {
-        await removeCachedFiles(event)
-      })()
-    }
-  }, [event, assignmentStatus])
 
   const actionConfiguration = configuration.actions.find(
     (a) => a.type === ActionType.READ

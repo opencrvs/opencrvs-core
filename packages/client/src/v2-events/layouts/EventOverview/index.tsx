@@ -26,8 +26,11 @@ import styled from 'styled-components'
 import {
   ActionType,
   applyDraftToEventIndex,
+  AssignmentStatus,
   deepDropNulls,
-  EventStatus
+  EventStatus,
+  getAssignmentStatus,
+  getOrThrow
 } from '@opencrvs/commons/client'
 import {
   AppBar,
@@ -52,6 +55,7 @@ import { constantsMessages } from '@client/i18n/messages/constants'
 import { useLocations } from '@client/v2-events/hooks/useLocations'
 import { useCanAccessEventWithScopes } from '@client/v2-events/hooks/useCanAccessEventWithScopes'
 import { useEventActionConfigurationResolver } from '@client/v2-events/features/workqueues/Actions/useActionConfigurationResolver'
+import { useAuthentication } from '@client/utils/userUtils'
 
 const Tab = styled.button`
   border: none;
@@ -164,7 +168,11 @@ export function EventOverviewLayout({
 }) {
   const { eventId } = useTypedParams(ROUTES.V2.EVENTS.EVENT)
   const [{ backTo }] = useTypedSearchParams(ROUTES.V2.EVENTS.EVENT)
-  const { searchEventById } = useEvents()
+  const { searchEventById, getEvent } = useEvents()
+  const authentication = getOrThrow(
+    useAuthentication(),
+    'Authentication is not available but is required'
+  )
   const { getRemoteDraftByEventId } = useDrafts()
   const draft = getRemoteDraftByEventId(eventId)
   const { getUsers } = useUsers()
@@ -185,6 +193,12 @@ export function EventOverviewLayout({
   const event = eventResults.results[0]
   const { resolveAction } = useEventActionConfigurationResolver(event)
   const readActionStatus = resolveAction(ActionType.READ)
+
+  getEvent.useViewedEventLifetime(
+    eventId,
+    getAssignmentStatus(event, authentication.sub) ===
+      AssignmentStatus.ASSIGNED_TO_SELF
+  )
 
   const { eventConfiguration } = useEventConfiguration(event.type)
   const eventIndexWithDraftApplied = draft
