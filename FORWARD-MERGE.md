@@ -60,6 +60,11 @@ Do the work in the private fork of the GitHub security advisory:
 4. **Run the tests locally.** CI does not run in advisory private forks.
 5. **When the embargo ends, merge all the advisory PRs at the same time.**
 
+If the fix was made in the `opencrvs-embargo` repository, bring it into this repository when the embargo ends:
+
+1. Merge each `release/X.Y.x` of `opencrvs-embargo` into the same branch here, and push it without a PR (this needs an admin). Start with the newest line. Then each push finds the commits already in the newer line, and the forward-merge workflow has nothing to merge.
+2. Bring `develop` through a PR. Keep this repository's `.github/workflows/deploy-to-feature-environment.yml`. The `opencrvs-embargo` version runs e2e from that repository.
+
 After the release, the chain runs as usual. Every line already has the fix commits, so the forward-merge PRs have nothing to resolve for the fix.
 
 ## Running the workflow by hand
