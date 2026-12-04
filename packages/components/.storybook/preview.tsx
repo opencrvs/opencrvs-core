@@ -76,6 +76,7 @@ const preview: Preview = {
       storySort: {
         order: [
           'Introduction',
+          'Foundations',
           'Styles',
           'Typography',
           'Layout',
