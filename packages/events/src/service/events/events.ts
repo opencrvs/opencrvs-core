@@ -13,6 +13,7 @@ import { TRPCError } from '@trpc/server'
 import { NoResultError } from 'kysely'
 import * as z from 'zod/v4'
 import {
+  DistributiveOmit,
   eventAttachmentPath,
   logger,
   TokenUserType,
@@ -55,6 +56,12 @@ import { indexEvent } from '@events/service/indexing/indexing'
 import * as draftsRepo from '@events/storage/postgres/events/drafts'
 import * as eventsRepo from '@events/storage/postgres/events/events'
 import { getValidatorContext } from '@events/router/middleware/validate/utils'
+
+/** An action input that the service stores. The country config can add a declaration to any action. */
+export type ConfirmedActionInput = DistributiveOmit<
+  ActionInputWithType,
+  'declaration'
+> & { declaration: ActionUpdate }
 
 export class EventNotFoundError extends TRPCError {
   constructor(id: string) {
@@ -258,7 +265,7 @@ function extractFileValues(
 }
 
 export function buildAction(
-  input: ActionInputWithType,
+  input: ConfirmedActionInput,
   status: ActionStatus,
   user: TrpcUserContext
 ) {
@@ -342,7 +349,7 @@ export function buildAction(
  * 409: an event has at most one requested action waiting for its outcome.
  */
 async function addRequestedAction(
-  input: ActionInputWithType,
+  input: ConfirmedActionInput,
   user: TrpcUserContext,
   configuration: EventConfig
 ) {
@@ -372,7 +379,7 @@ async function addRequestedAction(
  * @returns The updated event document with the new action included.
  */
 export async function addAction(
-  input: ActionInputWithType,
+  input: ConfirmedActionInput,
   {
     eventId,
     user,
@@ -489,7 +496,7 @@ function resolveKeepAssignment(
  * Returns the updated event document.
  */
 export async function processAction(
-  input: ActionInputWithType,
+  input: ConfirmedActionInput,
   {
     eventId,
     user,
