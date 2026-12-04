@@ -16,6 +16,8 @@ elasticsearch:
   host: elasticsearch.opencrvs-deps-dev.svc.cluster.local
   port: 9200
   reindex_enabled: true
+  # The reindex hook fails if it does not complete in this time. This includes the retries.
+  reindex_deadline_seconds: 10800
   cronjob:
     enabled: false
     schedule: '0 2 * * *'
@@ -379,13 +381,12 @@ client:
     # FIXME: Do we need define this variable?
     DECLARED_DECLARATION_SEARCH_QUERY_COUNT: 100
 
-# COUNTRYCONFIG is a required integration. To add another integration, list
-# COUNTRYCONFIG again with it: Helm replaces the whole list.
-integrations:
-  - name: COUNTRYCONFIG
-    secretName: countryconfig-integration-client
-    clientId: ''
-    clientSecret: ''
+# The integrations other than country config, for example:
+#   - name: MOSIP
+#     secretName: mosip-integration-client
+#     clientId: ''      # generated when empty
+#     clientSecret: ''  # generated when empty
+integrations: []
 
 # Countryconfig service configuration, including the image tag and port number.
 countryconfig:
@@ -393,6 +394,10 @@ countryconfig:
     name: opencrvs/ocrvs-countryconfig
     tag: v2.1.0
   port: 3040
+  # The system client that country config calls core with. Generated when empty.
+  integration_client_secret_name: countryconfig-integration-client
+  integration_client_id: ''
+  integration_client_secret: ''
   network_policy:
     # countryconfig needs public-internet egress regardless of the global
     # network_policy.egress_mode: it integrates with per-country SMTP

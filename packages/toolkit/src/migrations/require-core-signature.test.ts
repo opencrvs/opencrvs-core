@@ -70,6 +70,12 @@ server.route({
   options: { tags: ['api'] }
 })
 server.route({
+  method: 'POST',
+  path: '/reindex',
+  handler: reindexHandler,
+  options: { auth: false }
+})
+server.route({
   method: 'GET',
   path: '/ping',
   handler: pingHandler,
@@ -79,7 +85,7 @@ server.route({
       setCoreAuthOnRoutes
     )
 
-    expect(result).toEqual({ routes: 3, warnings: [] })
+    expect(result).toEqual({ routes: 4, warnings: [] })
     expect(text).toContain(`path: '/config/application',
   handler: applicationConfigHandler,
   options: {
@@ -98,6 +104,9 @@ server.route({
     expect(text).toContain(`path: '/certificates/{id}',
   handler: certificateHandler,
   options: { tags: ['api'] }`)
+    expect(text).toContain(`path: '/reindex',
+  handler: reindexHandler,
+  options: { auth: 'core' }`)
     expect(text).toContain(`path: '/ping',
   handler: pingHandler,
   options: { auth: false }`)

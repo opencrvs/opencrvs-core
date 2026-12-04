@@ -238,19 +238,26 @@ async function upsertAnalyticsEventActions(
   return
 }
 
+function keepIfInAnalytics(event: EventDocument) {
+  if (findEventConfig(event)) {
+    return true
+  }
+  logger.warn(
+    `Event with id "${event.id}" has unsupported event type "${event.type}". Record will not be written in the analytics database.`
+  )
+  return false
+}
+
 export async function importEvents(events: EventDocument[], trx: Kysely<any>) {
-  if (events.length === 0) {
+  const supportedEvents = events.filter(keepIfInAnalytics)
+  if (supportedEvents.length === 0) {
     return
   }
-  await upsertAnalyticsEventActions(events, trx)
+  await upsertAnalyticsEventActions(supportedEvents, trx)
 }
 
 export async function importEvent(event: EventDocument, trx: Kysely<any>) {
-  const eventConfig = findEventConfig(event)
-  if (!eventConfig) {
-    logger.warn(
-      `Event with id "${event.id}" has unsupported event type "${event.type}". Record will not be written in the analytics database.`
-    )
+  if (!keepIfInAnalytics(event)) {
     return
   }
 

@@ -334,33 +334,112 @@ describe('splitSearchParamsByFit', () => {
   }
   const fields: FieldConfig[] = [
     { id: 'applicant.nickname', type: FieldType.TEXT, label },
-    { id: 'applicant.height', type: FieldType.NUMBER, label }
+    { id: 'applicant.height', type: FieldType.NUMBER, label },
+    { id: 'applicant.office', type: FieldType.LOCATION, label },
+    {
+      id: 'applicant.membership',
+      type: FieldType.RADIO_GROUP,
+      label,
+      options: [{ value: 'ACTIVE', label }]
+    },
+    {
+      id: 'applicant.address',
+      type: FieldType.FIELD_GROUP,
+      label,
+      fields: [{ id: 'country', type: FieldType.COUNTRY, label }]
+    }
   ]
+  const OFFICE_ID = '028d2c85-ca31-426d-b5d1-2cef545a4902'
+  const locationIds = new Set([OFFICE_ID])
 
   it('keeps a value that fits its field', () => {
     expect(
-      splitSearchParamsByFit(fields, { 'applicant.nickname': 'Ace' })
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.nickname': 'Ace' },
+        locationIds
+      )
     ).toEqual({ values: { 'applicant.nickname': 'Ace' }, unfitFieldIds: [] })
   })
 
   it('reads the text of a number back as a number', () => {
     expect(
-      splitSearchParamsByFit(fields, { 'applicant.height': '180' })
+      splitSearchParamsByFit(fields, { 'applicant.height': '180' }, locationIds)
     ).toEqual({ values: { 'applicant.height': 180 }, unfitFieldIds: [] })
   })
 
   it('leaves out and reports a value that no longer fits its field', () => {
     expect(
-      splitSearchParamsByFit(fields, {
-        'applicant.nickname': { firstname: 'Ace', surname: 'Smith' }
-      })
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.nickname': { firstname: 'Ace', surname: 'Smith' } },
+        locationIds
+      )
     ).toEqual({ values: {}, unfitFieldIds: ['applicant.nickname'] })
   })
 
   it('leaves out, without reporting, a param that names no field', () => {
     expect(
-      splitSearchParamsByFit(fields, { eventType: 'tennis-club-membership' })
+      splitSearchParamsByFit(
+        fields,
+        { eventType: 'tennis-club-membership' },
+        locationIds
+      )
     ).toEqual({ values: {}, unfitFieldIds: [] })
+  })
+
+  it('keeps a pinned location that exists', () => {
+    const pinned = `${OFFICE_ID}:9b2e4a8f-4c3d-4f5e-8a6b-1c2d3e4f5a6b`
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.office': pinned },
+        locationIds
+      )
+    ).toEqual({ values: { 'applicant.office': pinned }, unfitFieldIds: [] })
+  })
+
+  it('leaves out and reports a location that does not exist', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.office': '5f3c2b1a-0d9e-4c8b-a7f6-e5d4c3b2a190' },
+        locationIds
+      )
+    ).toEqual({ values: {}, unfitFieldIds: ['applicant.office'] })
+  })
+
+  it('leaves out and reports a group with a country that does not exist', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.address': { country: 'ABC' } },
+        locationIds
+      )
+    ).toEqual({ values: {}, unfitFieldIds: ['applicant.address'] })
+  })
+
+  it('keeps a radio value that is an option', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.membership': 'ACTIVE' },
+        locationIds
+      )
+    ).toEqual({
+      values: { 'applicant.membership': 'ACTIVE' },
+      unfitFieldIds: []
+    })
+  })
+
+  it('leaves out and reports a radio value that is not an option', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.membership': 'ABC' },
+        locationIds
+      )
+    ).toEqual({ values: {}, unfitFieldIds: ['applicant.membership'] })
   })
 })
 

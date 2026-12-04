@@ -62,9 +62,6 @@ import { tokenHandler } from '@auth/features/oauthToken/handler'
 import { logger } from '@opencrvs/commons'
 import { getPublicKey } from '@auth/features/authenticate/service'
 import { jwksHandler } from '@auth/features/wellKnown/handler'
-import reindexingTokenHandler, {
-  responseSchema as reindexResponseSchema
-} from './features/reindexToken/handler'
 import { badRequest } from '@hapi/boom'
 
 export type AuthServer = {
@@ -133,21 +130,6 @@ export async function createServer() {
     }
   })
 
-  // curl -H 'Content-Type: application/json' http://localhost:4040/reindexing-token
-  server.route({
-    method: 'GET',
-    path: '/internal/reindexing-token',
-    handler: reindexingTokenHandler,
-    options: {
-      tags: ['api'],
-      description: 'Create a token for migrations to call reindexing endpoints',
-      notes:
-        'Returns a token to be used for reindexing endpoints. This endpoint should never be called directly by clients.',
-      response: {
-        schema: reindexResponseSchema
-      }
-    }
-  })
   // curl -H 'Content-Type: application/json' -d '{"username": "test.user", "password": "test"}' http://localhost:4040/authenticate
   server.route({
     method: 'POST',

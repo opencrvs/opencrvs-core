@@ -20,8 +20,6 @@ import {
   NameFieldValue
 } from '../events'
 
-export const REINDEX_USER_ID = '00000000-0000-0000-0000-000000000000' as UUID
-
 export const UserName = NameFieldValue.omit({ middlename: true })
 
 const UserStatus = z.enum(['active', 'deactivated', 'pending'])

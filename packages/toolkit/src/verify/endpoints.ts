@@ -96,6 +96,7 @@ const SECURED_ENDPOINTS: readonly EndpointCheck[] = [
     })
   ),
   { method: 'POST', path: '/trigger/telemetry' },
+  { method: 'POST', path: '/reindex' },
   {
     method: 'GET',
     path: `/certificates/${PROBE_SEGMENT}`,

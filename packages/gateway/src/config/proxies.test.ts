@@ -127,7 +127,6 @@ describe('auth proxy', () => {
       '/ping',
       '/.well-known',
       '/internal/service-token',
-      '/internal/reindexing-token',
       '/verifyToken',
       ...allowedAuthPaths.map((path) => path.slice('/auth'.length))
     ]) {
@@ -181,14 +180,12 @@ describe('auth proxy', () => {
   // Internal auth routes mint tokens without credentials and must only be
   // reachable from inside the cluster, never through the gateway.
   const blockedAttempts = [
-    '/auth/internal/reindexing-token',
     '/auth/internal/service-token',
-    '/auth/internal%2freindexing-token',
-    '/auth/internal%2Freindexing-token',
     '/auth/internal%2Fservice-token',
-    '/auth/%2Finternal%2Freindexing-token',
-    '/auth/%2E%2E%2Finternal%2Freindexing-token',
-    '/auth/refreshToken%2F..%2Finternal%2Freindexing-token',
+    '/auth/internal%2fservice-token',
+    '/auth/%2Finternal%2Fservice-token',
+    '/auth/%2E%2E%2Finternal%2Fservice-token',
+    '/auth/refreshToken%2F..%2Finternal%2Fservice-token',
     '/auth/verifyCode%3F',
     '/auth/verifyToken'
   ]

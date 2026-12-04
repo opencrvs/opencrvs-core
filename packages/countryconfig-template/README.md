@@ -76,10 +76,10 @@ OpenCRVS Core calls the following endpoints. After upgrading, you can run `npx @
 - `POST /trigger/events/{event}/actions/{action}`: called when an action is performed on an event. This is where you can integrate with external systems, or generate registration numbers on `REGISTER`. See [Action Confirmation](#action-confirmation).
 - `POST /trigger/user/*`: one route per user notification, such as `/trigger/user/user-created`, `/trigger/user/reset-password` or `/trigger/user/2fa`, to be sent to users by SMS, email or another method
 - `POST /trigger/telemetry`: receives usage reports from the events service
+- `POST /reindex`: receives the records in batches when core rebuilds its search indices, to fill the analytics database
 
 **Other**
 
-- `POST /reindex`: receives events from Core when it reindexes, to populate the analytics database
 - `GET /ping`: health check endpoint used for monitoring
 - `POST /email`: sends an email, used internally e.g. for monitoring alerts and deployment notifications. It is blocked from outside the cluster in deployed environments.
 

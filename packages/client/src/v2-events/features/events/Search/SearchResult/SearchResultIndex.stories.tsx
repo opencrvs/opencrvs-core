@@ -10,7 +10,6 @@
  */
 import React from 'react'
 import { Meta, StoryObj } from '@storybook/react-vite'
-import { within } from 'storybook/test'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import {
   ActionType,
@@ -99,16 +98,6 @@ const longPillStoryParams = {
       ]
     }
   }
-}
-
-async function waitForLongPill(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement)
-  await canvas.findByTestId('search-result', {}, { timeout: 5000 })
-  await canvas.findByText(
-    `Applicant's name: ${LONG_FIRSTNAME} ${LONG_SURNAME}`,
-    {},
-    { timeout: 5000 }
-  )
 }
 
 export const LongSearchCriteriaPillDesktop: Story = {

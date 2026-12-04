@@ -19,6 +19,7 @@ import { main as resolveVersionedEventConfig } from './resolve-versioned-event-c
 import { main as updateToolkitDependency } from './persistent/update-toolkit-dependency'
 import { main as replaceIncompleteFlag } from './replace-incomplete-flag'
 import { main as requireCoreSignature } from './require-core-signature'
+import { main as removeReindexScope } from './remove-reindex-scope'
 import { main as upgradeTilt } from './upgrade-tilt'
 
 /**
@@ -46,6 +47,7 @@ export async function runUpgrade(toolkitVersion: string) {
   // helper that this step adds
   await addCountryConfigClient()
   await requireCoreSignature()
+  await removeReindexScope()
   await upgradeTilt()
   await addE2ETests()
   // Last, so a failed upgrade leaves the version it upgrades from in place

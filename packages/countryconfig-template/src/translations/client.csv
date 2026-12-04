@@ -1080,7 +1080,6 @@ system.user.settings.incorrectPassword,Response message for incorrect password f
 system.user.settings.incorrectVerifyCode,Response message for incorrect Verify code for phone number change,Verify code incorrect. Please try again.,Code de vérification incorrect. Veuillez réessayer.
 system.user.settings.language,Language name,"{language, select, en {English} fr {Français} other {{language}}}","{language, select, en {English} fr {Français} other {{language}}}"
 system.user.settings.name,label for Name,Name,Nom
-system.user.settings.passwordUpdated,Password change message on success,Password was successfully changed,Le mot de passe a été changé avec succès
 system.user.settings.phonedNumberUpdated,Phone change message on success,Phone number updated,Numéro de téléphone mis à jour
 system.user.settings.profileImage,Label for profile image,Profile Image,Image de profil
 system.user.settings.systemLanguage,Label for system language,System language,Langue du système
