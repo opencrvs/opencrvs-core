@@ -379,28 +379,20 @@ client:
     # FIXME: Do we need define this variable?
     DECLARED_DECLARATION_SEARCH_QUERY_COUNT: 100
 
+# COUNTRYCONFIG is a required integration. To add another integration, list
+# COUNTRYCONFIG again with it: Helm replaces the whole list.
+integrations:
+  - name: COUNTRYCONFIG
+    secretName: countryconfig-integration-client
+    clientId: ''
+    clientSecret: ''
+
 # Countryconfig service configuration, including the image tag and port number.
 countryconfig:
   image:
     name: opencrvs/ocrvs-countryconfig
     tag: v2.1.0
   port: 3040
-  # The credentials of the system client that country config calls core with.
-  # - If the Secret exists, the chart does not render it. The chart never changes
-  #   or replaces credentials that are in use.
-  # - If the Secret does not exist, the chart creates it. It takes the id from
-  #   countryconfig.integration_client_id and the secret from
-  #   countryconfig.integration_client_secret. If a value is empty, the chart
-  #   generates one.
-  # If the Secret integration-secret-hashes does not exist, the chart also makes
-  # it with the hash of this secret, so that events makes the integration.
-  # IMPORTANT: To replace the credentials, delete the Secret and upgrade the chart.
-  # Without the sync workflow, also delete integration-secret-hashes.
-  integration_client_secret_name: countryconfig-integration-client
-  # Valid UUIDv4 string, for example "f47ac10b-58cc-4372-a567-0e02b2c3d479"
-  integration_client_id: ''
-  # Random string, for example "2Lv5uUcjidAjcr7fvUFT"
-  integration_client_secret: ''
   network_policy:
     # countryconfig needs public-internet egress regardless of the global
     # network_policy.egress_mode: it integrates with per-country SMTP

@@ -80,9 +80,8 @@ spec:
         - name: core-request-signing-key
           secret:
             secretName: opencrvs-core-request-signing-key
-        # Made by the sync workflow in the infrastructure repo, or by
-        # countryconfig-integration-client-secret.yaml. Optional, so that events
-        # also starts in an environment that does not have it yet.
+        # Made by integration-secrets.yaml. Optional, so that events also starts
+        # in an environment that does not have it yet.
         - name: integration-secret-hashes
           secret:
             secretName: {{ .Values.events.integration_hashes_secret }}
