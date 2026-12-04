@@ -280,33 +280,46 @@ export async function precacheFile(path: DocumentPath | FullDocumentPath) {
   }
 }
 
-/** Downloads one batch of files and tracks it in pendingDownloads until it completes. */
+/**
+ * Downloads the files with one presign call. Each file stays in pendingDownloads
+ * until that file is cached, so a view that needs one file does not wait for the others.
+ */
 function startDownload(paths: string[], owner: FileOwner, cache: Cache) {
-  const cancelled = new Set<string>()
-
-  const promise = (async () => {
-    try {
-      const urls = await presignOwnerFiles(owner)
-      await cachePresigned(urls, paths, cache, (path) => cancelled.has(path))
-    } catch (error) {
+  const urls = presignOwnerFiles(owner).catch(
+    (error): Record<string, string> => {
       warnUnlessExpected(error)
-    } finally {
-      paths.forEach((path) => {
-        // A removal can let a newer download take this path.
-        if (pendingDownloads.get(fileKey(path))?.promise === promise) {
-          pendingDownloads.delete(fileKey(path))
-        }
-      })
-      notifyDownloadListeners()
+      return {}
     }
-  })()
-
-  paths.forEach((path) =>
-    pendingDownloads.set(fileKey(path), {
-      promise,
-      cancel: () => cancelled.add(path)
-    })
   )
+
+  paths.forEach((path) => {
+    const key = fileKey(path)
+    let cancelled = false
+
+    const entry: PendingDownload = {
+      promise: Promise.resolve(),
+      cancel: () => {
+        cancelled = true
+      }
+    }
+
+    entry.promise = (async () => {
+      try {
+        await cachePresigned(await urls, [path], cache, () => cancelled)
+      } catch (error) {
+        warnUnlessExpected(error)
+      } finally {
+        // A removal can let a newer download take this path.
+        if (pendingDownloads.get(key) === entry) {
+          pendingDownloads.delete(key)
+          notifyDownloadListeners()
+        }
+      }
+    })()
+
+    pendingDownloads.set(key, entry)
+  })
+
   notifyDownloadListeners()
 }
 
