@@ -38,6 +38,7 @@ import {
 } from '@client/v2-events/features/events/fixtures'
 import { shouldBypassLock } from '@client/utils/lockBypass'
 import { getTestValidatorContext } from '../../../../../../.storybook/decorators'
+import { presignedUploadHandlers } from '../../../../../../.storybook/default-request-handlers'
 import { SignatureField } from './SignatureField'
 
 const meta: Meta<typeof FormFieldGenerator> = {
@@ -160,11 +161,7 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
           })
         ],
         files: [
-          http.post('/api/upload', (req) => {
-            return HttpResponse.text(
-              `uploaded-image-${new Date().getTime()}.jpg`
-            )
-          }),
+          ...presignedUploadHandlers,
           http.get('/:id', () => {
             return new HttpResponse(TestImage.Fish, {
               headers: {
@@ -433,11 +430,7 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
             })
           ],
           files: [
-            http.post('/api/upload', () => {
-              return HttpResponse.text(
-                `uploaded-image-${new Date().getTime()}.jpg`
-              )
-            }),
+            ...presignedUploadHandlers,
 
             ...['/:id', '/events/:eventId/:filename'].map((path) =>
               http.get(path, async () => {
