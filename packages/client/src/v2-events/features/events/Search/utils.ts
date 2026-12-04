@@ -1172,6 +1172,14 @@ function tryParse(value: unknown): unknown {
   return value
 }
 function fitsField(field: FieldConfig, value: unknown) {
+  // The schema of these fields accepts any text, so it does not check the options.
+  if (
+    (field.type === FieldType.SELECT ||
+      field.type === FieldType.RADIO_GROUP) &&
+    !field.options.some((option) => option.value === value)
+  ) {
+    return false
+  }
   return (
     validateFieldInput({ field, value: value as FieldUpdateValue }).length === 0
   )

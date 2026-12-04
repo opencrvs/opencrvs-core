@@ -10,7 +10,7 @@
  */
 import React from 'react'
 import { Meta, StoryObj } from '@storybook/react-vite'
-import { within } from 'storybook/test'
+import { expect, within } from 'storybook/test'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import {
   ActionType,
@@ -25,6 +25,7 @@ import {
 import { TRPCProvider, AppRouter } from '@client/v2-events/trpc'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { serializeSearchParams } from '../utils'
+import { UNFIT_SEARCH_CRITERIA_TOAST_ID } from '../useUnfitSearchCriteriaNotice'
 import { SearchResultIndex } from './SearchResultIndex'
 
 const meta: Meta<typeof SearchResultIndex> = {
@@ -101,16 +102,6 @@ const longPillStoryParams = {
   }
 }
 
-async function waitForLongPill(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement)
-  await canvas.findByTestId('search-result', {}, { timeout: 5000 })
-  await canvas.findByText(
-    `Applicant's name: ${LONG_FIRSTNAME} ${LONG_SURNAME}`,
-    {},
-    { timeout: 5000 }
-  )
-}
-
 export const LongSearchCriteriaPillDesktop: Story = {
   parameters: longPillStoryParams
 }
@@ -118,4 +109,39 @@ export const LongSearchCriteriaPillDesktop: Story = {
 export const LongSearchCriteriaPillMobile: Story = {
   parameters: longPillStoryParams,
   globals: { viewport: { value: 'mobile' } }
+}
+
+export const StatusThatIsNoOptionIsDropped: Story = {
+  parameters: {
+    ...longPillStoryParams,
+    reactRouter: {
+      router: routesConfig,
+      initialPath: `${ROUTES.V2.SEARCH_RESULT.buildPath({
+        eventType: TENNIS_CLUB_MEMBERSHIP
+      })}?${serializeSearchParams({
+        'event.status': 'ABC',
+        eventType: TENNIS_CLUB_MEMBERSHIP
+      })}`
+    },
+    chromatic: { disableSnapshot: true }
+  },
+  play: async ({ canvasElement, step }) => {
+    // The toast renders outside the story's root element.
+    const page = within(canvasElement.ownerDocument.body)
+
+    await step(
+      'A warning says that some criteria no longer apply',
+      async () => {
+        await page.findByTestId(
+          UNFIT_SEARCH_CRITERIA_TOAST_ID,
+          {},
+          { timeout: 5000 }
+        )
+      }
+    )
+
+    await step('The status is left out of the criteria', async () => {
+      await expect(page.queryByText(/Status of record/)).not.toBeInTheDocument()
+    })
+  }
 }
