@@ -101,23 +101,64 @@ describe('Sync of locations into the analytics database', () => {
     listLocations.mockReset()
   })
 
-  it('writes the locations after an action confirmation, with no reindex', async () => {
-    const response = await server.server.inject(
+  function confirmAction() {
+    return server.server.inject(
       coreKey.request('POST', confirmationUrl, eventDocument)
     )
+  }
+
+  /**
+   * The sync runs in the background. The mocks resolve as microtasks, so the
+   * sync is complete when the next macrotask runs. Use this only to check
+   * that something did not happen. A mock that waits for a timer or for I/O
+   * breaks this rule.
+   */
+  function backgroundSyncCompleted() {
+    return new Promise((resolve) => setImmediate(resolve))
+  }
+
+  it('writes the locations after an action confirmation, with no reindex', async () => {
+    const response = await confirmAction()
 
     expect(response.statusCode).toBe(200)
-    expect(importAdministrativeAreas).toHaveBeenCalledWith(administrativeAreas)
-    expect(importLocations).toHaveBeenCalledWith(locations)
+    await vi.waitFor(() => {
+      expect(importAdministrativeAreas).toHaveBeenCalledWith(
+        administrativeAreas
+      )
+      expect(importLocations).toHaveBeenCalledWith(locations)
+    })
+  })
+
+  it('answers the action confirmation before the sync completes', async () => {
+    listLocations.mockReturnValue(new Promise(() => {}))
+
+    const response = await confirmAction()
+
+    expect(response.statusCode).toBe(200)
+    expect(importLocations).not.toHaveBeenCalled()
+  })
+
+  it('starts one sync for action confirmations that arrive during a sync', async () => {
+    let releaseLocations = () => {}
+    listLocations.mockReturnValue(
+      new Promise((resolve) => {
+        releaseLocations = () => resolve(locations)
+      })
+    )
+
+    await Promise.all([confirmAction(), confirmAction()])
+    releaseLocations()
+    await backgroundSyncCompleted()
+
+    expect(listLocations).toHaveBeenCalledTimes(1)
+    expect(importLocations).toHaveBeenCalledTimes(1)
   })
 
   it('does not write the locations again within an hour of the last sync', async () => {
-    await server.server.inject(
-      coreKey.request('POST', confirmationUrl, eventDocument)
-    )
-    await server.server.inject(
-      coreKey.request('POST', confirmationUrl, eventDocument)
-    )
+    await confirmAction()
+    await backgroundSyncCompleted()
+    await confirmAction()
+    await backgroundSyncCompleted()
 
     expect(importLocations).toHaveBeenCalledTimes(1)
   })
@@ -125,32 +166,28 @@ describe('Sync of locations into the analytics database', () => {
   it('writes the locations again more than an hour after the last sync', async () => {
     const lastSyncAt = Date.now()
     const now = vi.spyOn(Date, 'now').mockReturnValue(lastSyncAt)
-    await server.server.inject(
-      coreKey.request('POST', confirmationUrl, eventDocument)
-    )
+    await confirmAction()
+    await backgroundSyncCompleted()
 
     now.mockReturnValue(lastSyncAt + 61 * 60 * 1000)
-    await server.server.inject(
-      coreKey.request('POST', confirmationUrl, eventDocument)
-    )
-    now.mockRestore()
+    await confirmAction()
 
-    expect(importLocations).toHaveBeenCalledTimes(2)
+    await vi.waitFor(() => expect(importLocations).toHaveBeenCalledTimes(2))
+    now.mockRestore()
   })
 
   it('accepts the action confirmation when the sync fails, and tries again on the next one', async () => {
     listLocations.mockRejectedValueOnce(new Error('events is not ready'))
 
-    const first = await server.server.inject(
-      coreKey.request('POST', confirmationUrl, eventDocument)
-    )
+    const first = await confirmAction()
+    await backgroundSyncCompleted()
     expect(first.statusCode).toBe(200)
     expect(importLocations).not.toHaveBeenCalled()
 
-    const second = await server.server.inject(
-      coreKey.request('POST', confirmationUrl, eventDocument)
-    )
+    const second = await confirmAction()
     expect(second.statusCode).toBe(200)
-    expect(importLocations).toHaveBeenCalledWith(locations)
+    await vi.waitFor(() =>
+      expect(importLocations).toHaveBeenCalledWith(locations)
+    )
   })
 })

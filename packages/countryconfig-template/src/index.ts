@@ -649,20 +649,27 @@ export async function createServer() {
         throw error
       }
 
-      // The dashboards need the locations, also before any reindex. The record
-      // is already stored, so a failed sync does not fail the action. The next
-      // action tries again.
-      try {
-        await syncLocations()
-      } catch (error) {
-        logger.error(error, 'Locations were not synced into analytics.')
-      }
+      // The dashboards need the locations, also before any reindex. The action
+      // does not wait for the sync. A failed sync does not fail the action, and
+      // the next action tries again.
+      startLocationSync()
     }
     return h.continue
   })
 
   let lastLocationSyncAt = 0
   const ONE_HOUR_MS = 60 * 60 * 1000
+  let runningLocationSync: Promise<void> | undefined
+
+  function startLocationSync() {
+    runningLocationSync ??= syncLocations()
+      .finally(() => {
+        runningLocationSync = undefined
+      })
+      .catch((error) => {
+        logger.error(error, 'Locations were not synced into analytics.')
+      })
+  }
 
   async function syncLocations() {
     const now = Date.now()
