@@ -117,16 +117,27 @@ spec:
                 secretKeyRef:
                   key: events_analytics_db_url
                   name: {{ .Values.postgres.urls_secret }}
+          {{- /* Country config gets its own id and secret, and only the id of the other integrations, which it declares in GET /config/integrations */}}
+          {{- range .Values.integrations }}
+          {{- if eq .name "COUNTRYCONFIG" }}
             - name: COUNTRY_CONFIG_CLIENT_ID
               valueFrom:
                 secretKeyRef:
                   key: COUNTRYCONFIG_INTEGRATION_CLIENT_ID
-                  name: {{ .Values.countryconfig.integration_client_secret_name }}
+                  name: {{ .secretName }}
             - name: COUNTRY_CONFIG_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
                   key: COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET
-                  name: {{ .Values.countryconfig.integration_client_secret_name }}
+                  name: {{ .secretName }}
+          {{- else }}
+            - name: {{ .name }}_INTEGRATION_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  key: {{ .name }}_INTEGRATION_CLIENT_ID
+                  name: {{ .secretName }}
+          {{- end }}
+          {{- end }}
           {{- include "render-env-vars" (dict "service_name" "countryconfig" "Values" .Values) }}
           {{- include "resources-helper" (dict "service_name" "countryconfig" "Values" .Values) | indent 10 }}
           {{- include "probes-helper" (dict "service_name" "countryconfig" "Values" .Values) | indent 10 }}
