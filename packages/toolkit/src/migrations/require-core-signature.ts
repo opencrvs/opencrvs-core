@@ -83,7 +83,8 @@ const SIGNED_PATHS = [
   { path: '/trigger/events/', prefix: true },
   { path: '/trigger/user/', prefix: true },
   { path: '/trigger/telemetry', prefix: false },
-  { path: '/trigger/system/ready', prefix: false }
+  { path: '/trigger/system/ready', prefix: false },
+  { path: '/reindex', prefix: false }
 ]
 
 /** Whether core calls the path. `{}` in the path stands for a `${...}`. */

@@ -27,14 +27,15 @@ export default async function refreshHandler(request: Hapi.Request) {
     return unauthorized()
   }
 
-  const { sub, userType, familyId, jti } = decodedOrError.right
+  const { sub, userType, familyId, jti, iat } = decodedOrError.right
 
   try {
     const tokens = await refreshToken(
       sub,
       userType as TokenUserType,
       familyId,
-      jti
+      jti,
+      iat
     )
     return tokens
   } catch (err) {

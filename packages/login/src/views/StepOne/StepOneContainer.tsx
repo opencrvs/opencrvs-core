@@ -48,6 +48,7 @@ import { usePersistentCountryLogo } from '@login/common/LoginBackgroundWrapper'
 import { Container, FormWrapper, LogoContainer } from '@login/views/Common'
 import { Link, useNavigate } from 'react-router-dom'
 import { FORGOTTEN_ITEM, STEP_TWO } from '@login/navigation/routes'
+import { useSearchQuery } from '@login/i18n/utils'
 
 const userNameField = stepOneFields.username
 const passwordField = stepOneFields.password
@@ -139,6 +140,13 @@ export function StepOneContainer() {
 
   const dispatch = useDispatch()
 
+  // The client adds `reason=password-changed` when it logs the user out after
+  // a password change
+  const logoutReason = useSearchQuery('reason')
+  const [showPasswordChanged, setShowPasswordChanged] = React.useState(
+    logoutReason === 'password-changed'
+  )
+
   const logo = usePersistentCountryLogo()
   const appName = useSelector(selectApplicationName)
 
@@ -200,10 +208,16 @@ export function StepOneContainer() {
         <Toast type="error" onClose={() => dispatch(resetSubmissionError())}>
           {getErrorMessage(intl, errorCode)}
         </Toast>
+      ) : isOffline ? (
+        <Toast type="error">{intl.formatMessage(messages.networkError)}</Toast>
       ) : (
-        isOffline && (
-          <Toast type="error">
-            {intl.formatMessage(messages.networkError)}
+        showPasswordChanged && (
+          <Toast
+            id="password-changed-toast"
+            type="success"
+            onClose={() => setShowPasswordChanged(false)}
+          >
+            {intl.formatMessage(messages.passwordChanged)}
           </Toast>
         )
       )}
