@@ -174,6 +174,7 @@ See [Upgrade guidance](#core-signs-its-requests-to-country-config-migrate-your-c
 
 The reindex now runs in its own process with the same environment and secrets as the events service. It needs no token. It gets the event configurations from country config, and it sends each batch of records to `POST /reindex` on country config for the analytics database. Core signs both requests [#14242](https://github.com/opencrvs/opencrvs-core/issues/14242):
 
+- **Country config:** country config also writes the locations to the analytics database after an action, at most once each hour. Before, only `POST /reindex` wrote them, so a new environment had an empty Location filter on the dashboards. If your country config is a copy of the template, copy the call to `syncLocations()` from the action confirmation hook in `src/index.ts`.
 - **Kubernetes:** the `elasticsearch-reindex` Helm hook and the `on-db-restore-cronjob` run `pnpm reindex:prod` in the `ocrvs-events` image. They do not use the `ocrvs-utilities` image or `assets/elasticsearch/reindex.sh` any more. The hook runs when `elasticsearch.reindex_enabled` is `true`. If the reindex fails, the hook fails.
 - **Local development:** `pnpm reindex` runs the reindex in-process.
 - Only one reindex can run at a time. A second reindex exits with an error and does not change the indices.
