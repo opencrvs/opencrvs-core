@@ -28,6 +28,25 @@ describe('Login app step one', () => {
     it('renders successfully', () => {
       expect(component.find('form#STEP_ONE')).toHaveLength(1)
     })
+
+    it('does not show the password change message', () => {
+      expect(
+        component.find('#password-changed-toast').hostNodes()
+      ).toHaveLength(0)
+    })
+  })
+
+  describe('After the client logs out the user because the password changed', () => {
+    it('shows the password change message', () => {
+      const { component } = createTestComponent(<StepOneContainer />, {
+        initialEntries: [`${STEP_ONE}?reason=password-changed`],
+        path: STEP_ONE
+      })
+
+      expect(component.find('#password-changed-toast').hostNodes().text()).toBe(
+        'Your password changed. Log in with your new password.'
+      )
+    })
   })
 
   describe('Step One Form', () => {

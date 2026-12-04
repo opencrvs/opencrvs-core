@@ -10,18 +10,15 @@
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { FieldType, TestUserRole } from '@opencrvs/commons/client'
 import { AppRouter } from '@client/v2-events/trpc'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { testDataGenerator } from '@client/tests/test-data-generators'
 import { mockOfflineData } from '@client/tests/mock-offline-data'
-import { createTemporaryId } from '@client/v2-events/utils'
 import { useUserFormState } from './useUserFormState'
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
-  links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  links: [httpLink({ url: '/api/events' })]
 })
 
 const generator = testDataGenerator()
@@ -82,8 +79,7 @@ export const UserDetailsEmailDelivery: StoryObj = {
   parameters: {
     reactRouter: {
       router: routesConfig,
-      initialPath: ROUTES.V2.SETTINGS.USER.EDIT.buildPath({
-        userId: createTemporaryId(),
+      initialPath: ROUTES.V2.SETTINGS.USER.NEW.EDIT.buildPath({
         pageId: 'user.details'
       })
     }
@@ -105,8 +101,7 @@ export const UserDetailsSmsDelivery: StoryObj = {
   parameters: {
     reactRouter: {
       router: routesConfig,
-      initialPath: ROUTES.V2.SETTINGS.USER.EDIT.buildPath({
-        userId: createTemporaryId(),
+      initialPath: ROUTES.V2.SETTINGS.USER.NEW.EDIT.buildPath({
         pageId: 'user.details'
       })
     }
@@ -128,9 +123,7 @@ export const ReviewWithEmptyFields: StoryObj = {
   parameters: {
     reactRouter: {
       router: routesConfig,
-      initialPath: ROUTES.V2.SETTINGS.USER.REVIEW.buildPath({
-        userId: createTemporaryId()
-      })
+      initialPath: ROUTES.V2.SETTINGS.USER.NEW.REVIEW.buildPath({})
     }
   },
   beforeEach: () => {

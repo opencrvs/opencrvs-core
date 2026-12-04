@@ -10,7 +10,6 @@
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { within, expect } from 'storybook/test'
 import {
   ActionType,
@@ -18,10 +17,12 @@ import {
   createPrng,
   flag,
   generateActionDocument,
+  generateActionDocuments,
   generateUuid,
   not,
   tennisClubMembershipEvent,
-  generateTrackingId
+  generateTrackingId,
+  INITIAL_EVENT_CONFIG_VERSION_ID
 } from '@opencrvs/commons/client'
 import { AppRouter } from '@client/v2-events/trpc'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
@@ -40,8 +41,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 /**
@@ -96,7 +96,7 @@ const actions = [
     configuration,
     action: ActionType.CREATE
   }),
-  generateActionDocument({
+  ...generateActionDocuments({
     configuration,
     action: ActionType.DECLARE,
     defaults: {
@@ -143,6 +143,7 @@ const actions = [
 
 const mockOriginalEvent = {
   trackingId: generateTrackingId(prng),
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   type: tennisClubMembershipEvent.id,
   actions,
   createdAt: new Date(Date.now()).toISOString(),
@@ -152,6 +153,7 @@ const mockOriginalEvent = {
 
 const mockDuplicateEvent = {
   trackingId: duplicates[0].trackingId,
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   type: tennisClubMembershipEvent.id,
   actions: actions.slice(0, 2),
   createdAt: new Date(Date.now()).toISOString(),

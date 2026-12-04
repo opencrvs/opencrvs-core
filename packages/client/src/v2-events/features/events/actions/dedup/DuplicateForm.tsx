@@ -17,9 +17,7 @@ import {
   useTypedParams,
   useTypedSearchParams
 } from 'react-router-typesafe-routes/dom'
-import { Content } from '@opencrvs/components/lib/Content'
-import { Button } from '@opencrvs/components/src/Button'
-import { Icon } from '@opencrvs/components/lib/Icon'
+import { Content, Button, Icon } from '@opencrvs/components'
 import {
   ActionType,
   EventIndex,
@@ -29,9 +27,9 @@ import {
   isActionVisible
 } from '@opencrvs/commons/client'
 import { useModal } from '@client/v2-events/hooks/useModal'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { ROUTES } from '@client/v2-events/routes/routes'
-import { useEventConfiguration } from '../../useEventConfiguration'
+import { useEventConfigurationForRecord } from '../../useEventConfiguration'
 import { useEventTitle } from '../../useEvents/useEventTitle'
 import { useEvents } from '../../useEvents/useEvents'
 import { duplicateMessages } from './ReviewDuplicate'
@@ -60,10 +58,10 @@ export const DuplicateForm = ({ eventIndex }: { eventIndex: EventIndex }) => {
   const navigate = useNavigate()
   const { getEventTitle } = useEventTitle()
 
-  const { eventConfiguration: configuration } = useEventConfiguration(
-    eventIndex.type
-  )
-  const validatorContext = useValidatorContext()
+  const { eventConfiguration: configuration } =
+    useEventConfigurationForRecord(eventIndex)
+  const actionContext = useActionConditionalContext({ eventIndex })
+  const form = { declaration: eventIndex.declaration }
 
   const [modal, openModal] = useModal()
 
@@ -79,18 +77,10 @@ export const DuplicateForm = ({ eventIndex }: { eventIndex: EventIndex }) => {
   })
 
   const notADuplicateVisible = markAsNotDuplicateActionConfig
-    ? isActionVisible(
-        markAsNotDuplicateActionConfig,
-        eventIndex,
-        validatorContext
-      )
+    ? isActionVisible(markAsNotDuplicateActionConfig, form, actionContext)
     : true
   const notADuplicateEnabled = markAsNotDuplicateActionConfig
-    ? isActionEnabled(
-        markAsNotDuplicateActionConfig,
-        eventIndex,
-        validatorContext
-      )
+    ? isActionEnabled(markAsNotDuplicateActionConfig, form, actionContext)
     : true
 
   // `archiveOnDuplicate` is a client-side combinator that fires the core
@@ -103,10 +93,10 @@ export const DuplicateForm = ({ eventIndex }: { eventIndex: EventIndex }) => {
     actionType: ActionType.MARK_AS_DUPLICATE
   })
   const markAsDuplicateVisible = markAsDuplicateActionConfig
-    ? isActionVisible(markAsDuplicateActionConfig, eventIndex, validatorContext)
+    ? isActionVisible(markAsDuplicateActionConfig, form, actionContext)
     : true
   const markAsDuplicateEnabled = markAsDuplicateActionConfig
-    ? isActionEnabled(markAsDuplicateActionConfig, eventIndex, validatorContext)
+    ? isActionEnabled(markAsDuplicateActionConfig, form, actionContext)
     : true
 
   const notADuplicateButton = notADuplicateVisible && (

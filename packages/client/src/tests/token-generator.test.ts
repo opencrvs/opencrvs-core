@@ -51,7 +51,7 @@ describe('virtual:test-tokens', () => {
    * subject, role or scope in the claims fails here.
    */
   it('signs the expected user, role and key scopes', () => {
-    expect(jwt.decode(testUserTokens.legacyDefault)).toMatchObject({
+    expect(jwt.decode(testUserTokens.scopelessFieldAgent)).toMatchObject({
       sub: 'b77b78af-a259-4bc1-85d5-b1e8c1382273',
       role: 'FIELD_AGENT',
       userType: 'user',

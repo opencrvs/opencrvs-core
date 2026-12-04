@@ -27,12 +27,14 @@ import {
   CERT_TEMPLATE_ID,
   useCertificateTemplateSelectorFieldConfig
 } from '@client/v2-events/features/events/useCertificateTemplateSelectorFieldConfig'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEventFormNavigation } from '@client/v2-events/features/events/useEventFormNavigation'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { FormLayout } from '@client/v2-events/layouts'
 import { ROUTES } from '@client/v2-events/routes'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
+
+import { usePreloadCertificateFonts } from '@client/v2-events/hooks/useCertificateFonts'
 
 export function Pages() {
   const { eventId, pageId } = useTypedParams(
@@ -46,11 +48,13 @@ export function Pages() {
   const { setAnnotation, getAnnotation } = useActionAnnotation()
   const annotation = getAnnotation()
   const events = useEvents()
-  const event = events.getEvent.getFromCache(eventId)
-  const { eventConfiguration: configuration } = useEventConfiguration(
-    event.type
+  const event = events.getEvent.useGetEventFromCache(eventId)
+  const { eventConfiguration: configuration } =
+    useEventConfigurationForRecord(event)
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    configuration
   )
-  const validatorContext = useValidatorContext(event)
   const eventIndex = getCurrentEventState(event, configuration)
   const certTemplateFieldConfig = useCertificateTemplateSelectorFieldConfig(
     event.type,
@@ -82,10 +86,7 @@ export function Pages() {
     }
   }, [pageId, currentPageId, navigate, eventId, searchParams])
 
-  const pagesValidatorContext = {
-    ...validatorContext,
-    baseFormState: eventIndex.declaration
-  }
+  usePreloadCertificateFonts(String(annotation[CERT_TEMPLATE_ID]))
 
   const onPageChange = (nextPageId: string) =>
     navigate(
@@ -98,7 +99,8 @@ export function Pages() {
   const backAction = getFormBackAction({
     formPages,
     formData: annotation,
-    validatorContext: pagesValidatorContext,
+    annotates: eventIndex.declaration,
+    conditionalContext,
     pageId: currentPageId,
     onNavigateToPage: onPageChange
   })
@@ -110,8 +112,12 @@ export function Pages() {
     >
       {modal}
       <PagesComponent
+        // Fresh form per page: late async field callbacks can't write into another page
+        key={currentPageId}
         hideBackToReview
+        annotates={eventIndex.declaration}
         attachmentPath={eventAttachmentPath(eventId)}
+        conditionalContext={conditionalContext}
         eventConfig={configuration}
         formData={annotation}
         formPages={formPages.map((page) => {
@@ -129,7 +135,6 @@ export function Pages() {
         })}
         pageId={currentPageId}
         setFormData={(data) => setAnnotation(data)}
-        validatorContext={pagesValidatorContext}
         onPageChange={onPageChange}
         onSubmit={() => {
           navigate(

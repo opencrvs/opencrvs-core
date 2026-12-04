@@ -11,7 +11,6 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { expect, userEvent, within } from 'storybook/test'
 import {
   ActionType,
@@ -23,7 +22,9 @@ import {
   generateTranslationConfig,
   getCurrentEventState,
   not,
-  TENNIS_CLUB_MEMBERSHIP
+  TENNIS_CLUB_MEMBERSHIP,
+  toVersionedEventConfig,
+  jsonTransformer
 } from '@opencrvs/commons/client'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
@@ -39,7 +40,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
       url: '/api/events'
     })
   ],
-  transformer: { input: superjson, output: superjson }
+  transformer: { input: jsonTransformer, output: jsonTransformer }
 })
 
 // Register is disabled once declared, so direct register (declare + register) must never be allowed
@@ -110,9 +111,6 @@ export const DirectRegisterEvaluatesEventDependentConditional: Story = {
   ],
   parameters: {
     chromatic: { disableSnapshot: true },
-    // event.hasAction() attaches chainable methods (withFields, minCount, ...) to the config.
-    // The offline cache can't store functions in IndexedDB, so ignore that write error.
-    test: { dangerouslyIgnoreUnhandledErrors: true },
     reactRouter: {
       router: routesConfig,
       initialPath: ROUTES.V2.EVENTS.DECLARE.REVIEW.buildPath({
@@ -124,7 +122,7 @@ export const DirectRegisterEvaluatesEventDependentConditional: Story = {
         drafts: declarationTrpcMsw.drafts.handlers,
         events: [
           tRPCMsw.event.config.get.query(() => {
-            return [eventConfig]
+            return [toVersionedEventConfig(eventConfig)]
           }),
           ...declarationTrpcMsw.events.handlers
         ]

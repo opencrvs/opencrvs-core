@@ -13,8 +13,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import styled from 'styled-components'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
-import { FieldType, tennisClubMembershipEvent } from '@opencrvs/commons/client'
+import {
+  FieldType,
+  tennisClubMembershipEvent,
+  versionedTennisClubMembershipEvent
+} from '@opencrvs/commons/client'
 import { ROUTES } from '@client/v2-events/routes'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
@@ -40,8 +43,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const StyledFormFieldGenerator = styled(FormFieldGenerator)`
@@ -56,7 +58,12 @@ export const Default: StoryObj<typeof FormFieldGenerator> = {
         }),
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
             attachmentPath={null}
+            conditionalContext={getTestValidatorContext(undefined, {
+              event: tennisClubMembershipEventDocument,
+              eventConfig: tennisClubMembershipEvent
+            })}
             fields={[
               {
                 id: 'storybook.name',
@@ -72,10 +79,7 @@ export const Default: StoryObj<typeof FormFieldGenerator> = {
               }
             ]}
             id="my-form"
-            validatorContext={getTestValidatorContext(undefined, {
-              event: tennisClubMembershipEventDocument,
-              eventConfig: tennisClubMembershipEvent
-            })}
+            siblingValues={null}
           />
         )
       },
@@ -87,7 +91,7 @@ export const Default: StoryObj<typeof FormFieldGenerator> = {
       handlers: {
         event: [
           tRPCMsw.event.config.get.query(() => {
-            return [tennisClubMembershipEvent]
+            return [versionedTennisClubMembershipEvent]
           })
         ]
       }

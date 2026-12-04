@@ -15,7 +15,6 @@ import { setupServer } from 'msw/node'
 import { Provider } from 'react-redux'
 import { IntlProvider } from 'react-intl'
 import { createStore } from 'redux'
-import superjson from 'superjson'
 import {
   ActionConfig,
   ActionType,
@@ -28,7 +27,9 @@ import {
   generateTranslationConfig,
   ITokenPayload,
   not,
-  TENNIS_CLUB_MEMBERSHIP
+  TENNIS_CLUB_MEMBERSHIP,
+  toVersionedEventConfig,
+  jsonTransformer
 } from '@opencrvs/commons/client'
 import { AppRouter, queryClient, TRPCProvider } from '@client/v2-events/trpc'
 import { userDetails } from '@client/tests/util'
@@ -83,7 +84,7 @@ function withRegisterConditionals(
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
   links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  transformer: { input: jsonTransformer, output: jsonTransformer }
 })
 
 const server = setupServer()
@@ -118,7 +119,7 @@ function wrapper({ children }: PropsWithChildren) {
 
 async function canDirectlyRegister(config: EventConfig) {
   server.use(
-    tRPCMsw.event.config.get.query(() => [config]),
+    tRPCMsw.event.config.get.query(() => [toVersionedEventConfig(config)]),
     tRPCMsw.administrativeAreas.list.query(() => [])
   )
 
