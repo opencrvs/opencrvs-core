@@ -500,18 +500,6 @@ describe('markTokenReads', () => {
 `)
   })
 
-  it('leaves the system ready handler, which gets the bootstrap token of events', () => {
-    const source = `export async function systemReadyHandler(request, h) {
-  const bearerToken = request.headers.authorization
-}
-`
-
-    expect(run(source, markTokenReads)).toEqual({
-      result: [],
-      text: source
-    })
-  })
-
   it('leaves the handlers of the routes that users call', () => {
     const source = `server.route({
   method: 'GET',
@@ -546,17 +534,6 @@ function certificateHandler(request, h) {
     )
 
     expect(result).toEqual(['index.ts:6'])
-  })
-
-  it('leaves the inline handler of the system ready route', () => {
-    const source = `server.route({
-  method: 'GET',
-  path: '/trigger/system/ready',
-  handler: (request, h) => systemReady(request.headers.authorization)
-})
-`
-
-    expect(run(source, markTokenReads).result).toEqual([])
   })
 
   it('is idempotent', () => {

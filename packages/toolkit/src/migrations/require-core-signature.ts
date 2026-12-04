@@ -16,8 +16,8 @@
  * codemod sets `auth: 'core'` on the routes that core calls, registers
  * `coreRequestAuth`, and removes the `isServiceToken` checks of the template.
  * It adds a TODO comment above each read of the token of the incoming request,
- * except in the handlers of the routes that users call and of
- * `/trigger/system/ready`. It cannot know which scopes that code needs.
+ * except in the handlers of the routes that users call. It cannot know which
+ * scopes that code needs.
  *
  * It lists what it cannot change, with the file and the line.
  */
@@ -55,8 +55,6 @@ const REMOVED_EXPORTS = ['isServiceToken', 'SERVICE_USER_ID']
 const TOKEN_TODO =
   "TODO(OpenCRVS 2.2, https://github.com/opencrvs/opencrvs-core/issues/14240): Core signs its requests and sends no token. On a route with auth: 'core', request.auth.credentials holds only the key ID of core. To call core, get a token with getCoreApiToken() from src/api/core-api-token.ts, and give the scopes that the call needs to the 'Country config' integration."
 
-const SYSTEM_READY_PATH = '/trigger/system/ready'
-
 function plural(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
@@ -83,7 +81,6 @@ const SIGNED_PATHS = [
   { path: '/trigger/events/', prefix: true },
   { path: '/trigger/user/', prefix: true },
   { path: '/trigger/telemetry', prefix: false },
-  { path: '/trigger/system/ready', prefix: false },
   { path: '/reindex', prefix: false }
 ]
 
@@ -718,8 +715,7 @@ function handlerFunctions(route: ObjectLiteralExpression): Node[] {
 
 /**
  * The handlers in which the token is still there: the handlers of the routes
- * that users call, and of `/trigger/system/ready`, to which events sends its
- * bootstrap token. A handler that a route of core also uses is not in the set.
+ * that users call. A handler that a route of core also uses is not in the set.
  */
 function handlersWithToken(sourceFile: SourceFile) {
   const withToken = new Set<Node>()
@@ -735,10 +731,7 @@ function handlersWithToken(sourceFile: SourceFile) {
         continue
       }
 
-      const target =
-        isSignedPath(routePath) && routePath !== SYSTEM_READY_PATH
-          ? ofCore
-          : withToken
+      const target = isSignedPath(routePath) ? ofCore : withToken
       handlerFunctions(route).forEach((handler) => target.add(handler))
     }
   }
@@ -746,12 +739,7 @@ function handlersWithToken(sourceFile: SourceFile) {
   return new Set([...withToken].filter((handler) => !ofCore.has(handler)))
 }
 
-/**
- * The reads of the token outside of the handlers that still get a token. The
- * template names the handler of `/trigger/system/ready`
- * `systemReadyHandler`, so the codemod skips that name also when it cannot
- * find the route.
- */
+/** The reads of the token outside of the handlers that still get a token. */
 function findTokenReads(sourceFile: SourceFile) {
   const withToken = handlersWithToken(sourceFile)
 
@@ -760,14 +748,7 @@ function findTokenReads(sourceFile: SourceFile) {
     .filter(
       (node) =>
         isTokenRead(node) &&
-        !node
-          .getAncestors()
-          .some(
-            (ancestor) =>
-              withToken.has(ancestor) ||
-              (Node.isFunctionDeclaration(ancestor) &&
-                ancestor.getName() === 'systemReadyHandler')
-          )
+        !node.getAncestors().some((ancestor) => withToken.has(ancestor))
     )
 }
 
