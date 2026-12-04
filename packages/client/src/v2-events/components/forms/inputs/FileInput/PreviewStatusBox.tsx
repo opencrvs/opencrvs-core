@@ -10,8 +10,8 @@
  */
 import styled from 'styled-components'
 
-/** Shared error state shown when an image or PDF preview fails to load. */
-export const PreviewErrorBox = styled.div`
+/** Shared box for the loading and error states of an image or PDF preview. */
+export const PreviewStatusBox = styled.div`
   position: absolute;
   top: 20%;
   left: 50%;

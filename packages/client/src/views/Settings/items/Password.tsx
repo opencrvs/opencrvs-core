@@ -11,6 +11,8 @@
 import * as React from 'react'
 import { Toast } from '@opencrvs/components/lib/Toast'
 import { useIntl, FormattedMessage } from 'react-intl'
+import { useDispatch } from 'react-redux'
+import { redirectToAuthentication } from '@client/profile/profileActions'
 import {
   DynamicHeightLinkButton,
   SettingsRow
@@ -26,6 +28,7 @@ import { useOnlineStatus } from '@client/utils'
 export function usePassword(): SettingsRow {
   const intl = useIntl()
   const isOnline = useOnlineStatus()
+  const dispatch = useDispatch()
   const [showModal, setShowModal] = React.useState(false)
   const [showSuccessNotification, setShowSuccessNotification] =
     React.useState(false)
@@ -41,6 +44,9 @@ export function usePassword(): SettingsRow {
   const changePassword = () => {
     togglePasswordChangeModal()
     toggleSuccessNotification()
+    // Log out, because the password change ends every session that started
+    // before it
+    dispatch(redirectToAuthentication())
   }
 
   return {
