@@ -56,7 +56,8 @@ export const SearchResultComponent = ({
   action,
   emptyMessage,
   totalResults,
-  paginationVisibleOffline
+  paginationVisibleOffline,
+  topActionButtons
 }: PropsWithChildren<{
   columns: WorkqueueColumn[]
   queryData: EventIndex[]
@@ -68,6 +69,7 @@ export const SearchResultComponent = ({
   action?: { type: WorkqueueCtaType }
   emptyMessage?: TranslationConfig
   paginationVisibleOffline?: boolean
+  topActionButtons?: React.ReactElement[]
 }>) => {
   const { slug } = useTypedParams(ROUTES.V2.WORKQUEUES.WORKQUEUE)
   const intl = useIntl()
@@ -222,6 +224,7 @@ export const SearchResultComponent = ({
         paginationVisibleOffline={paginationVisibleOffline}
         tabBarContent={tabBarContent}
         title={contentTitle}
+        topActionButtons={topActionButtons}
         totalPages={totalPages}
         onPageChange={(page) => setOffset((page - 1) * limit)}
       >

@@ -29,6 +29,7 @@ import { getScope } from '@client/profile/profileSelectors'
 import { useEventConfigurations } from '@client/v2-events/features/events/useEventConfiguration'
 import { emptyMessage } from '@client/v2-events/utils'
 import { constantsMessages } from '@client/i18n/messages/constants'
+import { useSavedWorkqueues } from '@client/v2-events/features/workqueues/savedWorkqueues'
 import { Hamburger } from '../sidebar/Hamburger'
 import { Sidebar } from '../sidebar/Sidebar'
 
@@ -78,6 +79,9 @@ export function WorkqueueLayout({
   const intl = useIntl()
   const workqueues = useAllWorkqueueConfigurations()
   const workqueueConfig = workqueues.find(({ slug }) => slug === workqueueSlug)
+  const savedWorkqueue = useSavedWorkqueues().workqueues.find(
+    ({ slug }) => slug === workqueueSlug
+  )
 
   const scopes = useSelector(getScope) ?? []
 
@@ -106,7 +110,9 @@ export function WorkqueueLayout({
             )
           }
           mobileTitle={
-            title ?? intl.formatMessage(workqueueConfig?.name ?? emptyMessage)
+            title ??
+            savedWorkqueue?.name ??
+            intl.formatMessage(workqueueConfig?.name ?? emptyMessage)
           }
         />
       }

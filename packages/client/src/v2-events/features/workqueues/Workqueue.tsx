@@ -32,6 +32,8 @@ import { useEventFormNavigation } from '../events/useEventFormNavigation'
 import { useUserMayCreateEvents } from '../../layouts/workqueues'
 import { Outbox } from './Outbox'
 import { Draft } from './Draft'
+import { SavedWorkqueuePage } from './SavedWorkqueue'
+import { isSavedWorkqueueSlug } from './savedWorkqueues'
 
 const FabContainer = styled.div`
   position: fixed;
@@ -100,6 +102,9 @@ function WorkqueueContent() {
   }
   if (workqueueSlug === CoreWorkqueues.DRAFT) {
     return <Draft />
+  }
+  if (isSavedWorkqueueSlug(workqueueSlug)) {
+    return <SavedWorkqueuePage key={workqueueSlug} slug={workqueueSlug} />
   }
   /*
    * Key by slug so switching workqueues remounts the data component and the search query.

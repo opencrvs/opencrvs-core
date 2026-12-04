@@ -52,6 +52,7 @@ import { useLocations } from '@client/v2-events/hooks/useLocations'
 import { withSuspense } from '../../components/withSuspense'
 import { OrganisationNavigationGroup } from './OrganisationNavigationGroup'
 import { PerformanceNavigationGroup } from './PerformanceNavigationGroup'
+import { SavedWorkqueuesNavigationGroup } from './SavedWorkqueuesNavigationGroup'
 
 const SCREEN_LOCK = 'screenLock'
 
@@ -230,6 +231,10 @@ function SidebarComponent({
           />
         )}
       </NavigationGroup>
+      <SavedWorkqueuesNavigationGroup
+        currentWorkqueueSlug={workqueueSlug}
+        menuCollapse={menuCollapse}
+      />
       <OrganisationNavigationGroup
         currentWorkqueueSlug={workqueueSlug}
         menuCollapse={menuCollapse}
