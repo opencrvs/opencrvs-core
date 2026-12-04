@@ -8,7 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { expect, test } from '@playwright/test'
+import { expect, Page, test } from '@playwright/test'
 import { faker } from '@faker-js/faker'
 import { createClient } from '@opencrvs/toolkit/api'
 import { ActionType } from '@opencrvs/toolkit/events'
@@ -55,11 +55,14 @@ function getMother() {
   }
 }
 
+/** The father's date of birth in the records of the test. Search needs it as a second parameter. */
+const FATHER_DOB = '1990-01-15'
+
 function getFatherDetails(father: { firstname: string; surname: string }) {
   return {
     'father.detailsNotAvailable': false,
     'father.name': father,
-    'father.dob': '1990-01-15',
+    'father.dob': FATHER_DOB,
     'father.nationality': 'FAR',
     'father.idType': 'NATIONAL_ID',
     'father.nid': faker.string.numeric(10),
@@ -67,11 +70,30 @@ function getFatherDetails(father: { firstname: string; surname: string }) {
   }
 }
 
+/** Searches birth records by the father's date of birth and the parts of the father's name that are given. */
+async function searchByFatherName(
+  page: Page,
+  name: { firstname?: string; surname?: string }
+) {
+  const [yyyy, mm, dd] = FATHER_DOB.split('-')
+  await page.click('#searchType')
+  await expectInUrl(page, 'advanced-search')
+  await page.getByText('Birth', { exact: true }).click()
+  await page.getByText('Father details').click()
+  await type(page, '[data-testid="father____dob-dd"]', dd)
+  await type(page, '[data-testid="father____dob-mm"]', mm)
+  await type(page, '[data-testid="father____dob-yyyy"]', yyyy)
+  await type(page, '#firstname', name.firstname ?? '')
+  await type(page, '#surname', name.surname ?? '')
+  await page.click('#search')
+  await expect(page).toHaveURL(/.*\/search-result/)
+}
+
 /** The fields that only version 'initial' requires. */
 const INITIAL_ONLY_FIELDS = { 'father.maritalStatus': 'MARRIED' }
 
 test.describe("Search fields across birth versions: the father's name", () => {
-  test("The father's name input finds records of both versions", async ({
+  test("The father's name input finds records of both versions by one part of the name", async ({
     page
   }) => {
     const token = await getToken(CREDENTIALS.REGISTRAR)
@@ -95,26 +117,35 @@ test.describe("Search fields across birth versions: the father's name", () => {
       ...getMother(),
       ...getFatherDetails(father)
     })
-
-    await test.step("Search by the father's name", async () => {
-      await login(page, CREDENTIALS.REGISTRAR)
-      await page.click('#searchType')
-      await expectInUrl(page, 'advanced-search')
-      await page.getByText('Birth', { exact: true }).click()
-      await page.getByText('Father details').click()
-      await type(page, '#firstname', father.firstname)
-      await type(page, '#surname', father.surname)
-      await page.click('#search')
-      await expect(page).toHaveURL(/.*\/search-result/)
+    const initialRecord = page.getByText(formatV2ChildName(initialChild), {
+      exact: true
+    })
+    const v2Record = page.getByText(formatV2ChildName(v2Child), {
+      exact: true
     })
 
-    await test.step('The results have the records of both versions', async () => {
-      await expect(
-        page.getByText(formatV2ChildName(initialChild), { exact: true })
-      ).toBeVisible()
-      await expect(
-        page.getByText(formatV2ChildName(v2Child), { exact: true })
-      ).toBeVisible()
+    await test.step('Log in', async () => {
+      await login(page, CREDENTIALS.REGISTRAR)
+    })
+
+    await test.step('The first name finds the records of both versions', async () => {
+      await searchByFatherName(page, { firstname: father.firstname })
+      await expect(initialRecord).toBeVisible()
+      await expect(v2Record).toBeVisible()
+    })
+
+    await test.step('The surname finds the records of both versions', async () => {
+      await searchByFatherName(page, { surname: father.surname })
+      await expect(initialRecord).toBeVisible()
+      await expect(v2Record).toBeVisible()
+    })
+
+    // The TEXT fields of version 'initial' match only their whole value, so the full name
+    // does not match them. Only the NAME field of version 'v2' matches it.
+    await test.step("The full name finds only the record of version 'v2'", async () => {
+      await searchByFatherName(page, father)
+      await expect(v2Record).toBeVisible()
+      await expect(initialRecord).toBeHidden()
     })
   })
 
