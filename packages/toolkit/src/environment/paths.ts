@@ -40,7 +40,7 @@ export function assertNoOldInventoryLayout() {
   throw new Error(
     [
       `Old inventory layout detected at ${OLD_INVENTORY_DIR}.`,
-      'Please run `yarn environment:upgrade` before running `yarn environment:init`.'
+      'Please run `pnpm environment:upgrade` before running `pnpm environment:init`.'
     ].join(' ')
   )
 }
