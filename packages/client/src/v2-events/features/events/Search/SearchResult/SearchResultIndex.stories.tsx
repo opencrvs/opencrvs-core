@@ -111,21 +111,14 @@ export const LongSearchCriteriaPillMobile: Story = {
   globals: { viewport: { value: 'mobile' } }
 }
 
-export const StatusThatIsNoOptionIsDropped: Story = {
-  parameters: {
-    ...longPillStoryParams,
-    reactRouter: {
-      router: routesConfig,
-      initialPath: `${ROUTES.V2.SEARCH_RESULT.buildPath({
-        eventType: TENNIS_CLUB_MEMBERSHIP
-      })}?${serializeSearchParams({
-        'event.status': 'ABC',
-        eventType: TENNIS_CLUB_MEMBERSHIP
-      })}`
-    },
-    chromatic: { disableSnapshot: true }
-  },
-  play: async ({ canvasElement, step }) => {
+function searchResultPath(params: Record<string, unknown>) {
+  return `${ROUTES.V2.SEARCH_RESULT.buildPath({
+    eventType: TENNIS_CLUB_MEMBERSHIP
+  })}?${serializeSearchParams({ ...params, eventType: TENNIS_CLUB_MEMBERSHIP })}`
+}
+
+function playCriterionDropped(label: RegExp): Story['play'] {
+  return async ({ canvasElement, step }) => {
     // The toast renders outside the story's root element.
     const page = within(canvasElement.ownerDocument.body)
 
@@ -140,8 +133,35 @@ export const StatusThatIsNoOptionIsDropped: Story = {
       }
     )
 
-    await step('The status is left out of the criteria', async () => {
-      await expect(page.queryByText(/Status of record/)).not.toBeInTheDocument()
+    await step('The value is left out of the criteria', async () => {
+      await expect(page.queryByText(label)).not.toBeInTheDocument()
     })
   }
+}
+
+export const StatusThatIsNoOptionIsDropped: Story = {
+  parameters: {
+    ...longPillStoryParams,
+    reactRouter: {
+      router: routesConfig,
+      initialPath: searchResultPath({ 'event.status': 'ABC' })
+    },
+    chromatic: { disableSnapshot: true }
+  },
+  play: playCriterionDropped(/Status of record/)
+}
+
+export const LocationThatDoesNotExistIsDropped: Story = {
+  parameters: {
+    ...longPillStoryParams,
+    reactRouter: {
+      router: routesConfig,
+      initialPath: searchResultPath({
+        'event.legalStatuses.REGISTERED.createdAtLocation':
+          '5f3c2b1a-0d9e-4c8b-a7f6-e5d4c3b2a190'
+      })
+    },
+    chromatic: { disableSnapshot: true }
+  },
+  play: playCriterionDropped(/Place of registration/)
 }
