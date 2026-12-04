@@ -16,6 +16,8 @@ elasticsearch:
   host: elasticsearch.opencrvs-deps-dev.svc.cluster.local
   port: 9200
   reindex_enabled: true
+  # The reindex hook fails if it does not complete in this time. This includes the retries.
+  reindex_deadline_seconds: 10800
   cronjob:
     enabled: false
     schedule: '0 2 * * *'
