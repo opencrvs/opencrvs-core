@@ -337,6 +337,12 @@ describe('splitSearchParamsByFit', () => {
     { id: 'applicant.height', type: FieldType.NUMBER, label },
     { id: 'applicant.office', type: FieldType.LOCATION, label },
     {
+      id: 'applicant.membership',
+      type: FieldType.RADIO_GROUP,
+      label,
+      options: [{ value: 'ACTIVE', label }]
+    },
+    {
       id: 'applicant.address',
       type: FieldType.FIELD_GROUP,
       label,
@@ -411,6 +417,29 @@ describe('splitSearchParamsByFit', () => {
         locationIds
       )
     ).toEqual({ values: {}, unfitFieldIds: ['applicant.address'] })
+  })
+
+  it('keeps a radio value that is an option', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.membership': 'ACTIVE' },
+        locationIds
+      )
+    ).toEqual({
+      values: { 'applicant.membership': 'ACTIVE' },
+      unfitFieldIds: []
+    })
+  })
+
+  it('leaves out and reports a radio value that is not an option', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.membership': 'ABC' },
+        locationIds
+      )
+    ).toEqual({ values: {}, unfitFieldIds: ['applicant.membership'] })
   })
 })
 

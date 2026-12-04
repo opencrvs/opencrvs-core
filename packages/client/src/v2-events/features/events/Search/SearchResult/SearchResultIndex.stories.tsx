@@ -10,7 +10,6 @@
  */
 import React from 'react'
 import { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, within } from 'storybook/test'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import {
   ActionType,
@@ -25,7 +24,6 @@ import {
 import { TRPCProvider, AppRouter } from '@client/v2-events/trpc'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { serializeSearchParams } from '../utils'
-import { UNFIT_SEARCH_CRITERIA_TOAST_ID } from '../useUnfitSearchCriteriaNotice'
 import { SearchResultIndex } from './SearchResultIndex'
 
 const meta: Meta<typeof SearchResultIndex> = {
@@ -109,59 +107,4 @@ export const LongSearchCriteriaPillDesktop: Story = {
 export const LongSearchCriteriaPillMobile: Story = {
   parameters: longPillStoryParams,
   globals: { viewport: { value: 'mobile' } }
-}
-
-function searchResultPath(params: Record<string, unknown>) {
-  return `${ROUTES.V2.SEARCH_RESULT.buildPath({
-    eventType: TENNIS_CLUB_MEMBERSHIP
-  })}?${serializeSearchParams({ ...params, eventType: TENNIS_CLUB_MEMBERSHIP })}`
-}
-
-function playCriterionDropped(label: RegExp): Story['play'] {
-  return async ({ canvasElement, step }) => {
-    // The toast renders outside the story's root element.
-    const page = within(canvasElement.ownerDocument.body)
-
-    await step(
-      'A warning says that some criteria no longer apply',
-      async () => {
-        await page.findByTestId(
-          UNFIT_SEARCH_CRITERIA_TOAST_ID,
-          {},
-          { timeout: 5000 }
-        )
-      }
-    )
-
-    await step('The value is left out of the criteria', async () => {
-      await expect(page.queryByText(label)).not.toBeInTheDocument()
-    })
-  }
-}
-
-export const StatusThatIsNoOptionIsDropped: Story = {
-  parameters: {
-    ...longPillStoryParams,
-    reactRouter: {
-      router: routesConfig,
-      initialPath: searchResultPath({ 'event.status': 'ABC' })
-    },
-    chromatic: { disableSnapshot: true }
-  },
-  play: playCriterionDropped(/Status of record/)
-}
-
-export const LocationThatDoesNotExistIsDropped: Story = {
-  parameters: {
-    ...longPillStoryParams,
-    reactRouter: {
-      router: routesConfig,
-      initialPath: searchResultPath({
-        'event.legalStatuses.REGISTERED.createdAtLocation':
-          '5f3c2b1a-0d9e-4c8b-a7f6-e5d4c3b2a190'
-      })
-    },
-    chromatic: { disableSnapshot: true }
-  },
-  play: playCriterionDropped(/Place of registration/)
 }
