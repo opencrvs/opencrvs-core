@@ -49,6 +49,11 @@ import {
 
 import { derivedVariables } from './derived-variables'
 import { generateLongPassword, findExistingValue } from './utils'
+import {
+  generateIntegrationSecret,
+  getIntegrationSecretNames,
+  parseIntegrationNames
+} from './integrations'
 
 import { error, info, log, success, warn } from './logger'
 import { generateInventory, copyChartsValues } from './templates'
@@ -949,6 +954,27 @@ export async function runSetupEnvironment() {
   log('\n', kleur.bold().underline('SMTP'))
   await promptAndStoreAnswer(emailQuestions, existingValues)
 
+  log('\n', kleur.bold().underline('INTEGRATIONS'))
+  const existingIntegrationNames = findExistingValue(
+    'INTEGRATION_NAMES',
+    'VARIABLE',
+    'ENVIRONMENT',
+    existingValues
+  )
+  const integrationNames =
+    parseIntegrationNames(
+      await input({
+        message: `${kleur.cyan('INTEGRATION_NAMES')}: Which integrations does the country configuration declare in GET /config/integrations? Write the names with commas between them, for example MOSIP,DHIS2. Leave it empty if there are none.`,
+        default:
+          process.env.INTEGRATION_NAMES ??
+          existingIntegrationNames?.value ??
+          '',
+        validate: (value: string) =>
+          parseIntegrationNames(value) !== null ||
+          'Use only capital letters, digits and underscores in each name, for example MOSIP or DHIS2.'
+      })
+    ) ?? []
+
   const allAnswers = ALL_ANSWERS.reduce((acc, answer) => {
     return { ...acc, ...answer }
   })
@@ -1041,6 +1067,58 @@ export async function runSetupEnvironment() {
     scope: 'ENVIRONMENT' as const
   })
   derivedUpdates.push(...ssl_answers)
+  derivedUpdates.push({
+    name: 'INTEGRATION_NAMES',
+    type: 'VARIABLE' as const,
+    didExist: existingIntegrationNames,
+    // Store an empty list only to clear a list that was set before
+    value:
+      integrationNames.length > 0 || existingIntegrationNames
+        ? integrationNames.join(',')
+        : null,
+    scope: 'ENVIRONMENT' as const
+  })
+  for (const integrationName of integrationNames) {
+    const { clientId, clientSecret } =
+      getIntegrationSecretNames(integrationName)
+    // COUNTRYCONFIG_INTEGRATION_CLIENT_* still has its own entries below. The
+    // cleanup removes them and this check, and the loop then makes them.
+    if (ALL_QUESTIONS.some(({ name }) => name === clientId)) {
+      continue
+    }
+    // GitHub never returns the value of a secret, so keep the existing values
+    // and make values only for a new integration
+    for (const [secretName, newValue] of [
+      [clientId, randomUUID()],
+      [clientSecret, generateIntegrationSecret()]
+    ] as const) {
+      // Otherwise the script lists these secrets as unknown
+      ALL_QUESTIONS.push({
+        name: secretName,
+        valueLabel: secretName,
+        valueType: 'SECRET',
+        type: 'disabled',
+        scope: 'ENVIRONMENT'
+      })
+      derivedUpdates.push({
+        name: secretName,
+        type: 'SECRET' as const,
+        didExist: findExistingValue(
+          secretName,
+          'SECRET',
+          'ENVIRONMENT',
+          existingValues
+        ),
+        value: findExistingOrDefine(
+          secretName,
+          'SECRET',
+          'ENVIRONMENT',
+          newValue
+        ),
+        scope: 'ENVIRONMENT' as const
+      })
+    }
+  }
   if (configureBackup) {
     derivedUpdates.push({
       name: 'BACKUP_ENCRYPTION_PASSPHRASE',
