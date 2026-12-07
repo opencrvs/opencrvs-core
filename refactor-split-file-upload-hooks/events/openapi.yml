@@ -7,143 +7,6 @@ info:
 servers:
   - url: http://localhost:3000/api/events
 paths:
-  /events/reindex:
-    post:
-      operationId: event-reindex-trigger
-      summary: Triggers reindexing of search, workqueues and notifies country config
-      tags:
-        - Events
-      security:
-        - Authorization: []
-      parameters: []
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                waitForCompletion:
-                  default: true
-                  type: boolean
-      responses:
-        "200":
-          description: Successful response
-          content:
-            application/json:
-              schema: {}
-        "400": &a1
-          description: Invalid input data
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error.BAD_REQUEST"
-        "401": &a2
-          description: Authorization not provided
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error.UNAUTHORIZED"
-        "403": &a3
-          description: Insufficient access
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error.FORBIDDEN"
-        "500": &a4
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error.INTERNAL_SERVER_ERROR"
-    get:
-      operationId: event-reindex-status
-      summary: Returns the status of current and past reindexing calls
-      tags:
-        - Events
-      security:
-        - Authorization: []
-      parameters:
-        - in: query
-          name: limit
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-      responses:
-        "200":
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    id:
-                      type: string
-                      format: uuid
-                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                    timestamp:
-                      type: string
-                      format: date-time
-                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                    status:
-                      type: string
-                      enum:
-                        - running
-                        - completed
-                        - failed
-                    progress:
-                      type: object
-                      properties:
-                        processed:
-                          type: integer
-                          minimum: -9007199254740991
-                          maximum: 9007199254740991
-                        skipped:
-                          default: 0
-                          type: integer
-                          minimum: -9007199254740991
-                          maximum: 9007199254740991
-                        errors:
-                          default: []
-                          type: array
-                          items:
-                            type: string
-                      required:
-                        - processed
-                        - skipped
-                        - errors
-                      additionalProperties: false
-                    error_message:
-                      type:
-                        - string
-                        - "null"
-                    completed_at:
-                      anyOf:
-                        - type: string
-                          format: date-time
-                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                        - type: "null"
-                  required:
-                    - id
-                    - timestamp
-                    - status
-                    - progress
-                    - error_message
-                    - completed_at
-                  additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "404": &a5
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error.NOT_FOUND"
-        "500": *a4
   /config:
     get:
       operationId: event-config-get
@@ -161,9 +24,24 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/VersionedEventConfig"
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "401": &a1
+          description: Authorization not provided
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error.UNAUTHORIZED"
+        "403": &a2
+          description: Insufficient access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error.FORBIDDEN"
+        "500": &a3
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error.INTERNAL_SERVER_ERROR"
   /events:
     post:
       operationId: event-create
@@ -207,10 +85,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EventDocument"
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": &a4
+          description: Invalid input data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error.BAD_REQUEST"
+        "401": *a1
+        "403": *a2
+        "500": *a3
   /events/{eventId}:
     get:
       operationId: event-get
@@ -238,11 +121,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EventDocument"
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "404": *a5
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "404": &a5
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error.NOT_FOUND"
+        "500": *a3
   /events/{eventId}/notify:
     post:
       operationId: event-actions-notify-request
@@ -333,10 +221,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EventDocument"
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "500": *a3
   /events/notify:
     post:
       operationId: event-actions-createAndNotify-request
@@ -417,10 +305,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EventDocument"
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "500": *a3
   /events/{eventId}/correction/request:
     post:
       operationId: event-actions-correction-request-request
@@ -508,10 +396,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EventDocument"
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "500": *a3
   /events/{eventId}/correction/approve:
     post:
       operationId: event-actions-correction-approve-request
@@ -607,10 +495,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EventDocument"
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "500": *a3
   /events/{eventId}/correction/reject:
     post:
       operationId: event-actions-correction-reject-request
@@ -639,14 +527,8 @@ paths:
                 declaration:
                   default: {}
                   type: object
-                  propertyNames:
-                    type: string
-                  additionalProperties:
-                    description: Value that matches exactly one of the possible schema types
-                      (TextValue, DateValue, DateRangeFieldValue). The best
-                      matching schema is chosen by priority.
-                  description: Record of field-level changes made by an action. Supports partial
-                    updates and nullable values.
+                  properties: {}
+                  additionalProperties: false
                 annotation:
                   type: object
                   propertyNames:
@@ -711,10 +593,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EventDocument"
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "500": *a3
   /events/search:
     post:
       operationId: event-search
@@ -774,10 +656,10 @@ paths:
                   - results
                   - total
                 additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "500": *a3
   /locations:
     get:
       operationId: locations-list
@@ -886,11 +768,11 @@ paths:
                     - versions
                     - updatedAt
                   additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
+        "400": *a4
+        "401": *a1
+        "403": *a2
         "404": *a5
-        "500": *a4
+        "500": *a3
     post:
       operationId: locations-create
       summary: Create a location
@@ -1021,10 +903,10 @@ paths:
                   - versions
                   - updatedAt
                 additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "500": *a3
   /locations/{id}:
     put:
       operationId: locations-update
@@ -1156,11 +1038,11 @@ paths:
                   - versions
                   - updatedAt
                 additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
+        "400": *a4
+        "401": *a1
+        "403": *a2
         "404": *a5
-        "500": *a4
+        "500": *a3
   /locations/{id}/versions/{versionId}:
     delete:
       operationId: locations-withdrawVersion
@@ -1262,11 +1144,11 @@ paths:
                   - versions
                   - updatedAt
                 additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
+        "400": *a4
+        "401": *a1
+        "403": *a2
         "404": *a5
-        "500": *a4
+        "500": *a3
   /administrative-areas:
     get:
       operationId: administrativeAreas-list
@@ -1362,11 +1244,11 @@ paths:
                     - versions
                     - updatedAt
                   additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
+        "400": *a4
+        "401": *a1
+        "403": *a2
         "404": *a5
-        "500": *a4
+        "500": *a3
     post:
       operationId: administrativeAreas-create
       summary: Create an administrative area
@@ -1487,10 +1369,10 @@ paths:
                   - versions
                   - updatedAt
                 additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "500": *a3
   /administrative-areas/{id}:
     put:
       operationId: administrativeAreas-update
@@ -1617,11 +1499,11 @@ paths:
                   - versions
                   - updatedAt
                 additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
+        "400": *a4
+        "401": *a1
+        "403": *a2
         "404": *a5
-        "500": *a4
+        "500": *a3
   /administrative-areas/{id}/versions/{versionId}:
     delete:
       operationId: administrativeAreas-withdrawVersion
@@ -1719,11 +1601,11 @@ paths:
                   - versions
                   - updatedAt
                 additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
+        "400": *a4
+        "401": *a1
+        "403": *a2
         "404": *a5
-        "500": *a4
+        "500": *a3
   /integrations:
     post:
       operationId: integrations-create
@@ -1783,10 +1665,10 @@ paths:
                   - shaSecret
                   - clientSecret
                 additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
-        "500": *a4
+        "400": *a4
+        "401": *a1
+        "403": *a2
+        "500": *a3
     get:
       operationId: integrations-list
       summary: List integration clients
@@ -1832,6 +1714,11 @@ paths:
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         - type: "null"
+                    source:
+                      type: string
+                      enum:
+                        - api
+                        - config
                   required:
                     - id
                     - name
@@ -1839,12 +1726,13 @@ paths:
                     - status
                     - createdAt
                     - createdBy
+                    - source
                   additionalProperties: false
-        "400": *a1
-        "401": *a2
-        "403": *a3
+        "400": *a4
+        "401": *a1
+        "403": *a2
         "404": *a5
-        "500": *a4
+        "500": *a3
   /attachments:
     post:
       summary: Upload a file attachment
@@ -1892,10 +1780,8 @@ paths:
                     type: object
                     properties:
                       data:
-                        type: object
-                        properties:
-                          json:
-                            type: string
+                        type: string
+                        description: Path of the uploaded file
 components:
   schemas:
     QueryType:
@@ -2311,171 +2197,6 @@ components:
         - value
       description: Configuration for a single workqueue column. The value references
         an event metadata key (e.g. `dateOfEvent`, `status`, `trackingId`).
-    error.BAD_REQUEST:
-      type: object
-      properties:
-        message:
-          type: string
-          description: The error message
-          example: Invalid input data
-        code:
-          type: string
-          description: The error code
-          example: BAD_REQUEST
-        issues:
-          description: An array of issues that were responsible for the error
-          example: []
-          type: array
-          items:
-            type: object
-            properties:
-              message:
-                type: string
-            required:
-              - message
-            additionalProperties: false
-      required:
-        - message
-        - code
-      additionalProperties: false
-      title: Invalid input data error (400)
-      description: The error information
-      example:
-        code: BAD_REQUEST
-        message: Invalid input data
-        issues: []
-    error.UNAUTHORIZED:
-      type: object
-      properties:
-        message:
-          type: string
-          description: The error message
-          example: Authorization not provided
-        code:
-          type: string
-          description: The error code
-          example: UNAUTHORIZED
-        issues:
-          description: An array of issues that were responsible for the error
-          example: []
-          type: array
-          items:
-            type: object
-            properties:
-              message:
-                type: string
-            required:
-              - message
-            additionalProperties: false
-      required:
-        - message
-        - code
-      additionalProperties: false
-      title: Authorization not provided error (401)
-      description: The error information
-      example:
-        code: UNAUTHORIZED
-        message: Authorization not provided
-        issues: []
-    error.FORBIDDEN:
-      type: object
-      properties:
-        message:
-          type: string
-          description: The error message
-          example: Insufficient access
-        code:
-          type: string
-          description: The error code
-          example: FORBIDDEN
-        issues:
-          description: An array of issues that were responsible for the error
-          example: []
-          type: array
-          items:
-            type: object
-            properties:
-              message:
-                type: string
-            required:
-              - message
-            additionalProperties: false
-      required:
-        - message
-        - code
-      additionalProperties: false
-      title: Insufficient access error (403)
-      description: The error information
-      example:
-        code: FORBIDDEN
-        message: Insufficient access
-        issues: []
-    error.INTERNAL_SERVER_ERROR:
-      type: object
-      properties:
-        message:
-          type: string
-          description: The error message
-          example: Internal server error
-        code:
-          type: string
-          description: The error code
-          example: INTERNAL_SERVER_ERROR
-        issues:
-          description: An array of issues that were responsible for the error
-          example: []
-          type: array
-          items:
-            type: object
-            properties:
-              message:
-                type: string
-            required:
-              - message
-            additionalProperties: false
-      required:
-        - message
-        - code
-      additionalProperties: false
-      title: Internal server error error (500)
-      description: The error information
-      example:
-        code: INTERNAL_SERVER_ERROR
-        message: Internal server error
-        issues: []
-    error.NOT_FOUND:
-      type: object
-      properties:
-        message:
-          type: string
-          description: The error message
-          example: Not found
-        code:
-          type: string
-          description: The error code
-          example: NOT_FOUND
-        issues:
-          description: An array of issues that were responsible for the error
-          example: []
-          type: array
-          items:
-            type: object
-            properties:
-              message:
-                type: string
-            required:
-              - message
-            additionalProperties: false
-      required:
-        - message
-        - code
-      additionalProperties: false
-      title: Not found error (404)
-      description: The error information
-      example:
-        code: NOT_FOUND
-        message: Not found
-        issues: []
     VersionedEventConfig:
       type: object
       properties:
@@ -3036,7 +2757,6 @@ components:
                                   - record.action.accept
                                   - record.action.reject
                                   - bypassratelimit
-                                  - record.reindex
                                   - user.data-seeding
                                   - integration.create
                                   - integration.audit.read
@@ -3366,7 +3086,6 @@ components:
                                   - record.action.accept
                                   - record.action.reject
                                   - bypassratelimit
-                                  - record.reindex
                                   - user.data-seeding
                                   - integration.create
                                   - integration.audit.read
@@ -4135,7 +3854,6 @@ components:
                                 - record.action.accept
                                 - record.action.reject
                                 - bypassratelimit
-                                - record.reindex
                                 - user.data-seeding
                                 - integration.create
                                 - integration.audit.read
@@ -4416,7 +4134,6 @@ components:
                                 - record.action.accept
                                 - record.action.reject
                                 - bypassratelimit
-                                - record.reindex
                                 - user.data-seeding
                                 - integration.create
                                 - integration.audit.read
@@ -5042,7 +4759,6 @@ components:
                             - record.action.accept
                             - record.action.reject
                             - bypassratelimit
-                            - record.reindex
                             - user.data-seeding
                             - integration.create
                             - integration.audit.read
@@ -10158,7 +9874,6 @@ components:
                             - record.action.accept
                             - record.action.reject
                             - bypassratelimit
-                            - record.reindex
                             - user.data-seeding
                             - integration.create
                             - integration.audit.read
@@ -10647,7 +10362,6 @@ components:
                             - record.action.accept
                             - record.action.reject
                             - bypassratelimit
-                            - record.reindex
                             - user.data-seeding
                             - integration.create
                             - integration.audit.read
@@ -14887,7 +14601,12 @@ components:
                   default: 1
                   type: number
                 matchAgainst:
-                  type: string
+                  anyOf:
+                    - type: string
+                    - minItems: 1
+                      type: array
+                      items:
+                        type: string
               required:
                 - fuzziness
                 - boost
@@ -14915,7 +14634,12 @@ components:
                 value:
                   type: string
                 matchAgainst:
-                  type: string
+                  anyOf:
+                    - type: string
+                    - minItems: 1
+                      type: array
+                      items:
+                        type: string
               required:
                 - boost
               additionalProperties: false
@@ -14942,7 +14666,12 @@ components:
                   default: 1
                   type: number
                 matchAgainst:
-                  type: string
+                  anyOf:
+                    - type: string
+                    - minItems: 1
+                      type: array
+                      items:
+                        type: string
               required:
                 - days
                 - boost
@@ -15654,6 +15383,105 @@ components:
       additionalProperties: false
       description: Configuration for a custom flag that can be added to or removed
         from records by event actions.
+    error.UNAUTHORIZED:
+      type: object
+      properties:
+        message:
+          type: string
+          description: The error message
+          example: Authorization not provided
+        code:
+          type: string
+          description: The error code
+          example: UNAUTHORIZED
+        issues:
+          description: An array of issues that were responsible for the error
+          example: []
+          type: array
+          items:
+            type: object
+            properties:
+              message:
+                type: string
+            required:
+              - message
+            additionalProperties: false
+      required:
+        - message
+        - code
+      additionalProperties: false
+      title: Authorization not provided error (401)
+      description: The error information
+      example:
+        code: UNAUTHORIZED
+        message: Authorization not provided
+        issues: []
+    error.FORBIDDEN:
+      type: object
+      properties:
+        message:
+          type: string
+          description: The error message
+          example: Insufficient access
+        code:
+          type: string
+          description: The error code
+          example: FORBIDDEN
+        issues:
+          description: An array of issues that were responsible for the error
+          example: []
+          type: array
+          items:
+            type: object
+            properties:
+              message:
+                type: string
+            required:
+              - message
+            additionalProperties: false
+      required:
+        - message
+        - code
+      additionalProperties: false
+      title: Insufficient access error (403)
+      description: The error information
+      example:
+        code: FORBIDDEN
+        message: Insufficient access
+        issues: []
+    error.INTERNAL_SERVER_ERROR:
+      type: object
+      properties:
+        message:
+          type: string
+          description: The error message
+          example: Internal server error
+        code:
+          type: string
+          description: The error code
+          example: INTERNAL_SERVER_ERROR
+        issues:
+          description: An array of issues that were responsible for the error
+          example: []
+          type: array
+          items:
+            type: object
+            properties:
+              message:
+                type: string
+            required:
+              - message
+            additionalProperties: false
+      required:
+        - message
+        - code
+      additionalProperties: false
+      title: Internal server error error (500)
+      description: The error information
+      example:
+        code: INTERNAL_SERVER_ERROR
+        message: Internal server error
+        issues: []
     EventDocument:
       type: object
       properties:
@@ -17949,6 +17777,72 @@ components:
         - type
         - customActionType
       additionalProperties: false
+    error.BAD_REQUEST:
+      type: object
+      properties:
+        message:
+          type: string
+          description: The error message
+          example: Invalid input data
+        code:
+          type: string
+          description: The error code
+          example: BAD_REQUEST
+        issues:
+          description: An array of issues that were responsible for the error
+          example: []
+          type: array
+          items:
+            type: object
+            properties:
+              message:
+                type: string
+            required:
+              - message
+            additionalProperties: false
+      required:
+        - message
+        - code
+      additionalProperties: false
+      title: Invalid input data error (400)
+      description: The error information
+      example:
+        code: BAD_REQUEST
+        message: Invalid input data
+        issues: []
+    error.NOT_FOUND:
+      type: object
+      properties:
+        message:
+          type: string
+          description: The error message
+          example: Not found
+        code:
+          type: string
+          description: The error code
+          example: NOT_FOUND
+        issues:
+          description: An array of issues that were responsible for the error
+          example: []
+          type: array
+          items:
+            type: object
+            properties:
+              message:
+                type: string
+            required:
+              - message
+            additionalProperties: false
+      required:
+        - message
+        - code
+      additionalProperties: false
+      title: Not found error (404)
+      description: The error information
+      example:
+        code: NOT_FOUND
+        message: Not found
+        issues: []
     EventIndex:
       type: object
       properties:
