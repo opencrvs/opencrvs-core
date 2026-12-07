@@ -110,12 +110,12 @@ function scopeReferenceStory(
           path: '/event/:eventId',
           element: (
             <StyledFormFieldGenerator
-              attachmentPath={null}
               eventConfig={tennisClubMembershipEvent}
               fields={addressFields()}
               formValues={declaration}
               id="my-form"
               validatorContext={getTestValidatorContext(userRole)}
+              onUpload={null}
             />
           )
         },

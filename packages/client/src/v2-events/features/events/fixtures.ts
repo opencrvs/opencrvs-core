@@ -22,10 +22,15 @@ import {
   TENNIS_CLUB_MEMBERSHIP,
   UUID,
   getUUID,
-  INITIAL_EVENT_CONFIG_VERSION_ID
+  INITIAL_EVENT_CONFIG_VERSION_ID,
+  eventAttachmentPath
 } from '@opencrvs/commons/client'
 import { testDataGenerator } from '@client/tests/test-data-generators'
-import { CACHE_NAME } from '@client/v2-events/cache'
+import { CACHE_NAME, cacheFile } from '@client/v2-events/cache'
+import {
+  getUploadPath,
+  OnUpload
+} from '@client/v2-events/features/files/upload'
 
 const localRegistrarId = testDataGenerator().user.id.localRegistrar
 
@@ -33,9 +38,22 @@ const localRegistrarId = testDataGenerator().user.id.localRegistrar
  * The record a story's uploads belong to. A story renders a form outside any
  * real record, but a file field still has to name the prefix it writes to.
  */
-export const storybookEventId = UUID.parse(
-  '9e1d2f48-3b4a-4c5d-8e6f-7a8b9c0d1e2f'
-)
+const storybookEventId = UUID.parse('9e1d2f48-3b4a-4c5d-8e6f-7a8b9c0d1e2f')
+
+/**
+ * Stores a file that a story attaches. Like the real upload, it caches the file
+ * and gives its path at once, but it does not send the file anywhere.
+ */
+export const storybookUpload: OnUpload = async (file) => {
+  const path = getUploadPath(
+    eventAttachmentPath(storybookEventId),
+    getUUID(),
+    file
+  )
+  await cacheFile({ url: path, file })
+
+  return path
+}
 
 export const tennisClubMembershipEventIndex: EventIndex = {
   id: getUUID(),
@@ -266,7 +284,8 @@ export const tennisClubMembershipEventWithRevokeAndReinstate: EventDocument = {
   ]
 }
 
-const eventWithPrintCertificateId = 'c5d6e7f8-00bf-4631-89dc-89ca506c5d9f' as UUID
+const eventWithPrintCertificateId =
+  'c5d6e7f8-00bf-4631-89dc-89ca506c5d9f' as UUID
 
 const printCertificateAction: ActionDocument = {
   id: '7d5f6a7b-8c9d-4e4f-8a3b-4c5d6e7f8a9b' as UUID,
@@ -292,7 +311,10 @@ const printCertificateAction: ActionDocument = {
 export const tennisClubMembershipEventWithPrintCertificate: EventDocument = {
   ...tennisClubMembershipEventDocument,
   id: eventWithPrintCertificateId,
-  actions: [...tennisClubMembershipEventDocument.actions, printCertificateAction]
+  actions: [
+    ...tennisClubMembershipEventDocument.actions,
+    printCertificateAction
+  ]
 }
 
 export const TestImage = {

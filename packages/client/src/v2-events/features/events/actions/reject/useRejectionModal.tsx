@@ -15,9 +15,9 @@ import {
   EventIndex,
   findActionDialogCopy,
   getActionFormFields,
-  ActionType,
-  eventAttachmentPath
+  ActionType
 } from '@opencrvs/commons/client'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { findLocalEventDocument } from '@client/v2-events/features/events/useEvents/api'
 import { useModal } from '@client/v2-events/hooks/useModal'
@@ -30,6 +30,7 @@ import { useEventConfigurationForRecord } from '@client/v2-events/features/event
 export function useRejectionModal(event: EventIndex) {
   const eventId = event.id
   const [modal, openModal] = useModal()
+  const onUpload = useEventFileUpload(eventId)
   const events = useEvents()
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const dialogCopy = findActionDialogCopy(eventConfiguration, ActionType.REJECT)
@@ -39,12 +40,12 @@ export function useRejectionModal(event: EventIndex) {
     const modalResult = await openModal<RejectActionModalResult | null>(
       (close) => (
         <ReviewComponent.ActionModal.Reject
-          attachmentPath={eventAttachmentPath(eventId)}
           close={close}
           dialogCopy={dialogCopy}
           event={findLocalEventDocument(eventId)}
           eventConfiguration={eventConfiguration}
           fields={fields}
+          onUpload={onUpload}
         />
       )
     )

@@ -18,9 +18,9 @@ import {
   FieldConfig,
   getCurrentEventState,
   getActionReview,
-  getAvailableActionsForEvent,
-  eventAttachmentPath
+  getAvailableActionsForEvent
 } from '@opencrvs/commons/client'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { useModal } from '@client/v2-events/hooks/useModal'
 import {
   canSaveDraft,
@@ -92,6 +92,7 @@ function useReviewPageActions(
   const { saveAndExitModal, handleSaveAndExit } = useSaveAndExitModal()
 
   const eventId = event.id
+  const onUpload = useEventFileUpload(eventId)
   const formConfig = getActionForm(eventConfiguration, actionType)
 
   const reviewConfig = getActionReview(eventConfiguration, actionType)
@@ -125,7 +126,6 @@ function useReviewPageActions(
       (close) => (
         <Review.ActionModal.Accept
           action={modalActionNames[actionType]}
-          attachmentPath={eventAttachmentPath(eventId)}
           close={close}
           copy={{
             dialogCopy: action.dialogCopy,
@@ -137,6 +137,7 @@ function useReviewPageActions(
           eventConfiguration={eventConfiguration}
           eventType={intl.formatMessage(eventConfiguration.label)}
           fields={action.fields}
+          onUpload={onUpload}
         />
       )
     )

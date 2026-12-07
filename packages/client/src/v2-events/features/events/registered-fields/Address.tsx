@@ -583,7 +583,6 @@ function AddressInput(props: Props) {
   return (
     <FormFieldGenerator
       {...otherProps}
-      attachmentPath={null}
       fields={fields}
       formTouched={nestedTouched}
       formValues={nestedValue}
@@ -609,6 +608,7 @@ function AddressInput(props: Props) {
           )
         )
       }
+      onUpload={null}
     />
   )
 }

@@ -20,7 +20,7 @@ import { getTheme } from '@opencrvs/components'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let mutate: any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-let uploadFileAsync: any
+let uploadAndWait: any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let cacheFile: any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,9 +34,9 @@ vi.mock('@client/v2-events/hooks/useUsers', () => ({
   })
 }))
 
-vi.mock('@client/v2-events/features/files/useFileUpload', () => ({
-  useFileUpload: () => ({
-    uploadFileAsync: (...args: unknown[]) => uploadFileAsync(...args)
+vi.mock('@client/v2-events/features/files/useUserFileUpload', () => ({
+  useUserFileUpload: () => ({
+    uploadAndWait: (...args: unknown[]) => uploadAndWait(...args)
   })
 }))
 
@@ -98,7 +98,7 @@ describe('AvatarChangeModal', () => {
   beforeEach(() => {
     vi.resetModules()
     mutate = vi.fn()
-    uploadFileAsync = vi.fn()
+    uploadAndWait = vi.fn()
     cacheFile = vi.fn()
     getCroppedImage = vi.fn()
   })
@@ -106,14 +106,14 @@ describe('AvatarChangeModal', () => {
   it('uploads cropped image then calls changeAvatar mutation with S3 path string', async () => {
     const cropped = { type: 'image/png', data: 'data:image/png;base64,yyy' }
     getCroppedImage.mockResolvedValue(cropped)
-    uploadFileAsync.mockResolvedValue({ url: '/users/user-123/avatar.png' })
+    uploadAndWait.mockResolvedValue('/users/user-123/avatar.png')
 
     await renderModal()
 
     fireEvent.click(screen.getByText('Apply'))
 
     await waitFor(() => {
-      expect(uploadFileAsync).toHaveBeenCalledWith(cropped, 'user-123')
+      expect(uploadAndWait).toHaveBeenCalledWith(cropped)
     })
     expect(mutate).toHaveBeenCalledWith(
       {
@@ -128,7 +128,7 @@ describe('AvatarChangeModal', () => {
     const cropped = { type: 'image/png', data: 'data:image/png;base64,yyy' }
     const url = '/users/user-123/avatar.png'
     getCroppedImage.mockResolvedValue(cropped)
-    uploadFileAsync.mockResolvedValue({ url })
+    uploadAndWait.mockResolvedValue(url)
 
     const onAvatarChanged = vi.fn()
     await renderModal(onAvatarChanged)
@@ -151,7 +151,7 @@ describe('AvatarChangeModal', () => {
     fireEvent.click(screen.getByText('Apply'))
 
     await waitFor(() => expect(getCroppedImage).toHaveBeenCalled())
-    expect(uploadFileAsync).not.toHaveBeenCalled()
+    expect(uploadAndWait).not.toHaveBeenCalled()
     expect(mutate).not.toHaveBeenCalled()
   })
 })

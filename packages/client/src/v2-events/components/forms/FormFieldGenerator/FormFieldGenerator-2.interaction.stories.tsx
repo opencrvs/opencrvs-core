@@ -24,13 +24,12 @@ import {
   EventState,
   generateTranslationConfig,
   DocumentPath,
-  PlainDate,
-  eventAttachmentPath
+  PlainDate
 } from '@opencrvs/commons/client'
 
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { TRPCProvider } from '@client/v2-events/trpc'
-import { storybookEventId } from '@client/v2-events/features/events/fixtures'
+import { storybookUpload } from '@client/v2-events/features/events/fixtures'
 import { getTestValidatorContext } from '../../../../../.storybook/decorators'
 
 const meta: Meta<typeof FormFieldGenerator> = {
@@ -475,7 +474,6 @@ export const DisabledFormFields: StoryObj<typeof FormFieldGenerator> = {
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             fields={fields.map((f) => ({
               ...f,
               // Make all fields disabled
@@ -489,6 +487,7 @@ export const DisabledFormFields: StoryObj<typeof FormFieldGenerator> = {
             formValues={declaration}
             id="my-form"
             validatorContext={getTestValidatorContext()}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -534,7 +533,6 @@ export const EnabledFormFields: StoryObj<typeof FormFieldGenerator> = {
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             fields={fields}
             formValues={{
               ...declaration,
@@ -545,6 +543,7 @@ export const EnabledFormFields: StoryObj<typeof FormFieldGenerator> = {
             // scenario. The original defaultValue is a range (ex: `{ start: '2025-01-01', end: '2025-12-31' }`), which
             // disables the date field component, making it difficult to check if all fields are enabled via looping.
             validatorContext={getTestValidatorContext()}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -588,7 +587,6 @@ export const EnabledFormFieldsByEnableCondition: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             fields={fields
               .map((f) => {
                 if (f.id === 'applicant.age') {
@@ -612,6 +610,7 @@ export const EnabledFormFieldsByEnableCondition: StoryObj<
             }}
             id="my-form"
             validatorContext={getTestValidatorContext()}
+            onUpload={storybookUpload}
           />
         )
       },

@@ -25,8 +25,7 @@ import {
   generateEventDocument,
   generateTranslationConfig,
   MimeType,
-  tennisClubMembershipEvent,
-  eventAttachmentPath
+  tennisClubMembershipEvent
 } from '@opencrvs/commons/client'
 import {
   FormFieldGenerator,
@@ -34,12 +33,11 @@ import {
 } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
 import {
-  storybookEventId,
+  storybookUpload,
   TestImage
 } from '@client/v2-events/features/events/fixtures'
 import { shouldBypassLock } from '@client/utils/lockBypass'
 import { getTestValidatorContext } from '../../../../../../.storybook/decorators'
-import { presignedUploadHandlers } from '../../../../../../.storybook/default-request-handlers'
 import { SignatureField } from './SignatureField'
 
 const meta: Meta<typeof FormFieldGenerator> = {
@@ -132,7 +130,6 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             fields={[
               {
                 id: 'storybook.signature',
@@ -147,6 +144,7 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
             ]}
             id="my-form"
             validatorContext={getTestValidatorContext()}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -161,7 +159,6 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
           })
         ],
         files: [
-          ...presignedUploadHandlers,
           http.get('/:id', () => {
             return new HttpResponse(TestImage.Fish, {
               headers: {
@@ -254,7 +251,6 @@ export const UploadButtonsArmLockBypass: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             fields={[
               {
                 id: 'storybook.signature',
@@ -297,6 +293,7 @@ export const UploadButtonsArmLockBypass: StoryObj<
             ]}
             id="my-form"
             validatorContext={getTestValidatorContext()}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -398,7 +395,6 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
           path: '/event/:eventId',
           element: (
             <StyledFormFieldGenerator
-              attachmentPath={eventAttachmentPath(storybookEventId)}
               fields={[
                 {
                   id: 'storybook.signature',
@@ -413,6 +409,7 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
               ]}
               id="my-form"
               validatorContext={getTestValidatorContext()}
+              onUpload={storybookUpload}
             />
           )
         },
@@ -426,8 +423,6 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
             })
           ],
           files: [
-            ...presignedUploadHandlers,
-
             ...['/:id', '/events/:eventId/:filename'].map((path) =>
               http.get(path, async () => {
                 const response = await fetch(signaturePngBase64)
@@ -532,7 +527,6 @@ export const NoDuplicateErrorAfterDelete: StoryObj<
         element: (
           <StyledFormFieldGenerator
             ref={noDuplicateErrorFormRef}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             fields={[
               {
                 id: 'storybook.signature',
@@ -556,6 +550,7 @@ export const NoDuplicateErrorAfterDelete: StoryObj<
             }}
             id="my-form"
             validatorContext={getTestValidatorContext()}
+            onUpload={storybookUpload}
           />
         )
       },

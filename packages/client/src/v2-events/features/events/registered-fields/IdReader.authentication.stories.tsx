@@ -194,7 +194,6 @@ function AuthenticationStateStory({
   return (
     <Stack direction="column" gap={4}>
       <StyledFormFieldGenerator
-        attachmentPath={null}
         fields={fields}
         formTouched={initialTouched}
         formValues={initialValues}
@@ -202,6 +201,7 @@ function AuthenticationStateStory({
         validatorContext={getTestValidatorContext(
           TestUserRole.enum.LOCAL_REGISTRAR
         )}
+        onUpload={null}
       />
     </Stack>
   )

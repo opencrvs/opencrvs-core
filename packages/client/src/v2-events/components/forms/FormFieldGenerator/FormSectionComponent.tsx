@@ -31,9 +31,9 @@ import {
   findAllFields,
   flattenFieldReference,
   getDeclaration,
-  HiddenFieldTypes,
-  AttachmentPath
+  HiddenFieldTypes
 } from '@opencrvs/commons/client'
+import { OnUpload } from '@client/v2-events/features/files/upload'
 import {
   makeFormFieldIdFormikCompatible,
   makeFormikFieldIdOpenCRVSCompatible
@@ -59,7 +59,7 @@ type AllProps = {
   className?: string
   readonlyMode?: boolean
   searchMode?: boolean
-  attachmentPath: AttachmentPath | null
+  onUpload: OnUpload | null
   /**
    * Update the form values in the non-formik state.
    */
@@ -228,7 +228,7 @@ export function FormSectionComponent({
   eventConfig,
   setValues,
   setTouched,
-  attachmentPath,
+  onUpload,
   isCorrection = false,
   validatorContext
 }: AllProps) {
@@ -524,7 +524,6 @@ export function FormSectionComponent({
           >
             <GeneratedInputField
               allKnownFields={fullFormFields}
-              attachmentPath={attachmentPath}
               disabled={isDisabled}
               eventConfig={eventConfig}
               fieldDefinition={{ ...field, id: formikFieldId }}
@@ -536,6 +535,7 @@ export function FormSectionComponent({
               onBatchFieldValueChange={onBatchFieldValueChange}
               onBlur={handleBlur}
               onFieldValueChange={onFieldValueChange}
+              onUpload={onUpload}
             />
           </FormItem>
         )

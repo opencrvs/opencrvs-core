@@ -55,7 +55,6 @@ function IdReaderInput({
   return (
     <SubComponentStack>
       <FormFieldGenerator
-        attachmentPath={null}
         fields={methods}
         id={id}
         validatorContext={validatorContext}
@@ -72,6 +71,7 @@ function IdReaderInput({
            */
           onChange(getQrFieldValue(methods, values))
         }}
+        onUpload={null}
       />
     </SubComponentStack>
   )

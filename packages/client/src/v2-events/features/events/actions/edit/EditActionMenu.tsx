@@ -26,11 +26,11 @@ import {
   FieldConfig,
   FieldUpdateValue,
   EventState,
-  EventConfig,
-  AttachmentPath,
-  eventAttachmentPath
+  EventConfig
 } from '@opencrvs/commons/client'
 import { Dialog, Stack, Button } from '@opencrvs/components'
+import { OnUpload } from '@client/v2-events/features/files/upload'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { useDialogFormState } from '@client/v2-events/hooks/useDialogFormState'
 import { useEventFormNavigation } from '@client/v2-events/features/events/useEventFormNavigation'
@@ -105,10 +105,10 @@ function EditActionModal({
   fields = [],
   eventConfiguration,
   declaration,
-  attachmentPath,
+  onUpload,
   event
 }: {
-  attachmentPath: AttachmentPath
+  onUpload: OnUpload
   /** Record the action is taken on, for fields that act on it, e.g. a print button. */
   event?: EventDocument
   title: MessageDescriptor
@@ -179,11 +179,11 @@ function EditActionModal({
       {fields.length > 0 && (
         <FormFieldGenerator
           {...dialogForm}
-          attachmentPath={attachmentPath}
           eventConfig={eventConfiguration}
           fields={fields}
           id="edit-action-modal-form"
           validatorContext={{ ...validatorContext, baseFormState: declaration }}
+          onUpload={onUpload}
         />
       )}
     </Dialog>
@@ -200,6 +200,7 @@ function useEditActions(event: EventDocument) {
   const canDirectlyRegister = useCanDirectlyRegister(event)
   const { closeActionView } = useEventFormNavigation()
   const [modal, openModal] = useModal()
+  const onUpload = useEventFileUpload(event.id)
   const events = useEvents()
   const declaration = useEventFormData((state) => state.getFormValues())
   const validatorContext = useValidatorContext(event)
@@ -269,7 +270,6 @@ function useEditActions(event: EventDocument) {
             (close) => {
               return (
                 <EditActionModal
-                  attachmentPath={eventAttachmentPath(event.id)}
                   close={close}
                   declaration={declaration}
                   dialogCopy={dialogCopy?.register}
@@ -280,6 +280,7 @@ function useEditActions(event: EventDocument) {
                     ActionType.REGISTER
                   )}
                   title={messages.editAndRegisterLabel}
+                  onUpload={onUpload}
                 />
               )
             }
@@ -309,7 +310,6 @@ function useEditActions(event: EventDocument) {
             (close) => {
               return (
                 <EditActionModal
-                  attachmentPath={eventAttachmentPath(event.id)}
                   close={close}
                   declaration={declaration}
                   dialogCopy={dialogCopy?.declare}
@@ -320,6 +320,7 @@ function useEditActions(event: EventDocument) {
                     ActionType.DECLARE
                   )}
                   title={messages.editAndDeclareLabel}
+                  onUpload={onUpload}
                 />
               )
             }
@@ -351,7 +352,6 @@ function useEditActions(event: EventDocument) {
             (close) => {
               return (
                 <EditActionModal
-                  attachmentPath={eventAttachmentPath(event.id)}
                   close={close}
                   declaration={declaration}
                   dialogCopy={dialogCopy?.notify}
@@ -362,6 +362,7 @@ function useEditActions(event: EventDocument) {
                     ActionType.NOTIFY
                   )}
                   title={messages.editAndNotifyLabel}
+                  onUpload={onUpload}
                 />
               )
             }

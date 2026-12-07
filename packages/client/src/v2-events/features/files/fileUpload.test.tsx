@@ -8,7 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { renderHook } from '@testing-library/react'
+import { renderHook, waitFor } from '@testing-library/react'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -21,7 +21,6 @@ import {
   generateEventDocument,
   getUUID,
   tennisClubMembershipEvent,
-  userAttachmentPath,
   versionedTennisClubMembershipEvent
 } from '@opencrvs/commons/client'
 import {
@@ -30,7 +29,8 @@ import {
 } from '@client/v2-events/features/events/useEvents/api'
 import { AppRouter, queryClient, TRPCProvider } from '@client/v2-events/trpc'
 import { createTemporaryId } from '@client/v2-events/utils'
-import { useFileUpload } from './useFileUpload'
+import { useEventFileUpload } from './useEventFileUpload'
+import { useUserFileUpload } from './useUserFileUpload'
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
   links: [httpLink({ url: '/api/events' })],
@@ -96,8 +96,8 @@ function wrapper({ children }: PropsWithChildren) {
 
 const file = new File(['test'], 'photo.jpg', { type: 'image/jpeg' })
 
-describe('uploading a file for an event that only has a temporary id', () => {
-  test('uploads to the canonical event path once the event has been created', async () => {
+describe('useEventFileUpload', () => {
+  test('gives the path at once and uploads to the canonical event path once the event has been created', async () => {
     const event = generateEventDocument({
       configuration: tennisClubMembershipEvent,
       actions: [{ type: ActionType.CREATE }]
@@ -112,26 +112,31 @@ describe('uploading a file for an event that only has a temporary id', () => {
      */
     setEventData(temporaryId, event)
 
-    const { result } = renderHook(
-      () => useFileUpload(`events/${temporaryId}/`, 'my-field'),
-      { wrapper }
+    const { result } = renderHook(() => useEventFileUpload(temporaryId), {
+      wrapper
+    })
+
+    // The form keeps the temporary path. It is resolved when the action is sent.
+    const path = await result.current(file)
+    const transactionId = path.split('/')[2]
+
+    expect(path).toMatch(
+      new RegExp(`^events/${temporaryId}/[0-9a-f-]{36}\\.jpg$`)
     )
-
-    const { url } = await result.current.uploadFileAsync(file)
-
-    expect(url).toMatch(new RegExp(`^events/${event.id}/[0-9a-f-]{36}\\.jpg$`))
-    expect(uploadedPaths).toEqual([url])
+    await waitFor(() =>
+      expect(uploadedPaths).toEqual([`events/${event.id}/${transactionId}`])
+    )
+    await waitFor(() => expect(storedFiles).toHaveLength(1))
   })
 
   test('does not upload to the temporary event path while the event is unsynced', async () => {
     const temporaryId = createTemporaryId()
 
-    const { result } = renderHook(
-      () => useFileUpload(`events/${temporaryId}/`, 'my-field'),
-      { wrapper }
-    )
+    const { result } = renderHook(() => useEventFileUpload(temporaryId), {
+      wrapper
+    })
 
-    result.current.uploadFile(file)
+    await result.current(file)
 
     /*
      * The mutation is expected to keep retrying instead of storing the file under a
@@ -141,20 +146,46 @@ describe('uploading a file for an event that only has a temporary id', () => {
 
     expect(uploadedPaths).toEqual([])
   })
+
+  test('continues an upload that an earlier version queued', async () => {
+    const eventId = getUUID()
+    const transactionId = getUUID()
+
+    await queryClient
+      .getMutationCache()
+      .build(queryClient, { mutationKey: ['uploadFile'] })
+      .execute({ file, path: `events/${eventId}/`, meta: { transactionId } })
+
+    expect(uploadedPaths).toEqual([`events/${eventId}/${transactionId}.jpg`])
+    expect(storedFiles).toHaveLength(1)
+  })
 })
 
-describe('uploading a file for a user', () => {
-  test('sends the file to the presigned URL with the signed headers', async () => {
+describe('useUserFileUpload', () => {
+  test('onUpload gives the path at once and sends the file in the background', async () => {
     const userId = getUUID()
 
-    const { result } = renderHook(
-      () => useFileUpload(userAttachmentPath(userId), 'signature'),
-      { wrapper }
-    )
+    const { result } = renderHook(() => useUserFileUpload(userId), {
+      wrapper
+    })
 
-    const { url } = await result.current.uploadFileAsync(file)
+    const path = await result.current.onUpload(file)
 
-    expect(url).toMatch(new RegExp(`^users/${userId}/[0-9a-f-]{36}\\.jpg$`))
+    expect(path).toMatch(new RegExp(`^users/${userId}/[0-9a-f-]{36}\\.jpg$`))
+    await waitFor(() => expect(uploadedPaths).toEqual([path]))
+    await waitFor(() => expect(storedFiles).toHaveLength(1))
+  })
+
+  test('uploadAndWait sends the file to the presigned URL with the signed headers', async () => {
+    const userId = getUUID()
+
+    const { result } = renderHook(() => useUserFileUpload(userId), {
+      wrapper
+    })
+
+    const path = await result.current.uploadAndWait(file)
+
+    expect(path).toMatch(new RegExp(`^users/${userId}/[0-9a-f-]{36}\\.jpg$`))
     expect(storedFiles).toEqual([
       {
         headers: expect.objectContaining({

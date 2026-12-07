@@ -91,13 +91,13 @@ export const AdministrativeAreaWithCommunityLeader: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={null}
             fields={fields}
             formValues={declaration}
             id="my-form"
             validatorContext={getTestValidatorContext(
               TestUserRole.enum.COMMUNITY_LEADER
             )}
+            onUpload={null}
           />
         )
       },
@@ -153,13 +153,13 @@ export const AdministrativeAreaWithLocalRegistrar: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={null}
             fields={fields}
             formValues={declaration}
             id="my-form"
             validatorContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR
             )}
+            onUpload={null}
           />
         )
       },
@@ -217,13 +217,13 @@ export const AdministrativeAreaWithProvincialRegistrar: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={null}
             fields={fields}
             formValues={declaration}
             id="my-form"
             validatorContext={getTestValidatorContext(
               TestUserRole.enum.PROVINCIAL_REGISTRAR
             )}
+            onUpload={null}
           />
         )
       },

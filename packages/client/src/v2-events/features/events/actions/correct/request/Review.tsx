@@ -18,10 +18,10 @@ import {
 import {
   ActionType,
   getDeclaration,
-  getCurrentEventState,
-  eventAttachmentPath
+  getCurrentEventState
 } from '@opencrvs/commons/client'
 import { Button } from '@opencrvs/components'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { buttonMessages } from '@client/i18n/messages'
 import { Review as ReviewComponent } from '@client/v2-events/features/events/components/Review'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
@@ -46,6 +46,7 @@ export function Review() {
   const events = useEvents()
 
   const event = events.getEvent.useGetEventFromCache(eventId)
+  const onUpload = useEventFileUpload(eventId)
   const validatorContext = useValidatorContext(event)
 
   const { eventConfiguration: configuration } =
@@ -93,7 +94,6 @@ export function Review() {
     <FormLayout route={ROUTES.V2.EVENTS.REQUEST_CORRECTION}>
       <ReviewComponent.Body
         anchor={recordAnchorDate(eventIndex)}
-        attachmentPath={eventAttachmentPath(eventId)}
         form={form}
         formConfig={formConfig}
         isCorrection={true}
@@ -116,6 +116,7 @@ export function Review() {
             )
           )
         }}
+        onUpload={onUpload}
       >
         <Button
           key="continue_button"

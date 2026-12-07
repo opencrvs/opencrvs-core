@@ -87,7 +87,6 @@ function createAlphaPrintButtonStoryParameters(
         }),
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={null}
             fields={[
               {
                 id: 'storybook.name',
@@ -105,6 +104,7 @@ function createAlphaPrintButtonStoryParameters(
             ]}
             id="my-form"
             validatorContext={validatorContext}
+            onUpload={null}
           />
         )
       },
@@ -183,7 +183,6 @@ export const WithTemporaryEventId: StoryObj<{}> = {
         }),
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={null}
             fields={[
               {
                 id: 'storybook.name',
@@ -206,6 +205,7 @@ export const WithTemporaryEventId: StoryObj<{}> = {
                 eventConfig: tennisClubMembershipEvent
               }
             )}
+            onUpload={null}
           />
         )
       },
@@ -246,7 +246,6 @@ export const RendersOnARouteWithoutAnEventId: StoryObj<{}> = {
         path: '/',
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={null}
             fields={[
               {
                 id: 'storybook.name',
@@ -269,6 +268,7 @@ export const RendersOnARouteWithoutAnEventId: StoryObj<{}> = {
                 eventConfig: tennisClubMembershipEvent
               }
             )}
+            onUpload={null}
           />
         )
       },

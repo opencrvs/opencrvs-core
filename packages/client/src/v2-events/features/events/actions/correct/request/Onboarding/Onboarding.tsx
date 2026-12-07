@@ -15,12 +15,9 @@ import {
   useTypedParams,
   useTypedSearchParams
 } from 'react-router-typesafe-routes/dom'
-import {
-  ActionType,
-  eventAttachmentPath,
-  getCurrentEventState
-} from '@opencrvs/commons/client'
+import { ActionType, getCurrentEventState } from '@opencrvs/commons/client'
 import { Frame, Button, Icon, AppBar } from '@opencrvs/components'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { buttonMessages, constantsMessages } from '@client/i18n/messages'
 import { Pages as PagesComponent } from '@client/v2-events/features/events/components/Pages'
 import { getFormBackAction } from '@client/v2-events/layouts/form/FormBackAction'
@@ -52,6 +49,7 @@ export function Onboarding() {
   const setAnnotation = useActionAnnotation((state) => state.setAnnotation)
 
   const event = events.getEvent.useGetEventFromCache(eventId)
+  const onUpload = useEventFileUpload(event.id)
   const validatorContext = useValidatorContext(event)
 
   const navigate = useNavigate()
@@ -177,7 +175,6 @@ export function Onboarding() {
     >
       <PagesComponent
         hideBackToReview
-        attachmentPath={eventAttachmentPath(event.id)}
         continueButtonText={intl.formatMessage(buttonMessages.continueButton)}
         eventConfig={configuration}
         formData={annotation}
@@ -194,6 +191,7 @@ export function Onboarding() {
             )
           )
         }}
+        onUpload={onUpload}
       />
     </Frame>
   )

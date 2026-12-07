@@ -60,7 +60,6 @@ export const Default: StoryObj<typeof FormFieldGenerator> = {
         }),
         element: (
           <StyledFormFieldGenerator
-            attachmentPath={null}
             fields={[
               {
                 id: 'storybook.name',
@@ -80,6 +79,7 @@ export const Default: StoryObj<typeof FormFieldGenerator> = {
               event: tennisClubMembershipEventDocument,
               eventConfig: tennisClubMembershipEvent
             })}
+            onUpload={null}
           />
         )
       },

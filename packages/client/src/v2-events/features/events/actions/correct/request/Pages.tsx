@@ -16,11 +16,11 @@ import {
   useTypedSearchParams
 } from 'react-router-typesafe-routes/dom'
 import {
-  eventAttachmentPath,
   getDeclarationPages,
   isNonInteractiveFieldType,
   PageConfig
 } from '@opencrvs/commons/client'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { useEvents } from '@client/v2-events//features/events/useEvents/useEvents'
 import { Pages as PagesComponent } from '@client/v2-events/features/events/components/Pages'
 import { getFormBackAction } from '@client/v2-events/layouts/form/FormBackAction'
@@ -55,6 +55,7 @@ export function Pages() {
   const { modal } = useEventFormNavigation()
 
   const event = events.getEvent.useGetEventFromCache(eventId)
+  const onUpload = useEventFileUpload(eventId)
   const validatorContext = useValidatorContext(event)
 
   const { eventConfiguration: configuration } =
@@ -108,7 +109,6 @@ export function Pages() {
     >
       {modal}
       <PagesComponent
-        attachmentPath={eventAttachmentPath(eventId)}
         eventConfig={configuration}
         formData={form}
         formPages={correctablePages}
@@ -125,6 +125,7 @@ export function Pages() {
             )
           )
         }
+        onUpload={onUpload}
       />
     </FormLayout>
   )

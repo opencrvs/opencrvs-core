@@ -15,10 +15,8 @@ import {
   useTypedParams,
   useTypedSearchParams
 } from 'react-router-typesafe-routes/dom'
-import {
-  getCurrentEventState,
-  eventAttachmentPath
-} from '@opencrvs/commons/client'
+import { getCurrentEventState } from '@opencrvs/commons/client'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
 import { useActionAnnotation } from '@client/v2-events/features/events/useActionAnnotation'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
@@ -40,6 +38,7 @@ export function Review() {
   const navigate = useNavigate()
   const { formatMessage } = useIntlFormatMessageWithFlattenedParams()
   const event = events.getEvent.useGetEventFromCache(eventId)
+  const onUpload = useEventFileUpload(eventId)
   const validatorContext = useValidatorContext(event)
   const {
     eventConfiguration: config,
@@ -83,7 +82,6 @@ export function Review() {
         <ReviewComponent.Body
           anchor={recordAnchorDate(currentEventState)}
           annotation={annotation}
-          attachmentPath={eventAttachmentPath(eventId)}
           form={form}
           formConfig={formConfig}
           previousFormValues={previousFormValues}
@@ -93,6 +91,7 @@ export function Review() {
           validatorContext={validatorContext}
           onAnnotationChange={(values) => setAnnotation(values)}
           onEdit={handleEdit}
+          onUpload={onUpload}
         />
       </FormLayout>
     </>

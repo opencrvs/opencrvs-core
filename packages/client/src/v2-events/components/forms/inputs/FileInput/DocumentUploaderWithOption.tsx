@@ -18,11 +18,10 @@ import {
   DocumentPath,
   FileUploadWithOptions,
   MimeType,
-  SelectOption,
-  AttachmentPath
+  SelectOption
 } from '@opencrvs/commons/client'
 import { ErrorText } from '@opencrvs/components'
-import { useFileUpload } from '@client/v2-events/features/files/useFileUpload'
+import { OnUpload } from '@client/v2-events/features/files/upload'
 import { toFileUrl } from '@client/v2-events/cache'
 import { Select } from '@client/v2-events/features/events/registered-fields/Select'
 import { buttonMessages, formMessages as messages } from '@client/i18n/messages'
@@ -79,7 +78,7 @@ function DocumentUploaderWithOption({
   acceptedFileTypes = [],
   options,
   error,
-  filePath,
+  onUpload,
   hideOnEmptyOption,
   autoSelectOnlyOption,
   maxFileSize,
@@ -93,7 +92,7 @@ function DocumentUploaderWithOption({
   value?: FileFieldWithOptionValue
   onChange: (file: FileFieldValueWithOption[]) => void
   error?: string
-  filePath: AttachmentPath
+  onUpload: OnUpload
   hideOnEmptyOption?: boolean
   autoSelectOnlyOption?: boolean
   maxFileSize: number
@@ -122,22 +121,6 @@ function DocumentUploaderWithOption({
     useState<FileFieldValueWithOption | null>(null)
   const { processImageFile } = useImageProcessing()
 
-  const { uploadFile } = useFileUpload(filePath, name, {
-    onSuccess: ({ type, originalFilename, path, id }) => {
-      const newFile = {
-        path,
-        originalFilename,
-        type,
-        option: id
-      }
-
-      setFilesBeingProcessed((prev) => prev.filter(({ label }) => label !== id))
-
-      onChange(getUpdatedFiles(files, newFile))
-      setSelectedOption(undefined)
-    }
-  })
-
   const getLabelForDocumentOption = (docType: string) => {
     const label = options.find(({ value: val }) => val === docType)?.label
     if (!label) {
@@ -161,7 +144,18 @@ function DocumentUploaderWithOption({
         }
         setFilesBeingProcessed((prev) => [...prev, { label: selectedOption }])
 
-        uploadFile(processedFile, selectedOption)
+        const uploadedFile = {
+          path: await onUpload(processedFile),
+          originalFilename: processedFile.name,
+          type: processedFile.type,
+          option: selectedOption
+        }
+
+        setFilesBeingProcessed((prev) =>
+          prev.filter(({ label }) => label !== selectedOption)
+        )
+        onChange(getUpdatedFiles(files, uploadedFile))
+        setSelectedOption(undefined)
       } else {
         setUnselectedOptionError(documentTypeRequiredErrorMessage)
       }
@@ -195,7 +189,6 @@ function DocumentUploaderWithOption({
         description={description}
         disabled={disabled}
         error={error}
-        filePath={filePath}
         label={
           typeof onlyOption.label === 'string'
             ? onlyOption.label
@@ -210,6 +203,7 @@ function DocumentUploaderWithOption({
             onChange([{ ...file, option: onlyOption.value }])
           }
         }}
+        onUpload={onUpload}
       />
     )
   }

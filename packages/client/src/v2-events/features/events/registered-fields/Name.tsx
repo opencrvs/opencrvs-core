@@ -236,7 +236,6 @@ function NameInput({
   return (
     <>
       <FormFieldGenerator
-        attachmentPath={null}
         eventConfig={eventConfig}
         fields={fields}
         formTouched={touched}
@@ -254,6 +253,7 @@ function NameInput({
         onTouchedChange={(newTouched) =>
           onBlur(name, { ...touched, ...newTouched })
         }
+        onUpload={null}
       />
       <FocusNameInputsOnHash id={id} value={value} />
     </>

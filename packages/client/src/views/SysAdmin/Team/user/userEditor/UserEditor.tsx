@@ -31,9 +31,9 @@ import {
   UUID,
   CreateUserInput,
   UpdateUserInput,
-  userAttachmentPath,
   maybeUuid
 } from '@opencrvs/commons/client'
+import { useUserFileUpload } from '@client/v2-events/features/files/useUserFileUpload'
 import {
   AppBar,
   Frame,
@@ -181,6 +181,7 @@ const EditUserComponent = () => {
   const navigate = useNavigate()
   const { isNewUser, userId, pageId, from, editPath, reviewPath } =
     useUserEditorRoutes()
+  const { onUpload } = useUserFileUpload(userId)
   const userForm = useUserFormState((s) => s.userForm)
   const setUserForm = useUserFormState((s) => s.setUserForm)
   const formState = userForm ?? EMPTY_FORM
@@ -278,7 +279,7 @@ const EditUserComponent = () => {
       title={title}
     >
       <PagesComponent
-        attachmentPath={userAttachmentPath(userId)}
+        onUpload={onUpload}
         hideBackToReview={true}
         eventConfig={eventConfig}
         formData={formState as Record<string, FieldValue>}
@@ -305,6 +306,7 @@ const ReviewUserComponent = () => {
   const getUserForm = useUserFormState((s) => s.getUserForm)
   const clear = useUserFormState((s) => s.clear)
   const { isNewUser, userId, from, editPath } = useUserEditorRoutes()
+  const { onUpload } = useUserFileUpload(userId)
   const { getUser, useCreateUser, useUpdateUser } = useUsers()
   const { listRoles } = useRoles()
   const [roles] = listRoles.useSuspenseQuery()
@@ -503,7 +505,7 @@ const ReviewUserComponent = () => {
       )}
       <ReviewComponent.Body
         anchor={todayISO()}
-        attachmentPath={userAttachmentPath(userId)}
+        onUpload={onUpload}
         form={formState as Record<string, FieldValue>}
         formConfig={formConfig}
         reviewFields={[]}

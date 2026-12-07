@@ -16,10 +16,10 @@ import {
   useTypedSearchParams
 } from 'react-router-typesafe-routes/dom'
 import {
-  eventAttachmentPath,
   getCurrentEventState,
   getPrintCertificatePages
 } from '@opencrvs/commons/client'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { Pages as PagesComponent } from '@client/v2-events/features/events/components/Pages'
 import { getFormBackAction } from '@client/v2-events/layouts/form/FormBackAction'
 import { useActionAnnotation } from '@client/v2-events/features/events/useActionAnnotation'
@@ -48,6 +48,7 @@ export function Pages() {
   const annotation = getAnnotation()
   const events = useEvents()
   const event = events.getEvent.useGetEventFromCache(eventId)
+  const onUpload = useEventFileUpload(eventId)
   const { eventConfiguration: configuration } =
     useEventConfigurationForRecord(event)
   const validatorContext = useValidatorContext(event)
@@ -115,7 +116,6 @@ export function Pages() {
         // Fresh form per page: late async field callbacks can't write into another page
         key={currentPageId}
         hideBackToReview
-        attachmentPath={eventAttachmentPath(eventId)}
         eventConfig={configuration}
         formData={annotation}
         formPages={formPages.map((page) => {
@@ -146,6 +146,7 @@ export function Pages() {
             )
           )
         }}
+        onUpload={onUpload}
       />
     </FormLayout>
   )
