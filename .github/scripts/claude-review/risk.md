@@ -62,7 +62,7 @@ A change is `low` when it cannot change the behaviour of a deployed system. Only
 | `medium` | Does the normal review.                          | A maintainer reads the code before approving.                                      |
 | `high`   | Does the normal review and the high-risk review. | A maintainer who knows the area approves the PR after the Claude review is posted. |
 
-Claude also chooses the reviewers: 1 for a `low` or `medium` PR, and 2 for a `high` PR. The rules are in the prompt of the `claude-review` workflow. The workflow asks them for a review, and posts their GitHub handles in the Slack channel `C08FCLKER8X`.
+For a PR from the OpenCRVS Factory App (`opencrvs-factory[bot]`), Claude also chooses the reviewers: 1 for a `low` or `medium` PR, and 2 for a `high` PR. For other PRs, the author chooses the reviewers. The rules are in the prompt of the `claude-review` workflow. The workflow asks them for a review, and posts their GitHub handles in the Slack channel `C08FCLKER8X`.
 
 Merge a `high` refactor at the start of the work on a release, as `CONTRIBUTING.md` tells.
 
