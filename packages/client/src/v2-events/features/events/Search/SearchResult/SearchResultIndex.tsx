@@ -37,6 +37,7 @@ import {
   splitSearchParamsByFit
 } from '../utils'
 import { useUnfitSearchCriteriaNotice } from '../useUnfitSearchCriteriaNotice'
+import { useLocationIds } from '../useLocationIds'
 import { SearchResultComponent } from './SearchResult'
 
 export const SearchResultIndex = () => {
@@ -49,6 +50,7 @@ export const SearchResultIndex = () => {
   const eventConfig = getEventConfigById(useEventConfigurations(), eventType)
   const searchableFields = useSearchableFields()(eventType)
   const adminStructure = useAdminStructure()
+  const locationIds = useLocationIds()
 
   const fields = useMemo(() => {
     const sections = resolveAdvancedSearchConfig(
@@ -75,8 +77,8 @@ export const SearchResultIndex = () => {
      */
     const searchParams = deserializeSearchParams(location.search)
 
-    return splitSearchParamsByFit(fields, searchParams)
-  }, [location.search, fields])
+    return splitSearchParamsByFit(fields, searchParams, locationIds)
+  }, [location.search, fields, locationIds])
 
   // Warns when values of the link were left out because they no longer fit their field.
   useUnfitSearchCriteriaNotice(unfitFieldIds)

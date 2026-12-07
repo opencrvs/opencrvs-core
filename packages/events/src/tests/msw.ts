@@ -153,6 +153,7 @@ const handlers = [
   http.post(`${env.COUNTRY_CONFIG_URL}/trigger/user/:event`, () =>
     HttpResponse.json({})
   ),
+  http.post(`${env.COUNTRY_CONFIG_URL}/reindex`, () => HttpResponse.json({})),
   http.post(`${env.COUNTRY_CONFIG_URL}/trigger/telemetry`, () =>
     HttpResponse.json({ status: 'forwarded' }, { status: 202 })
   )

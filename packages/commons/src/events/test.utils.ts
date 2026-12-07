@@ -97,7 +97,7 @@ import { toNotificationForm } from './toNotificationForm'
 /**
  * Placeholder context to generate test data without a stored event or a user.
  */
-export function generateEmptyTestValidatorContext(
+export function generateEmptyTestConditionalContext(
   configuration: EventConfig
 ): ActionFormConditionalContext {
   return {
@@ -452,7 +452,11 @@ export function generateActionDeclarationInput(
     return {}
   }
 
-  if (DeclarationUpdateActions.validate(action)) {
+  // A correction approval only carries the fields that an integration adds, so it gets no generated declaration.
+  if (
+    DeclarationUpdateActions.validate(action) &&
+    action !== ActionType.APPROVE_CORRECTION
+  ) {
     const fields = getDeclarationFields(configuration)
 
     const declarationConfig = getDeclaration(configuration)
@@ -471,7 +475,7 @@ export function generateActionDeclarationInput(
         declaration: { ...declaration, ...overrides },
         annotation: {}
       },
-      generateEmptyTestValidatorContext(configuration),
+      generateEmptyTestConditionalContext(configuration),
       true
     ).declaration
   }
@@ -513,7 +517,7 @@ function generateActionAnnotationInput(
 
   // The annotation is generated without a declaration, as before.
   const form = { declaration: {}, annotation }
-  const context = generateEmptyTestValidatorContext(configuration)
+  const context = generateEmptyTestConditionalContext(configuration)
 
   const visibleVerificationPageIds = getVisibleVerificationPageIds(
     findRecordActionPages(configuration, action),
@@ -1023,13 +1027,7 @@ export function eventPayloadGenerator(
         ) => ({
           type: ActionType.MARK_AS_DUPLICATE,
           transactionId: input.transactionId ?? getUUID(),
-          declaration:
-            input.declaration ??
-            generateActionDeclarationInput(
-              tennisClubMembershipEvent,
-              ActionType.REGISTER,
-              rng
-            ),
+          declaration: input.declaration ?? {},
           annotation:
             input.annotation ??
             generateActionAnnotationInput(
@@ -1051,13 +1049,7 @@ export function eventPayloadGenerator(
         ) => ({
           type: ActionType.MARK_AS_NOT_DUPLICATE,
           transactionId: input.transactionId ?? getUUID(),
-          declaration:
-            input.declaration ??
-            generateActionDeclarationInput(
-              tennisClubMembershipEvent,
-              ActionType.REGISTER,
-              rng
-            ),
+          declaration: input.declaration ?? {},
           annotation:
             input.annotation ??
             generateActionAnnotationInput(

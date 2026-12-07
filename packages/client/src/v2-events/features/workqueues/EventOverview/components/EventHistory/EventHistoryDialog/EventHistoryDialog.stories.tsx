@@ -29,7 +29,10 @@ import {
   DocumentPath,
   FieldType,
   generateTranslationConfig,
-  INITIAL_EVENT_CONFIG_VERSION_ID
+  INITIAL_EVENT_CONFIG_VERSION_ID,
+  ConditionalType,
+  field,
+  generateEventConfig
 } from '@opencrvs/commons/client'
 import { testDataGenerator } from '@client/tests/test-data-generators'
 import { getTestValidatorContext } from '../../../../../../../../.storybook/decorators'
@@ -105,7 +108,10 @@ const fullEvent = {
 const argbase = {
   userName: 'Jane Doe',
   fullEvent,
-  validatorContext: getTestValidatorContext(),
+  conditionalContext: getTestValidatorContext(undefined, {
+    event: fullEvent,
+    eventConfig: tennisClubMembershipEvent
+  }),
   action: {
     ...actionBase
   }
@@ -117,7 +123,10 @@ const meta: Meta<typeof EventHistoryDialog> = {
   args: {
     userName: 'Jane Doe',
     fullEvent,
-    validatorContext: getTestValidatorContext(),
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: fullEvent,
+      eventConfig: tennisClubMembershipEvent
+    }),
     isAwaitingConfirmation: false
   }
 }
@@ -289,6 +298,10 @@ export const RegisteredWithDialogFormValues: Story = {
     ...argbase,
     title: 'Registered',
     fullEvent: eventWithRegisterDialogFormAnnotation,
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: eventWithRegisterDialogFormAnnotation,
+      eventConfig: eventConfigurationWithRegisterForm
+    }),
     action: registerActionWithDialogFormAnnotation
   },
   parameters: {
@@ -656,5 +669,179 @@ export const EditClearsNumberField: Story = {
     // Previous value must be visible in the comparison table.
     // Before the fix, Number.Output crashed on null and this assertion times out.
     await expect(canvas.findByText('42')).resolves.toBeInTheDocument()
+  }
+}
+
+const REGISTER_EMAIL_CHECK = 'Email confirmed by phone'
+const CUSTOM_EMAIL_CHECK = 'Email confirmed by letter'
+
+const registerDialogEmailCheckField = {
+  id: 'register.dialog.email-check',
+  type: FieldType.TEXT,
+  label: generateTranslationConfig('Email check'),
+  conditionals: [
+    {
+      type: ConditionalType.SHOW,
+      conditional: field('applicant.email').isEqualTo(
+        declaration['applicant.email']
+      )
+    }
+  ]
+}
+
+const eventConfigurationWithConditionalRegisterForm = generateEventConfig({
+  id: 'history-register-dialog-test',
+  fields: [
+    {
+      id: 'applicant.email',
+      type: FieldType.EMAIL,
+      label: generateTranslationConfig('Email')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register'),
+      form: [registerDialogEmailCheckField]
+    }
+  ]
+})
+
+const registerActionWithConditionalAnnotation = {
+  ...actionBase,
+  id: generateUuid(prng),
+  type: ActionType.REGISTER,
+  declaration,
+  annotation: {
+    'register.dialog.email-check': REGISTER_EMAIL_CHECK
+  }
+}
+
+const eventWithConditionalRegisterAnnotation = {
+  ...eventWithRegisterDialogFormAnnotation,
+  type: eventConfigurationWithConditionalRegisterForm.id,
+  id: getUUID(),
+  actions: [
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.CREATE
+    },
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.DECLARE,
+      declaration
+    },
+    registerActionWithConditionalAnnotation
+  ]
+}
+
+/**
+ * The history shows the dialog values of an action that the declaration makes visible.
+ * The visibility of the dialog fields reads the declaration and the annotation.
+ */
+export const RegisteredWithDialogFieldShownByDeclaration: Story = {
+  args: {
+    ...argbase,
+    title: 'Registered',
+    fullEvent: eventWithConditionalRegisterAnnotation,
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: eventWithConditionalRegisterAnnotation,
+      eventConfig: eventConfigurationWithConditionalRegisterForm
+    }),
+    action: registerActionWithConditionalAnnotation
+  },
+  parameters: {
+    offline: {
+      configs: [eventConfigurationWithConditionalRegisterForm],
+      events: [eventWithConditionalRegisterAnnotation]
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Email check')
+    await canvas.findByText(REGISTER_EMAIL_CHECK)
+  }
+}
+
+const CONFIRM_EMAIL_ACTION = 'CONFIRM_EMAIL'
+
+/** A custom action whose dialog field shows only when the declaration has the specific email. */
+const eventConfigurationWithConditionalCustomAction = generateEventConfig({
+  id: 'history-custom-action-test',
+  fields: [
+    {
+      id: 'applicant.email',
+      type: FieldType.EMAIL,
+      label: generateTranslationConfig('Email')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.CUSTOM,
+      customActionType: CONFIRM_EMAIL_ACTION,
+      label: generateTranslationConfig('Confirm email'),
+      auditHistoryLabel: generateTranslationConfig('Email confirmed'),
+      form: [registerDialogEmailCheckField]
+    }
+  ]
+})
+
+const customActionWithConditionalAnnotation = {
+  ...actionBase,
+  id: generateUuid(prng),
+  type: ActionType.CUSTOM,
+  customActionType: CONFIRM_EMAIL_ACTION,
+  annotation: {
+    'register.dialog.email-check': CUSTOM_EMAIL_CHECK
+  }
+}
+
+const eventWithConditionalCustomAnnotation = {
+  ...eventWithRegisterDialogFormAnnotation,
+  type: eventConfigurationWithConditionalCustomAction.id,
+  id: getUUID(),
+  actions: [
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.CREATE
+    },
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.DECLARE,
+      declaration
+    },
+    customActionWithConditionalAnnotation
+  ]
+}
+
+/**
+ * Previously dialog fields read only the annotation for the context.
+ * The history shows the dialog values of a custom action that the declaration makes visible.
+ */
+export const CustomActionWithDialogFieldShownByDeclaration: Story = {
+  args: {
+    ...argbase,
+    title: 'Email confirmed',
+    fullEvent: eventWithConditionalCustomAnnotation,
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: eventWithConditionalCustomAnnotation,
+      eventConfig: eventConfigurationWithConditionalCustomAction
+    }),
+    action: customActionWithConditionalAnnotation
+  },
+  parameters: {
+    offline: {
+      configs: [eventConfigurationWithConditionalCustomAction],
+      events: [eventWithConditionalCustomAnnotation]
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Email check')
+    await canvas.findByText(CUSTOM_EMAIL_CHECK)
   }
 }

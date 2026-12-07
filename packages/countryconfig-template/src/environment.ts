@@ -8,7 +8,11 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { bool, cleanEnv, port, str, url } from 'envalid'
+import { bool, cleanEnv, makeValidator, port, str, url } from 'envalid'
+import { z } from 'zod'
+
+/** A UUID. Events rejects a client ID that is not a UUID. */
+const uuid = makeValidator<string>((value) => z.uuid().parse(value))
 
 export const env = cleanEnv(process.env, {
   DOMAIN: str({ devDefault: '*' }),
@@ -42,5 +46,13 @@ export const env = cleanEnv(process.env, {
   ORGANISATION: str({
     default: '',
     desc: 'Organisation running this instance, reported with telemetry. Empty by default.'
+  }),
+  COUNTRY_CONFIG_CLIENT_ID: uuid({
+    devDefault: '3c726498-2b2f-47ae-8e53-f6e406a0de13',
+    desc: "OpenCRVS system client ID that country config calls core with, e.g. to read locations after an action confirmation. Core's requests to country config carry no token. The opencrvs-services chart sets it."
+  }),
+  COUNTRY_CONFIG_CLIENT_SECRET: str({
+    devDefault: '0fe62f63-657a-40fb-a406-cec6657dc0cc',
+    desc: 'OpenCRVS system client secret for COUNTRY_CONFIG_CLIENT_ID. The opencrvs-services chart generates it.'
   })
 })

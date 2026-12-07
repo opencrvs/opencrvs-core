@@ -45,6 +45,7 @@ import {
   getAcceptedScopesByType,
   getActionConfig,
   getEventConfigById,
+  getEventConfigsInLookupOrder,
   maybeUuid
 } from '@opencrvs/commons/client'
 
@@ -56,7 +57,8 @@ type EventActionLikeAuditLogParams = (
   Pick<AuditLogParams, 'clientId' | 'clientType'>
 import { useSelector } from 'react-redux'
 import { getScope } from '@client/profile/profileSelectors'
-import { useEventConfigurations } from '@client/v2-events/features/events/useEventConfiguration'
+import { useVersionedEventConfigurations } from '@client/v2-events/features/events/useEventConfiguration'
+import { useCountryToday } from '@client/v2-events/hooks/useCountryToday'
 
 const DEFAULT_LIST_SIZE = 10
 
@@ -134,7 +136,8 @@ type State = {
 }
 
 function UserAuditHistoryComponent(props: Props) {
-  const eventConfigurations = useEventConfigurations()
+  const versionedEventConfigurations = useVersionedEventConfigurations()
+  const today = useCountryToday()
 
   const scopes = useSelector(getScope) ?? []
   const hasRecordRead =
@@ -259,16 +262,22 @@ function UserAuditHistoryComponent(props: Props) {
 
   function getActionMessage(entry: AuditLogEntry) {
     if (entry.operation === 'event.actions.custom.request') {
-      const eventConfig = getEventConfigById(
-        eventConfigurations,
+      const versionedConfig = getEventConfigById(
+        versionedEventConfigurations,
         entry.requestData.eventType
       )
 
-      const actionConfig = getActionConfig({
-        eventConfiguration: eventConfig,
-        actionType: ActionType.CUSTOM,
-        customActionType: entry.requestData.customAction
-      })
+      // The entry does not name the config version of the record, and the
+      // action can exist only in an older version. So look in every version.
+      const actionConfig = getEventConfigsInLookupOrder(versionedConfig, today)
+        .map((eventConfiguration) =>
+          getActionConfig({
+            eventConfiguration,
+            actionType: ActionType.CUSTOM,
+            customActionType: entry.requestData.customAction
+          })
+        )
+        .find((config) => config !== undefined)
 
       if (actionConfig) {
         return props.intl.formatMessage(actionConfig.auditHistoryLabel)

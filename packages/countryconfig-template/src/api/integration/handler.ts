@@ -12,7 +12,11 @@ import * as Hapi from '@hapi/hapi'
 import fetch from 'node-fetch'
 import { encodeScope, Scope } from '@opencrvs/toolkit/scopes'
 import { logger } from '@countryconfig/logger'
-import { EVENTS_URL } from '@countryconfig/constants'
+import {
+  COUNTRY_CONFIG_CLIENT_ID,
+  COUNTRY_CONFIG_CLIENT_SECRET,
+  EVENTS_URL
+} from '@countryconfig/constants'
 
 interface IntegrationConfig {
   name: string
@@ -41,8 +45,8 @@ interface IntegrationConfig {
  * already holds — read them from your own env rather than hard-coding them.
  * See `IntegrationConfig` above for what happens when they are omitted.
  *
- * The list ships empty, so an unmodified country configuration registers
- * nothing and this endpoint is a no-op.
+ * The list has only the "Country config" integration, the client that country
+ * config calls core with.
  *
  * Example (MOSIP):
  * {
@@ -52,7 +56,16 @@ interface IntegrationConfig {
  *   ]
  * }
  */
-const INTEGRATIONS: IntegrationConfig[] = []
+export const INTEGRATIONS: IntegrationConfig[] = [
+  // Country config's own client, for its calls to core: core's requests to
+  // country config are signed and carry no token it could reuse.
+  {
+    name: 'Country config',
+    scopes: [{ type: 'organisation.read-locations' }],
+    clientId: COUNTRY_CONFIG_CLIENT_ID,
+    clientSecret: COUNTRY_CONFIG_CLIENT_SECRET
+  }
+]
 
 const INTEGRATIONS_URL = new URL('/integrations', EVENTS_URL).toString()
 
@@ -159,9 +172,8 @@ export async function systemReadyHandler(
   request: Hapi.Request,
   h: Hapi.ResponseToolkit
 ) {
-  // Nothing to register means events never has to be reachable for this
-  // endpoint to succeed — which is the common case for an unmodified
-  // configuration, so it must not depend on EVENTS_URL being correct.
+  // Unreachable while INTEGRATIONS is non-empty. A configuration that
+  // removes every integration then does not need events to be reachable.
   if (INTEGRATIONS.length === 0) {
     return h.response().code(200)
   }
