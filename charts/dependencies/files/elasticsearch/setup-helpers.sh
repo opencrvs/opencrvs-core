@@ -72,9 +72,12 @@ function get_user_kind {
   fi
 
   local output
-
   output="$(curl "${args[@]}")"
-  case "${output: -3}" in
+
+  local status
+  status="${output: -3}"
+
+  case "${status}" in
     404)
       echo 'missing'
       ;;
@@ -86,7 +89,7 @@ function get_user_kind {
       fi
       ;;
     *)
-      echo -e "\n${output::-3}" >&2
+      echo -e "\n${status}" >&2
       return 1
       ;;
   esac
@@ -122,14 +125,17 @@ function update_user {
 
   local -i result=1
   local output
-
   output="$(curl "${args[@]}")"
-  if [[ "${output: -3}" -eq 200 ]]; then
+
+  local status
+  status="${output: -3}"
+
+  if [[ "${status}" -eq 200 ]]; then
     result=0
   fi
 
   if ((result)); then
-    echo -e "\n${output::-3}\n"
+    echo -e "\n${status}\n"
   fi
 
   return $result
@@ -191,12 +197,16 @@ function ensure_role {
   local output
 
   output="$(curl "${args[@]}")"
-  if [[ "${output: -3}" -eq 200 ]]; then
+
+  local status
+  status="${output: -3}"
+
+  if [[ "${status}" -eq 200 ]]; then
     result=0
   fi
 
   if ((result)); then
-    echo -e "\n${output::-3}\n"
+    echo -e "\n${status}\n"
   fi
 
   return $result
@@ -220,14 +230,17 @@ function ensure_settings {
 
   local -i result=1
   local output
-
   output="$(curl "${args[@]}")"
-  if [[ "${output: -3}" -eq 200 ]]; then
+
+  local status
+  status="${output: -3}"
+
+  if [[ "${status}" -eq 200 ]]; then
     result=0
   fi
 
   if ((result)); then
-    echo -e "\n${output::-3}\n"
+    echo -e "\n${status}\n"
   fi
 
   return $result
