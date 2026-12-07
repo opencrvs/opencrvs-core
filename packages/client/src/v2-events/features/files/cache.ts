@@ -71,7 +71,11 @@ export function getEventFilepaths(event: EventDocument): DocumentPath[] {
 }
 
 export async function cacheFilesFromEventDocument(event: EventDocument) {
-  return precacheFiles(getEventFilepaths(event), { eventId: event.id })
+  return precacheFiles(
+    getEventFilepaths(event),
+    { eventId: event.id },
+    { inBackground: true }
+  )
 }
 
 export async function removeCachedFiles(event: EventDocument) {

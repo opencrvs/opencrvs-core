@@ -21,7 +21,7 @@ import { Option } from '@client/v2-events/utils'
 import {
   precacheFile,
   toFileUrl,
-  useIsDownloading
+  useIsShownFileDownloading
 } from '@client/v2-events/cache'
 import { buttonMessages, formMessages } from '@client/i18n/messages'
 import { Select } from './Select'
@@ -94,7 +94,7 @@ export function DocumentViewer({
   const [imageFailed, setImageFailed] = useState(false)
   const [isRetrying, setIsRetrying] = useState(false)
   const url = (selectedOption?.value.url || '') as DocumentPath
-  const isDownloading = useIsDownloading([url])
+  const isDownloading = useIsShownFileDownloading(url)
 
   // DocumentViewer isn't remounted when switching documents, so clear a previous document's failure state before the new one loads.
   // A download that completes also clears it, so that the image loads again.

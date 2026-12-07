@@ -9,7 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import {
   DocumentPath,
   FullDocumentPath,
@@ -93,6 +93,74 @@ export function useIsDownloading(paths: (DocumentPath | FullDocumentPath)[]) {
   return useSyncExternalStore(subscribeToDownloads, () =>
     paths.some((path) => pendingDownloads.has(fileKey(path)))
   )
+}
+
+/**
+ * The number of background downloads at the same time. Downloads share the
+ * bandwidth, so with more downloads each file takes longer.
+ */
+const MAX_BACKGROUND_DOWNLOADS = 2
+
+interface QueuedDownload {
+  key: string
+  run: () => Promise<void>
+}
+
+/** Downloads that wait to start, in the order of the requests. */
+const queuedDownloads: QueuedDownload[] = []
+let activeDownloads = 0
+
+/** The files that the screen shows or that a caller waits for, with the number of users of each file. */
+const neededFiles = new Map<string, number>()
+
+/** A needed file starts at once. The other files wait until fewer than MAX_BACKGROUND_DOWNLOADS download. */
+function startQueuedDownloads() {
+  const startQueuedDownload = (download: QueuedDownload) => {
+    queuedDownloads.splice(queuedDownloads.indexOf(download), 1)
+    activeDownloads++
+    void download.run().finally(() => {
+      activeDownloads--
+      startQueuedDownloads()
+    })
+  }
+
+  queuedDownloads
+    .filter(({ key }) => neededFiles.has(key))
+    .forEach(startQueuedDownload)
+
+  while (
+    activeDownloads < MAX_BACKGROUND_DOWNLOADS &&
+    queuedDownloads.length > 0
+  ) {
+    startQueuedDownload(queuedDownloads[0])
+  }
+}
+
+/** Marks the file as needed, and returns a function that removes the mark. */
+function needFile(path: string) {
+  const key = fileKey(path)
+  neededFiles.set(key, (neededFiles.get(key) ?? 0) + 1)
+  startQueuedDownloads()
+
+  return () => {
+    const users = (neededFiles.get(key) ?? 1) - 1
+    if (users > 0) {
+      neededFiles.set(key, users)
+    } else {
+      neededFiles.delete(key)
+    }
+  }
+}
+
+/**
+ * Returns true while the file downloads. The file is on the screen, so it
+ * does not wait for the background downloads.
+ */
+export function useIsShownFileDownloading(
+  path: DocumentPath | FullDocumentPath
+) {
+  useEffect(() => needFile(path), [path])
+  return useIsDownloading([path])
 }
 
 /**
@@ -281,7 +349,7 @@ export async function precacheFile(path: DocumentPath | FullDocumentPath) {
 }
 
 /**
- * Downloads the files with one presign call. Each file stays in pendingDownloads
+ * Queues the downloads of the files, with one presign call. Each file stays in pendingDownloads
  * until that file is cached, so a view that needs one file does not wait for the others.
  */
 function startDownload(paths: string[], owner: FileOwner, cache: Cache) {
@@ -296,46 +364,48 @@ function startDownload(paths: string[], owner: FileOwner, cache: Cache) {
     const key = fileKey(path)
     let cancelled = false
 
+    let finish!: () => void
+
     const entry: PendingDownload = {
-      promise: Promise.resolve(),
+      promise: new Promise<void>((resolve) => {
+        finish = resolve
+      }),
       cancel: () => {
         cancelled = true
       }
     }
 
-    entry.promise = (async () => {
-      try {
-        await cachePresigned(await urls, [path], cache, () => cancelled)
-      } catch (error) {
-        warnUnlessExpected(error)
-      } finally {
-        // A removal can let a newer download take this path.
-        if (pendingDownloads.get(key) === entry) {
-          pendingDownloads.delete(key)
-          notifyDownloadListeners()
+    queuedDownloads.push({
+      key,
+      run: async () => {
+        try {
+          if (!cancelled) {
+            await cachePresigned(await urls, [path], cache, () => cancelled)
+          }
+        } catch (error) {
+          warnUnlessExpected(error)
+        } finally {
+          // A removal can let a newer download take this path.
+          if (pendingDownloads.get(key) === entry) {
+            pendingDownloads.delete(key)
+            notifyDownloadListeners()
+          }
+          finish()
         }
       }
-    })()
+    })
 
     pendingDownloads.set(key, entry)
   })
 
   notifyDownloadListeners()
+  startQueuedDownloads()
 }
 
-/**
- * Precaches the owner's files that are not cached already, signing them in
- * one call, and only when at least one is missing.
- * @see precacheFile for undiscriminated fetching and re-caching.
- */
-export async function precacheFiles(
+async function downloadMissingFiles(
   paths: (DocumentPath | FullDocumentPath)[],
   owner: FileOwner
 ) {
-  if (paths.length === 0) {
-    return
-  }
-
   const cache = await findFileCache()
 
   if (!cache) {
@@ -361,6 +431,31 @@ export async function precacheFiles(
       async (path) => pendingDownloads.get(fileKey(path))?.promise
     )
   )
+}
+
+/**
+ * Precaches the owner's files that are not cached already, signing them in
+ * one call, and only when at least one is missing.
+ * With `inBackground`, the files wait for the other background downloads.
+ * Without it, the caller needs the files now, and they start at once.
+ * @see precacheFile for undiscriminated fetching and re-caching.
+ */
+export async function precacheFiles(
+  paths: (DocumentPath | FullDocumentPath)[],
+  owner: FileOwner,
+  { inBackground = false } = {}
+) {
+  if (paths.length === 0) {
+    return
+  }
+
+  const releaseFiles = inBackground ? [] : paths.map(needFile)
+
+  try {
+    await downloadMissingFiles(paths, owner)
+  } finally {
+    releaseFiles.forEach((release) => release())
+  }
 }
 
 /**

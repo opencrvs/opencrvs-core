@@ -89,7 +89,11 @@ setQueryDefaults(trpcOptionsProxy.event.draft.list, {
         const filenames = getFilepathsFromActionDocument([draft.action])
 
         // Only previews of the draft need the files, so the list does not wait for them.
-        void precacheFiles(filenames, { eventId: draft.eventId })
+        void precacheFiles(
+          filenames,
+          { eventId: draft.eventId },
+          { inBackground: true }
+        )
       })
     )
 
