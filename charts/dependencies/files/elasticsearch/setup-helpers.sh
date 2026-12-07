@@ -89,7 +89,7 @@ function get_user_kind {
       fi
       ;;
     *)
-      echo -e "\n${status}" >&2
+      err "Cannot read user '${username}', Elasticsearch answered with HTTP ${status}"
       return 1
       ;;
   esac
