@@ -106,5 +106,9 @@ for user in "${!users_passwords[@]}"; do
       sublog 'User does not exist, creating'
       create_user "$user" "${users_passwords[$user]}" "${users_roles[$user]}"
       ;;
+    *)
+      err "Unknown kind '${user_kind}' of user '${user}'"
+      exit 1
+      ;;
   esac
 done
