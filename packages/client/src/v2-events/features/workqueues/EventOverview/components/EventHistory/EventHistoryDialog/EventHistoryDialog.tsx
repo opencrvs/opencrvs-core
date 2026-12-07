@@ -12,8 +12,7 @@ import React from 'react'
 import { defineMessages, useIntl } from 'react-intl'
 import format from 'date-fns/format'
 import styled from 'styled-components'
-import { Dialog, Icon, Table } from '@opencrvs/components'
-import { Text } from '@opencrvs/components/lib/Text'
+import { Dialog, Icon, Table, Text } from '@opencrvs/components'
 import {
   ActionDocument,
   ActionType,
@@ -21,7 +20,7 @@ import {
   EventDocument,
   getAcceptedActions,
   UUID,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { ActionTypeSpecificContent } from './components'
 import { SystemUpdatedFields } from './components/SystemUpdatedFields'
@@ -142,7 +141,7 @@ export function EventHistoryDialog({
   userName,
   close,
   fullEvent,
-  validatorContext,
+  conditionalContext,
   title,
   isAwaitingConfirmation,
   systemUpdates
@@ -151,7 +150,7 @@ export function EventHistoryDialog({
   userName: string
   close: () => void
   fullEvent: EventDocument
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
   title: string
   isAwaitingConfirmation: boolean
   systemUpdates?: ActionUpdate
@@ -222,14 +221,14 @@ export function EventHistoryDialog({
       )}
       <ActionTypeSpecificContent
         action={action}
+        conditionalContext={conditionalContext}
         fullEvent={fullEvent}
-        validatorContext={validatorContext}
       />
       {systemUpdates && (
         <SystemUpdatedFields
+          conditionalContext={conditionalContext}
           declaration={systemUpdates}
           fullEvent={fullEvent}
-          validatorContext={validatorContext}
         />
       )}
     </Dialog>

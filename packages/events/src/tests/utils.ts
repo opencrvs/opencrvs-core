@@ -34,14 +34,14 @@ import {
   getCurrentEventState,
   getUUID,
   JurisdictionFilter,
-  SERVICE_USER_ID,
   SetLocationPayload,
   TENNIS_CLUB_MEMBERSHIP,
   TokenUserType,
   TokenWithBearer,
   User,
   UserFilter,
-  UUID
+  UUID,
+  INITIAL_EVENT_CONFIG_VERSION_ID
 } from '@opencrvs/commons'
 import { tennisClubMembershipEvent } from '@opencrvs/commons/fixtures'
 import { SystemContext, UserContext } from '@opencrvs/commons'
@@ -66,7 +66,6 @@ export const UUID_REGEX =
 
 export const TEST_SYSTEM_ID = '9f3c6b7e-2a91-4f6d-b8d2-5c0e3a4f1b72' as UUID
 export const TEST_SYSTEM_ID_2 = '4d1a8c90-7e5b-4a3f-9c2d-1f6b8e7a2c55' as UUID
-export const REINDEX_SYSTEM_ID = 'e2b7f6a1-3d94-4c8e-a5f9-6b2d0c1a9e33' as UUID
 
 /**
  * Known unstable fields in events that should be sanitized for snapshot testing.
@@ -195,6 +194,18 @@ export const TEST_USER_DEFAULT_SCOPES = [
     }
   }),
   encodeScope({
+    type: 'record.revoke-registration',
+    options: {
+      event: ['birth', 'death', 'tennis-club-membership', 'child-onboarding']
+    }
+  }),
+  encodeScope({
+    type: 'record.reinstate-registration',
+    options: {
+      event: ['birth', 'death', 'tennis-club-membership', 'child-onboarding']
+    }
+  }),
+  encodeScope({
     type: 'record.register',
     options: {
       event: ['birth', 'death', 'tennis-club-membership', 'child-onboarding']
@@ -307,17 +318,10 @@ export function createSystemTestClient(
   return caller
 }
 
-export async function createServiceTokenTestClient() {
-  const token = createTestToken({
-    userId: SERVICE_USER_ID as UUID,
-    scopes: [],
-    userType: TokenUserType.enum.system
-  })
-
+export async function createUnauthenticatedTestClient() {
   const ctx = await createContext({
-    req: { headers: { authorization: token } } as unknown as IncomingMessage
+    req: { headers: {} } as unknown as IncomingMessage
   })
-
   return createCallerFactory(appRouter)(ctx)
 }
 
@@ -524,6 +528,22 @@ function actionToClientAction(
             waitFor
           })
         )
+    case ActionType.REVOKE_REGISTRATION:
+      return async (eventId: string) =>
+        client.event.actions.revocation.revoke.request(
+          generator.event.actions.revokeRegistration(eventId, {
+            keepAssignment: true,
+            waitFor
+          })
+        )
+    case ActionType.REINSTATE_REGISTRATION:
+      return async (eventId: string) =>
+        client.event.actions.revocation.reinstate.request(
+          generator.event.actions.reinstateRegistration(eventId, {
+            keepAssignment: true,
+            waitFor
+          })
+        )
 
     case ActionType.NOTIFY:
     case ActionType.DUPLICATE_DETECTED:
@@ -591,6 +611,7 @@ type SeedAction =
   | typeof ActionType.UNASSIGN
   | typeof ActionType.REQUEST_CORRECTION
   | typeof ActionType.ARCHIVE
+  | typeof ActionType.REVOKE_REGISTRATION
 
 /**
  * Seeds an event with the specified actions directly into the database.
@@ -636,7 +657,8 @@ export async function seedEvent(
       .values({
         eventType: eventConfig.id,
         transactionId: getUUID(),
-        trackingId: getUUID()
+        trackingId: getUUID(),
+        configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID
       })
       .returning(['id'])
       .executeTakeFirstOrThrow()
@@ -1062,6 +1084,7 @@ export async function setupScopeTestFixture(
         | typeof ActionType.REQUEST_CORRECTION
         | typeof ActionType.UNASSIGN
         | typeof ActionType.ARCHIVE
+        | typeof ActionType.REVOKE_REGISTRATION
       )[]
     | fc.Arbitrary<
         (
@@ -1069,6 +1092,7 @@ export async function setupScopeTestFixture(
           | typeof ActionType.REQUEST_CORRECTION
           | typeof ActionType.UNASSIGN
           | typeof ActionType.ARCHIVE
+          | typeof ActionType.REVOKE_REGISTRATION
         )[]
       >
 ) {

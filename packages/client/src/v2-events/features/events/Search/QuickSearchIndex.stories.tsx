@@ -11,10 +11,9 @@
 import { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import {
   eventQueryDataGenerator,
-  tennisClubMembershipEvent
+  versionedTennisClubMembershipEvent
 } from '@opencrvs/commons/client'
 import { TRPCProvider, AppRouter } from '@client/v2-events/trpc'
 import { ROUTES } from '@client/v2-events/routes'
@@ -37,8 +36,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 export default meta
@@ -60,7 +58,7 @@ export const Default: Story = {
             return { total: 1, results: [eventQueryDataGenerator({}, 123123)] }
           }),
           tRPCMsw.event.config.get.query(() => {
-            return [tennisClubMembershipEvent]
+            return [versionedTennisClubMembershipEvent]
           })
         ]
       }

@@ -14,19 +14,18 @@ import {
   MiddlewareResult
 } from '@trpc/server/unstable-core-do-not-import'
 import { OpenApiMeta } from 'trpc-to-openapi'
-import { EventConfig } from '@opencrvs/commons/events'
+import { VersionedEventConfig } from '@opencrvs/commons/events'
 import { TrpcContext } from '@events/context'
 import { env } from '@events/environment'
-import { getInMemoryEventConfigurations } from '@events/service/config/config'
-import { reuseSerializedResponse } from '@events/router/serialization'
+import { getInMemoryVersionedEventConfigurations } from '@events/service/config/config'
 
 let cached: {
-  configurations: EventConfig[]
+  configurations: VersionedEventConfig[]
   result: Promise<MiddlewareResult<TrpcContext>>
 } | null = null
 
 /**
- * Reuses the validated and serialized event configuration response until the
+ * Reuses the validated event configuration response until the
  * in-memory configurations are refetched. Must run before `.output()` so the
  * output validation is skipped too.
  */
@@ -36,13 +35,13 @@ export const reuseEventConfigResponse: MiddlewareFunction<
   TrpcContext,
   TrpcContext,
   unknown
-> = async ({ next, ctx }) => {
+> = async ({ next }) => {
   // Configurations are only cached in production.
   if (!env.isProduction) {
     return next()
   }
 
-  const configurations = await getInMemoryEventConfigurations(ctx.token)
+  const configurations = await getInMemoryVersionedEventConfigurations()
 
   if (cached?.configurations === configurations) {
     // Waits for the cached or still-rebuilding response instead of building another.
@@ -53,13 +52,7 @@ export const reuseEventConfigResponse: MiddlewareFunction<
   }
 
   // Runs the rest of the chain (output validation, then the query); the response is still building or already built.
-  const response = next().then((result) => {
-    // Keep the serialized form for later calls with the same configurations.
-    if (result.ok && typeof result.data === 'object' && result.data !== null) {
-      reuseSerializedResponse(result.data)
-    }
-    return result
-  })
+  const response = next()
 
   // Stored before awaiting, so calls arriving during the rebuild wait for it instead of rebuilding too.
   cached = { configurations, result: response }

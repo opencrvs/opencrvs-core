@@ -61,10 +61,7 @@ import sendUserNameHandler, {
 import { tokenHandler } from '@auth/features/oauthToken/handler'
 import { logger } from '@opencrvs/commons'
 import { getPublicKey } from '@auth/features/authenticate/service'
-import serviceTokenHandler from './features/serviceToken/handler'
-import reindexingTokenHandler, {
-  responseSchema as reindexResponseSchema
-} from './features/reindexToken/handler'
+import { jwksHandler } from '@auth/features/wellKnown/handler'
 import integrationCreatorTokenHandler, {
   responseSchema as integrationCreatorResponseSchema
 } from './features/integrationCreatorToken/handler'
@@ -124,37 +121,18 @@ export async function createServer() {
       tags: ['api']
     }
   })
-
-  // curl -H 'Content-Type: application/json' http://localhost:4040/internal/service-token
   server.route({
     method: 'GET',
-    path: '/internal/service-token',
-    handler: serviceTokenHandler,
+    path: '/.well-known/jwks.json',
+    handler: jwksHandler,
     options: {
-      tags: ['api', 'deprecated'],
-      description: `
-      Deprecated: Authenticate as the OpenCRVS service user.
-      This is still used by events service to fetch events configuration from country config on startup
-      when there is no user interaction involved.`,
-      notes:
-        'Returns a token to be used for endpoints that allow unauthorized access such as certificate verification endpoints. Token contains no scopes.'
-    }
-  })
-  // curl -H 'Content-Type: application/json' http://localhost:4040/reindexing-token
-  server.route({
-    method: 'GET',
-    path: '/internal/reindexing-token',
-    handler: reindexingTokenHandler,
-    options: {
+      auth: false,
       tags: ['api'],
-      description: 'Create a token for migrations to call reindexing endpoints',
-      notes:
-        'Returns a token to be used for reindexing endpoints. This endpoint should never be called directly by clients.',
-      response: {
-        schema: reindexResponseSchema
-      }
+      description:
+        'Public keys of core: the JWT key and the keys that sign requests to country config'
     }
   })
+
   server.route({
     method: 'POST',
     path: '/internal/integration-creator-token',

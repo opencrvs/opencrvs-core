@@ -13,8 +13,7 @@ import styled from 'styled-components'
 import { defineMessages, IntlShape, useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import format from 'date-fns/format'
-import { Table } from '@opencrvs/components/lib/Table'
-import { Text } from '@opencrvs/components/lib/Text'
+import { Table, Text, ColumnContentAlignment, Link } from '@opencrvs/components'
 import {
   Action,
   ActionType,
@@ -29,14 +28,13 @@ import {
   RequestedCorrectionAction,
   TranslationConfig,
   UUID,
-  ValidatorContext,
   PlainDate,
-  toPlainDate
+  toPlainDate,
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
-import { ColumnContentAlignment, Link } from '@opencrvs/components'
 import { makeFormFieldIdFormikCompatible } from '@client/v2-events/components/forms/utils'
 import { messages as correctionMessages } from '@client/i18n/messages/views/correction'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import {
   isEmptyValue,
   Output
@@ -123,12 +121,14 @@ function buildCorrectionDetails(
   intl: IntlShape,
   submitterName: string,
   locations: Map<UUID, ClientLocation>,
-  validatorContext: ValidatorContext,
+  conditionalContext: ActionFormConditionalContext,
   anchor: PlainDate,
   correctionRequestAction?: Action
 ): CorrectionDetail[] {
   const details: CorrectionDetail[] = correctionFormPages
-    .filter((page) => isPageVisible(page, annotation, validatorContext))
+    .filter((page) =>
+      isPageVisible(page, { declaration: form, annotation }, conditionalContext)
+    )
     .flatMap((page) => {
       if (page.type === PageTypes.enum.VERIFICATION) {
         const value = !!annotation[page.id]
@@ -147,10 +147,11 @@ function buildCorrectionDetails(
       }
       return page.fields
         .filter((f) =>
-          isFieldVisible(f, annotation, {
-            ...validatorContext,
-            baseFormState: form
-          })
+          isFieldVisible(
+            f,
+            { declaration: form, annotation },
+            conditionalContext
+          )
         )
         .filter((f) => !isEmptyValue(f, { ...form, ...annotation }[f.id]))
         .map((field) => ({
@@ -209,7 +210,7 @@ export function CorrectionDetails({
   requesting,
   editable = false,
   correctionRequestAction,
-  validatorContext
+  conditionalContext
 }: {
   event: EventDocument
   form: EventState
@@ -218,10 +219,10 @@ export function CorrectionDetails({
   correctionRequestAction?: RequestedCorrectionAction
   editable?: boolean
   backTo?: string
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
-  const { eventConfiguration } = useEventConfiguration(event.type)
+  const { eventConfiguration } = useEventConfigurationForRecord(event)
 
   const navigate = useNavigate()
   const { getUserDetails } = useUserDetails()
@@ -254,7 +255,7 @@ export function CorrectionDetails({
     intl,
     submitterName,
     locations,
-    validatorContext,
+    conditionalContext,
     anchor,
     correctionRequestAction
   )
@@ -324,11 +325,11 @@ export function CorrectionDetails({
       </CorrectionSectionTitle>
       <DeclarationComparisonTable
         action={correctionRequestAction}
+        conditionalContext={conditionalContext}
         eventConfig={eventConfiguration}
         form={form}
         fullEvent={event}
         id={'corrections-table'}
-        validatorContext={validatorContext}
       />
     </>
   )

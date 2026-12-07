@@ -10,7 +10,7 @@
  */
 import React from 'react'
 import { IntlShape, useIntl } from 'react-intl'
-import { Table } from '@opencrvs/components/lib/Table'
+import { Table, ColumnContentAlignment } from '@opencrvs/components'
 import {
   EventDocument,
   CustomAction,
@@ -20,10 +20,10 @@ import {
   EventConfig,
   isFieldVisible,
   PlainDate,
-  ValidatorContext
+  ActionFormConditionalContext,
+  EventState
 } from '@opencrvs/commons/client'
-import { ColumnContentAlignment } from '@opencrvs/components'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { Output } from '@client/v2-events/features/events/components/Output'
 import { recordAnchorDate } from '@client/v2-events/utils'
 
@@ -31,7 +31,8 @@ function prepareContent(
   action: CustomAction,
   customActionFields: FieldConfig[],
   eventConfiguration: EventConfig,
-  validatorContext: ValidatorContext,
+  conditionalContext: ActionFormConditionalContext,
+  declaration: EventState,
   anchor: PlainDate,
   intl: IntlShape
 ) {
@@ -39,7 +40,11 @@ function prepareContent(
   return customActionFields
     .filter(
       (f) =>
-        isFieldVisible(f, annotation ?? {}, validatorContext) &&
+        isFieldVisible(
+          f,
+          { declaration, annotation: annotation ?? {} },
+          conditionalContext
+        ) &&
         annotation?.[f.id] != null &&
         annotation[f.id] !== ''
     )
@@ -63,14 +68,14 @@ function prepareContent(
 export function CustomActionContent({
   event,
   action,
-  validatorContext
+  conditionalContext
 }: {
   event: EventDocument
   action: CustomAction
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
-  const { eventConfiguration } = useEventConfiguration(event.type)
+  const { eventConfiguration } = useEventConfigurationForRecord(event)
 
   const customActionFields = getCustomActionFields(
     eventConfiguration,
@@ -79,15 +84,15 @@ export function CustomActionContent({
 
   // These are form values, so their locations resolve at the record's form
   // anchor (date of event, falling back to creation) — not the action date.
-  const anchor = recordAnchorDate(
-    getCurrentEventState(event, eventConfiguration)
-  )
+  const eventState = getCurrentEventState(event, eventConfiguration)
+  const anchor = recordAnchorDate(eventState)
 
   const content = prepareContent(
     action,
     customActionFields,
     eventConfiguration,
-    validatorContext,
+    conditionalContext,
+    eventState.declaration,
     anchor,
     intl
   )

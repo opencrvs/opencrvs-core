@@ -62,6 +62,9 @@ export const profileReducer: LoopReducer<
   switch (action.type) {
     case actions.REDIRECT_TO_AUTHENTICATION:
       const shouldRedirectBack = action.payload.redirectBack
+      const reasonParam = action.payload.reason
+        ? `&reason=${action.payload.reason}`
+        : ''
       return loop(
         {
           ...state,
@@ -82,10 +85,10 @@ export const profileReducer: LoopReducer<
                     redirectUrl === '/'
                       ? `?lang=${getState().i18n.language}`
                       : `?lang=${getState().i18n.language}&redirectTo=${redirectUrl}`
-                  window.location.assign(`/login${params}`)
+                  window.location.assign(`/login${params}${reasonParam}`)
                 } else {
                   window.location.assign(
-                    `/login?lang=${getState().i18n.language}`
+                    `/login?lang=${getState().i18n.language}${reasonParam}`
                   )
                 }
               },

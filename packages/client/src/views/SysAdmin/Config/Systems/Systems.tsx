@@ -26,12 +26,13 @@ import {
   TextInput,
   Toast,
   Dialog,
-  ToggleMenu
+  ToggleMenu,
+  Button,
+  Content,
+  Icon,
+  Text,
+  CopyButton
 } from '@opencrvs/components'
-import { Button } from '@opencrvs/components/lib/Button'
-import { Content } from '@opencrvs/components/lib/Content'
-import { Icon } from '@opencrvs/components/lib/Icon'
-import { Text } from '@opencrvs/components/lib/Text'
 import React, { useCallback, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import styled from 'styled-components'
@@ -40,7 +41,6 @@ import {
   IntegrationItem,
   IntegrationDetails
 } from './useIntegrations'
-import { CopyButton } from '@opencrvs/components/lib/CopyButton/CopyButton'
 
 const PaddedAlert = styled(Alert)`
   margin-top: 16px;
@@ -289,7 +289,16 @@ export function SystemList() {
       {
         handler: () => handleRevealKeys(integration),
         label: intl.formatMessage(integrationMessages.revealKeys)
-      },
+      }
+    ]
+
+    // The server rejects these actions for an integration that the country
+    // configuration manages, so the menu does not show them
+    if (integration.source === 'config') {
+      return menuItems
+    }
+
+    menuItems.push(
       {
         handler: () => setRefreshSecretConfirm({ integration }),
         label: intl.formatMessage(integrationMessages.refreshSecret)
@@ -305,7 +314,7 @@ export function SystemList() {
         handler: () => setDeleteConfirm({ integration }),
         label: intl.formatMessage(integrationMessages.delete)
       }
-    ]
+    )
     return menuItems
   }
 
@@ -387,6 +396,14 @@ export function SystemList() {
                             }
                           )
                         })}
+                    {integration.source === 'config' && (
+                      <>
+                        <br />
+                        {intl.formatMessage(
+                          integrationMessages.managedByCountryConfig
+                        )}
+                      </>
+                    )}
                   </Text>
                 }
               />

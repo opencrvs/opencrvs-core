@@ -10,16 +10,18 @@
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { userEvent, within, expect } from 'storybook/test'
 import {
   ActionType,
   createPrng,
   generateActionDocument,
+  generateActionDocuments,
   generateUuid,
   tennisClubMembershipEvent,
   generateTrackingId,
-  ActionDocument
+  ActionDocument,
+  getCurrentEventState,
+  INITIAL_EVENT_CONFIG_VERSION_ID
 } from '@opencrvs/commons/client'
 import { AppRouter } from '@client/v2-events/trpc'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
@@ -37,8 +39,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const prng = createPrng(123123)
@@ -53,7 +54,7 @@ const actions = [
     configuration: tennisClubMembershipEvent,
     action: ActionType.CREATE
   }),
-  generateActionDocument({
+  ...generateActionDocuments({
     configuration: tennisClubMembershipEvent,
     action: ActionType.DECLARE,
     defaults: {
@@ -104,6 +105,7 @@ const markNotDuplicateAction = generateActionDocument({
 
 const mockOriginalEvent = {
   trackingId: generateTrackingId(prng),
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   type: tennisClubMembershipEvent.id,
   actions,
   createdAt: new Date(Date.now()).toISOString(),
@@ -114,6 +116,7 @@ const mockOriginalEvent = {
 
 const mockDuplicateEvent = {
   trackingId: duplicates[0].trackingId,
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   type: tennisClubMembershipEvent.id,
   actions: actions.slice(0, 2),
   createdAt: new Date(Date.now()).toISOString(),
@@ -140,6 +143,19 @@ export const MarkAsNotDuplicateAndRegister: Story = {
           tRPCMsw.event.actions.duplicate.markNotDuplicate.mutation(() => ({
             ...mockOriginalEvent,
             actions: [...actions, markNotDuplicateAction]
+          })),
+          // The write refetches the record's by-id search, which must find it.
+          tRPCMsw.event.search.query(() => ({
+            results: [
+              getCurrentEventState(
+                {
+                  ...mockOriginalEvent,
+                  actions: [...actions, markNotDuplicateAction]
+                },
+                tennisClubMembershipEvent
+              )
+            ],
+            total: 1
           }))
         ]
       }
