@@ -57,17 +57,16 @@ export const env = cleanEnv(process.env, {
     devDefault: 'http://localhost:2024',
     desc: 'URL for MOSIP interoperability API'
   }),
+  // For `pnpm dev`, development-environment/dev.sh sets the client ids and
+  // secrets of the integrations
   MOSIP_INTEGRATION_CLIENT_ID: uuidOrEmpty({
     default: '',
-    devDefault: '23953953-51aa-42ca-b443-2426a7d21c61',
     desc: "Client id of the MOSIP integration that GET /config/integrations declares. Must match the mosip-api's OPENCRVS_CLIENT_ID. Leave empty to declare no MOSIP integration."
   }),
   COUNTRY_CONFIG_CLIENT_ID: uuid({
-    devDefault: '3c726498-2b2f-47ae-8e53-f6e406a0de13',
     desc: "OpenCRVS system client ID that country config calls core with, e.g. to read locations after an action confirmation. Core's requests to country config carry no token."
   }),
   COUNTRY_CONFIG_CLIENT_SECRET: str({
-    devDefault: '0fe62f63-657a-40fb-a406-cec6657dc0cc',
     desc: 'OpenCRVS system client secret for COUNTRY_CONFIG_CLIENT_ID.'
   }),
   FORWARD_ACTIONS_TO: str({
