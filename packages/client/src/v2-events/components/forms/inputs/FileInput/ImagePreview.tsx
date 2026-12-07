@@ -31,7 +31,7 @@ import { buttonMessages, formMessages } from '@client/i18n/messages'
 import {
   toFileUrl,
   precacheFile,
-  useIsDownloading
+  useIsShownFileDownloading
 } from '@client/v2-events/cache'
 import { PreviewStatusBox } from './PreviewStatusBox'
 
@@ -85,7 +85,7 @@ export function ImagePreview({
   const [rotation, setRotation] = useState(0)
   const [imageFailed, setImageFailed] = useState(false)
   const [isRetrying, setIsRetrying] = useState(false)
-  const isDownloading = useIsDownloading([previewImage.path])
+  const isDownloading = useIsShownFileDownloading(previewImage.path)
 
   // ImagePreview isn't remounted when switching documents, so clear a previous document's failure state before the new one loads.
   // A download that completes also clears it, so that the image loads again.

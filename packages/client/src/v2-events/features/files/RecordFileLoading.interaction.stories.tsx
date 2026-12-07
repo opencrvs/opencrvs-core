@@ -42,8 +42,14 @@ import { testDataGenerator } from '@client/tests/test-data-generators'
 const generator = testDataGenerator()
 const declarer = generator.user.registrationAgent().v2
 
-/** A declared record with one document and the declarer's signature, both stored under the record. */
-function recordWithFiles(documentName: string, assignedToMe = false) {
+/**
+ * A declared record with one document and the declarer's signature, both stored under the record.
+ * The form does not show the other documents. They download before the document.
+ */
+function recordWithFiles(
+  documentName: string,
+  { assignedToMe = false, otherDocuments = 0 } = {}
+) {
   const generated = generateEventDocument({
     configuration: tennisClubMembershipEvent,
     actions: [
@@ -62,6 +68,10 @@ function recordWithFiles(documentName: string, assignedToMe = false) {
 
   const document = `events/${generated.id}/${documentName}` as DocumentPath
   const signature = `events/${generated.id}/signature.svg` as DocumentPath
+  const otherFiles = Array.from(
+    { length: otherDocuments },
+    (_, index) => `events/${generated.id}/other-${index}.svg` as DocumentPath
+  )
 
   const event = {
     ...generated,
@@ -70,6 +80,12 @@ function recordWithFiles(documentName: string, assignedToMe = false) {
         ? {
             ...action,
             declaration: {
+              ...Object.fromEntries(
+                otherFiles.map((path, index) => [
+                  `applicant.other${index}`,
+                  { path, originalFilename: 'other.svg', type: 'image/svg+xml' }
+                ])
+              ),
               ...action.declaration,
               'applicant.image': {
                 path: document,
@@ -91,17 +107,28 @@ function recordWithFiles(documentName: string, assignedToMe = false) {
     )
   } as EventDocument
 
-  return { event, document, signature }
+  return {
+    event,
+    document,
+    signature,
+    otherFiles,
+    files: [signature, ...otherFiles, document]
+  }
 }
 
 const signatureRecord = recordWithFiles('document.svg')
 const pdfRecord = recordWithFiles('document.pdf')
 const viewedRecord = recordWithFiles('document.svg')
-const assignedRecord = recordWithFiles('document.svg', true)
+const assignedRecord = recordWithFiles('document.svg', { assignedToMe: true })
+const busyRecord = recordWithFiles('document.pdf', { otherDocuments: 5 })
 
-const allFiles = [signatureRecord, pdfRecord, viewedRecord, assignedRecord]
-  .map(({ document, signature }) => [document, signature])
-  .flat()
+const allFiles = [
+  signatureRecord,
+  pdfRecord,
+  viewedRecord,
+  assignedRecord,
+  busyRecord
+].flatMap(({ files }) => files)
 
 let fileRequests: string[] = []
 let eventGetRequests = 0
@@ -153,10 +180,14 @@ function fileHandlers(
   let previousFile = Promise.resolve()
 
   return [
-    tRPCMsw.event.files.presign.query(() => ({
-      [record.document]: `http://localhost:3535/ocrvs/${record.document}`,
-      [record.signature]: `http://localhost:3535/ocrvs/${record.signature}`
-    })),
+    tRPCMsw.event.files.presign.query(() =>
+      Object.fromEntries(
+        record.files.map((path) => [
+          path,
+          `http://localhost:3535/ocrvs/${path}`
+        ])
+      )
+    ),
     http.get('http://localhost:3535/ocrvs/*', async ({ request }) => {
       const path = new URL(request.url).pathname.replace('/ocrvs/', '')
       fileRequests.push(path)
@@ -425,5 +456,36 @@ export const UnassignKeepsRecordAndDocuments: StoryObj = {
         await cache.match(toFileUrl(assignedRecord.document))
       ).toBeDefined()
     })
+  }
+}
+
+export const DocumentOnScreenDownloadsFirst: StoryObj = {
+  parameters: {
+    offline: { events: [] },
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.EVENTS.EVENT.RECORD.buildPath({
+        eventId: busyRecord.event.id
+      })
+    },
+    msw: {
+      handlers: recordHandlers(
+        busyRecord,
+        Object.fromEntries(busyRecord.otherFiles.map((path) => [path, 1000])),
+        { inRequestOrder: true }
+      )
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    await step(
+      'Shows the PDF before the other documents download',
+      async () => {
+        await waitFor(
+          async () =>
+            expect(canvasElement.querySelector('canvas')).toBeInTheDocument(),
+          { timeout: 4000 }
+        )
+      }
+    )
   }
 }
