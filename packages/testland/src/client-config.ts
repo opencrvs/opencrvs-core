@@ -11,6 +11,8 @@
 import { defineClientConfig } from '@opencrvs/toolkit/application-config'
 import { env } from './environment'
 
+const METABASE_URL = `http://localhost:${env.METABASE_PORT}`
+
 export default defineClientConfig({
   // Country code in uppercase ALPHA-3 format
   COUNTRY: env.COUNTRY_CODE,
@@ -28,7 +30,7 @@ export default defineClientConfig({
       // resolves their primary office and scopes the Metabase dashboard to it
       // via the `location` query parameter. See registrations-proxy.ts.
       url: `${env.COUNTRY_CONFIG_URL}/dashboards/registrations-proxy?target=${encodeURIComponent(
-        'http://localhost:4444/public/dashboard/03be04d6-bde0-4fa7-9141-21cea2a7518b#bordered=false&titled=false&refresh=300'
+        `${METABASE_URL}/public/dashboard/03be04d6-bde0-4fa7-9141-21cea2a7518b#bordered=false&titled=false&refresh=300`
       )}`,
       context: { auth: 'REQUEST_AUTH_TOKEN' }
     },
@@ -39,7 +41,7 @@ export default defineClientConfig({
         defaultMessage: 'Completeness Dashboard',
         description: 'Menu item for completeness dashboard'
       },
-      url: 'http://localhost:4444/public/dashboard/41940907-8542-4e18-a05d-2408e7e9838a#bordered=false&titled=false&refresh=300'
+      url: `${METABASE_URL}/public/dashboard/41940907-8542-4e18-a05d-2408e7e9838a#bordered=false&titled=false&refresh=300`
     },
     {
       id: 'registry',
@@ -48,7 +50,7 @@ export default defineClientConfig({
         defaultMessage: 'Registry',
         description: 'Menu item for registry dashboard'
       },
-      url: 'http://localhost:4444/public/dashboard/dc66b77a-79df-4f68-8fc8-5e5d5a2d7a35#bordered=false&titled=false&refresh=300'
+      url: `${METABASE_URL}/public/dashboard/dc66b77a-79df-4f68-8fc8-5e5d5a2d7a35#bordered=false&titled=false&refresh=300`
     }
   ],
   FEATURES: { _EXPERIMENTAL_LEGACY_RECORDS: true }
