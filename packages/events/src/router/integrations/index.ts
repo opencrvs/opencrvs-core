@@ -13,7 +13,7 @@ import { randomUUID } from 'crypto'
 import * as z from 'zod/v4'
 import { TRPCError } from '@trpc/server'
 import { NoResultError } from 'kysely'
-import { EncodedScope, TokenUserType, UUID } from '@opencrvs/commons'
+import { EncodedScope, UUID } from '@opencrvs/commons'
 import { AuditLogEntrySchema } from '@opencrvs/commons/events'
 import {
   publicProcedure,
@@ -69,8 +69,7 @@ const ListIntegrationsOutput = z.array(
     scopes: z.array(z.string()),
     status: z.string(),
     createdAt: z.iso.datetime(),
-    // Null for integrations registered from the country configuration on
-    // startup — those are created by a system token, not by a user
+    // Integrations declared by country configuration have createdBy as null
     createdBy: UUID.nullable(),
     source: SystemClientSource
   })
@@ -149,12 +148,14 @@ const IntegrationAuditOutput = z.object({
 })
 
 export const integrationsRouter = router({
-  create: userAndSystemProcedure
+  create: userOnlyProcedure
     .meta({
       openapi: {
         method: 'POST',
         path: '/integrations',
         summary: 'Create a new integration client',
+        description:
+          'Only a user can call this endpoint. A system client gets 403 FORBIDDEN, even when it has the integration.create scope.',
         tags: ['Integrations']
       }
     })
@@ -169,9 +170,7 @@ export const integrationsRouter = router({
       const row = await createSystemClient({
         name: input.name,
         scopes: input.scopes,
-        // A system client has no row in users(id) to reference
-        createdBy:
-          ctx.user.type === TokenUserType.enum.system ? null : ctx.user.id,
+        createdBy: ctx.user.id,
         secretHash,
         salt,
         shaSecret,

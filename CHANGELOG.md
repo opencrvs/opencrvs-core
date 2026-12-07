@@ -170,6 +170,13 @@ See [Upgrade guidance](#core-signs-its-requests-to-country-config-migrate-your-c
 - Core also signs the batches of records that it sends to `POST /reindex` on country config, and sends no token with them. `opencrvs upgrade` sets `auth: 'core'` on the `/reindex` route.
 
 [#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
+
+#### Only users can make integrations
+
+`POST /integrations` (`integrations.create`) now rejects a system client with `403 FORBIDDEN`, even when the client has the `integration.create` scope. Before, a system client with this scope could make a new client with scopes that it does not have itself. A National System Admin makes integrations on the Integrations page, as before. The other integration endpoints do not change.
+
+[#14241](https://github.com/opencrvs/opencrvs-core/issues/14241)
+
 #### The Elasticsearch reindex runs as a job in the events image
 
 The reindex now runs in its own process with the same environment and secrets as the events service. It needs no token. It gets the event configurations from country config, and it sends each batch of records to `POST /reindex` on country config for the analytics database. Core signs both requests [#14242](https://github.com/opencrvs/opencrvs-core/issues/14242):
