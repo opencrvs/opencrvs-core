@@ -861,11 +861,13 @@ export const NullsHiddenFieldUsingServerState: Story = {
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
+            conditionalContext={getTestValidatorContext()}
             eventConfig={nixEventConfig}
             fields={nixConditionalFields}
             formValues={{}}
             id="nid-oauth-form"
-            validatorContext={getTestValidatorContext()}
+            siblingValues={null}
             onFormChange={onFormChangeSpy}
             onUpload={storybookUpload}
           />

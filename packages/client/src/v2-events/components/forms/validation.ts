@@ -10,21 +10,20 @@
  */
 import { MessageDescriptor } from 'react-intl'
 import {
+  FormConditionalContext,
   FieldConfig,
   EventState,
+  isPageVisible,
   FormConfig,
-  ValidatorContext,
+  runStructuralValidations,
+  runFieldValidations,
+  omitHiddenFields,
+  omitHiddenPaginatedFields,
   FormState,
   flattenFormState,
   IndexMap
 } from '@opencrvs/commons/client'
-import {
-  isPageVisible,
-  omitHiddenFields,
-  omitHiddenPaginatedFields,
-  runFieldValidations,
-  runStructuralValidations
-} from '@client/v2-events/conditionals'
+import { FormContextValues, formForConditionals } from './formValues'
 
 interface ErrorMessage {
   message: MessageDescriptor
@@ -32,11 +31,46 @@ interface ErrorMessage {
 
 export type IntlErrors = IndexMap<FormState<ErrorMessage[]>>
 
+/** Returns the declaration without the values of hidden fields. */
+export function omitHiddenFieldsFromDeclaration(
+  fields: FieldConfig[],
+  declaration: EventState,
+  conditionalContext: FormConditionalContext
+): EventState {
+  const form = omitHiddenFields(fields, { declaration }, conditionalContext)
+  // omitHiddenFields only removes values, so the values keep their type
+  return form.declaration as EventState
+}
+
+/** Returns the declaration without the values of hidden pages and hidden fields. */
+export function omitHiddenPaginatedFieldsFromDeclaration(
+  formConfig: FormConfig,
+  declaration: EventState,
+  conditionalContext: FormConditionalContext
+): EventState {
+  const form = omitHiddenPaginatedFields(
+    formConfig,
+    { declaration },
+    conditionalContext
+  )
+  // omitHiddenPaginatedFields only removes values, so the values keep their type
+  return form.declaration as EventState
+}
+
+/**
+ * @param values the values that the form edits.
+ * @param annotates see `formForConditionals`.
+ * @param siblingValues see `formForConditionals`.
+ */
 export function getValidationErrorsForForm(
   fields: FieldConfig[],
   values: EventState,
-  context: ValidatorContext
+  annotates: FormContextValues['annotates'],
+  conditionalContext: FormConditionalContext,
+  siblingValues: FormContextValues['siblingValues']
 ) {
+  const form = formForConditionals(values, annotates, siblingValues)
+
   return fields.reduce((errorsForAllFields: IntlErrors, field) => {
     if (flattenFormState(errorsForAllFields[field.id] ?? []).length > 0) {
       return errorsForAllFields
@@ -47,8 +81,8 @@ export function getValidationErrorsForForm(
       [field.id]: runFieldValidations({
         field,
         value: values[field.id],
-        form: values,
-        context
+        form,
+        context: conditionalContext
       })
     }
   }, {})
@@ -57,7 +91,7 @@ export function getValidationErrorsForForm(
 export function getStructuralValidationErrorsForForm(
   fields: FieldConfig[],
   values: EventState,
-  context: ValidatorContext
+  conditionalContext: FormConditionalContext
 ) {
   return fields.reduce((errorsForAllFields: IntlErrors, field) => {
     if (flattenFormState(errorsForAllFields[field.id] ?? []).length > 0) {
@@ -68,8 +102,8 @@ export function getStructuralValidationErrorsForForm(
       ...errorsForAllFields,
       [field.id]: runStructuralValidations({
         field,
-        values,
-        context
+        form: { declaration: values },
+        context: conditionalContext
       })
     }
   }, {})
@@ -78,36 +112,48 @@ export function getStructuralValidationErrorsForForm(
 export function validationErrorsInActionFormExist({
   formConfig,
   form,
-  context,
+  annotates = null,
+  conditionalContext,
   annotation,
   reviewFields = []
 }: {
   formConfig: FormConfig
   form: EventState
-  context: ValidatorContext
+  /** The declaration that `form` annotates. Leave it out when `form` is a declaration. */
+  annotates?: EventState | null
+  conditionalContext: FormConditionalContext
   annotation?: EventState
   reviewFields?: FieldConfig[]
 }): boolean {
-  // We don't want to validate hidden fields
-  const formWithoutHiddenFields = omitHiddenPaginatedFields(
-    formConfig,
-    form,
-    context
-  )
+  const formValues = formForConditionals(form, annotates, null)
 
-  const visibleAnnotationFields = omitHiddenFields(
-    reviewFields,
-    annotation ?? {},
-    { ...context, baseFormState: formWithoutHiddenFields }
+  // We don't want to validate hidden fields
+  const visibleFormValues = omitHiddenPaginatedFields(
+    formConfig,
+    formValues,
+    conditionalContext
   )
+  // The function only removes values, so the values keep the type of `form`.
+  const formWithoutHiddenFields = ((annotates
+    ? visibleFormValues.annotation
+    : visibleFormValues.declaration) ?? {}) as EventState
+
+  // The function only removes values, so the values keep the type of `annotation`.
+  const visibleAnnotationFields = (omitHiddenFields(
+    reviewFields,
+    { declaration: formWithoutHiddenFields, annotation: annotation ?? {} },
+    conditionalContext
+  ).annotation ?? {}) as EventState
 
   const hasValidationErrors = formConfig.pages
-    .filter((page) => isPageVisible(page, form, context))
+    .filter((page) => isPageVisible(page, formValues, conditionalContext))
     .some((page) => {
       const formErrors = getValidationErrorsForForm(
         page.fields,
         formWithoutHiddenFields,
-        context
+        annotates,
+        conditionalContext,
+        null
       )
 
       return Object.values(formErrors).some(
@@ -119,7 +165,9 @@ export function validationErrorsInActionFormExist({
     getValidationErrorsForForm(
       reviewFields,
       { ...formWithoutHiddenFields, ...visibleAnnotationFields },
-      context
+      null,
+      conditionalContext,
+      null
     )
   ).some((fieldErrors) => flattenFormState(fieldErrors ?? []).length > 0)
 

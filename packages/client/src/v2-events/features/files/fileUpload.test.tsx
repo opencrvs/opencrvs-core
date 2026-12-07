@@ -13,7 +13,6 @@ import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import React, { PropsWithChildren } from 'react'
-import superjson from 'superjson'
 import { vi } from 'vitest'
 import {
   ActionType,
@@ -33,8 +32,7 @@ import { useEventFileUpload } from './useEventFileUpload'
 import { useUserFileUpload } from './useUserFileUpload'
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
-  links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  links: [httpLink({ url: '/api/events' })]
 })
 
 const PRESIGNED_URL = 'http://localhost/presigned-upload'

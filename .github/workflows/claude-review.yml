@@ -12,13 +12,25 @@ name: Claude PR review
 # stricter review. .github/scripts/claude-review/risk.md has the rules. Claude
 # returns the level as structured output, and a later step adds the label
 # "risk: <level>" to the PR. A new review with "@claude review" updates the
-# label.
+# label. For a PR from the OpenCRVS Factory App, Claude also picks the
+# reviewers (1, or 2 for a high risk), and the "request-reviewers" job asks them
+# for a review and posts their GitHub handles in Slack. For other PRs, the
+# author chooses the reviewers. People get a Slack alert when they add their
+# handle as a keyword.
 
 on:
   pull_request:
     types: [opened, ready_for_review]
   issue_comment:
     types: [created]
+
+env:
+  # The people who can review. Claude picks from this list, and the
+  # "request-reviewers" job refuses anyone who is not on it.
+  REVIEWERS: rikukissa cibelius jamil314 makelicious naftis Nil20 tahmidrahman-dsi pankaj-pant zangetsu101
+  # Only for PRs that change infrastructure. See the prompt.
+  INFRA_REVIEWER: adskyiproger
+  SLACK_CHANNEL: C08FCLKER8X
 
 jobs:
   review:
@@ -34,6 +46,9 @@ jobs:
         github.event.issue.pull_request &&
         contains(github.event.comment.body, '@claude review'))
     runs-on: ubuntu-26.04
+    outputs:
+      risk: ${{ steps.label.outputs.risk }}
+      reviewers: ${{ steps.label.outputs.reviewers }}
     permissions:
       contents: read
       pull-requests: write
@@ -41,6 +56,8 @@ jobs:
       id-token: write
     env:
       PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+      # On an issue_comment event, the issue is the PR and its user is the PR author.
+      PR_AUTHOR: ${{ github.event.pull_request.user.login || github.event.issue.user.login }}
     concurrency:
       group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
       cancel-in-progress: false
@@ -76,6 +93,19 @@ jobs:
           git show FETCH_HEAD:.github/scripts/claude-review/risk-schema.json > .claude-review/risk-schema.json
           echo "schema=$(jq -c . .claude-review/risk-schema.json)" >> "$GITHUB_ENV"
 
+      # GitHub suggests reviewers from the history of the changed lines. Claude
+      # reads the file. An empty list is normal.
+      - name: Get the suggested reviewers
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api graphql \
+            -f query='query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){suggestedReviewers{reviewer{login}}}}}' \
+            -f o='${{ github.repository_owner }}' -f n='${{ github.event.repository.name }}' -F p="$PR_NUMBER" \
+            --jq '.data.repository.pullRequest.suggestedReviewers[].reviewer.login' \
+            > .claude-review/suggested-reviewers.txt || : > .claude-review/suggested-reviewers.txt
+
       - uses: anthropics/claude-code-action@v1
         id: claude
         if: steps.guard.outputs.skip != 'true'
@@ -85,6 +115,7 @@ jobs:
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ env.PR_NUMBER }}
+            PR AUTHOR: ${{ env.PR_AUTHOR }}
 
             Review this pull request. The PR head is checked out.
 
@@ -158,17 +189,37 @@ jobs:
             If earlier review comments exist (check `gh pr view --comments`),
             don't repeat points already made. Only post GitHub comments.
 
-            Return the risk level and a one-sentence reason as the structured output.
-            The workflow adds the risk label to the PR.
+            Then choose the reviewers for a person to review the PR. Do this only
+            when the PR author is opencrvs-factory[bot]. For any other author,
+            return an empty list of reviewers and do not use the rules below.
+            - Choose 1 reviewer. If the risk is high, choose 2.
+            - Choose only from: ${{ env.REVIEWERS }}
+            - Add ${{ env.INFRA_REVIEWER }} to the list only if the diff changes
+              infrastructure (charts/, infrastructure/, .github/, a Dockerfile or a
+              docker-compose file).
+            - Prefer people that GitHub suggests. They are in
+              .claude-review/suggested-reviewers.txt.
+            - Do not give too much work to one person. For each candidate, count the
+              open review requests with
+              `gh search prs --repo ${{ github.repository }} --state open --review-requested <login> --json number --jq length`.
+              Choose the people with the fewest requests. If the counts are close,
+              choose the person who knows the changed area.
+            - If the PR already has reviewers (`gh pr view --json reviewRequests,reviews`),
+              return an empty list.
+
+            Return the risk level, a one-sentence reason and the list of reviewers as
+            the structured output. The workflow adds the risk label and asks the
+            reviewers for a review.
 
             Extra instructions from the requester, if any:
             ${{ github.event.comment.body }}
           # The schema is in single quotes. Do not put a "'" in risk-schema.json.
           claude_args: |
             --json-schema '${{ env.schema }}'
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*)"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*),Bash(gh search prs:*)"
 
       - name: Add the risk label
+        id: label
         if: steps.guard.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -184,6 +235,9 @@ jobs:
               exit 1
               ;;
           esac
+
+          echo "risk=$risk" >> "$GITHUB_OUTPUT"
+          echo "reviewers=$(jq -c '.reviewers // []' <<< "$RESULT")" >> "$GITHUB_OUTPUT"
 
           # The labels are defined here. --force resets a label that was changed by hand.
           gh label create 'risk: low' --force --color 0e8a16 \
@@ -206,3 +260,65 @@ jobs:
             -f "labels[]=risk: $risk" > /dev/null
 
           echo "**Risk: $risk.** $reason" >> "$GITHUB_STEP_SUMMARY"
+
+  # This job does not check out the code of the PR. Claude chose the reviewers,
+  # so the job checks each name against the list before it asks for a review.
+  # The job runs only for a PR from the OpenCRVS Factory App. The factory bot is
+  # not on the list, so the job cannot choose the PR author.
+  request-reviewers:
+    needs: review
+    if: |
+      (github.event.pull_request.user.login || github.event.issue.user.login) == 'opencrvs-factory[bot]' &&
+      needs.review.outputs.reviewers != '' && needs.review.outputs.reviewers != '[]'
+    runs-on: ubuntu-26.04
+    permissions:
+      pull-requests: write
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CHOSEN: ${{ needs.review.outputs.reviewers }}
+      RISK: ${{ needs.review.outputs.risk }}
+    steps:
+      - name: Check the chosen reviewers
+        id: check
+        run: |
+          allowed="$REVIEWERS $INFRA_REVIEWER"
+          # 1 reviewer, or 2 for a high risk. The job enforces the number.
+          max=1; [ "$RISK" = high ] && max=2
+          picked=()
+          for login in $(jq -r '.[] | strings' <<< "$CHOSEN" | head -n "$max"); do
+            ok=
+            for name in $allowed; do
+              if [ "${login,,}" = "${name,,}" ]; then ok=1; fi
+            done
+            if [ -n "$ok" ]; then
+              picked+=("$login")
+            else
+              echo "::warning::Ignoring $login"
+            fi
+          done
+          echo "logins=${picked[*]}" >> "$GITHUB_OUTPUT"
+
+      - name: Ask for a review
+        if: steps.check.outputs.logins != ''
+        run: |
+          args=()
+          for login in ${{ steps.check.outputs.logins }}; do args+=(-f "reviewers[]=$login"); done
+          gh api --method POST "repos/$GH_REPO/pulls/$PR_NUMBER/requested_reviewers" "${args[@]}" > /dev/null
+
+      # People get an alert when they add their GitHub handle as a Slack keyword.
+      - name: Post in Slack
+        if: steps.check.outputs.logins != ''
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          LOGINS: ${{ steps.check.outputs.logins }}
+        run: |
+          pr=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq '"<\(.html_url)|#\(.number) \(.title)>"')
+          text=":eyes: Review requested from ${LOGINS// /, }: $pr. Risk: *$RISK*."
+          jq -n --arg channel "$SLACK_CHANNEL" --arg text "$text" \
+              '{channel: $channel, text: $text, unfurl_links: false}' |
+            curl -sS -X POST https://slack.com/api/chat.postMessage \
+              -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
+              -H 'Content-type: application/json; charset=utf-8' \
+              --data @- | jq -e '.ok' > /dev/null || echo "::warning::The Slack message failed"

@@ -14,8 +14,8 @@ import { within, expect } from 'storybook/test'
 import React from 'react'
 import styled from 'styled-components'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import {
+  FormConditionalContext,
   ActionType,
   and,
   ConditionalType,
@@ -27,7 +27,6 @@ import {
   user,
   not,
   FieldConditional,
-  ValidatorContext,
   generateEventDocument,
   versionedTennisClubMembershipEvent
 } from '@opencrvs/commons/client'
@@ -44,8 +43,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const meta: Meta<typeof FormFieldGenerator> = {
@@ -77,7 +75,7 @@ const StyledFormFieldGenerator = styled(FormFieldGenerator)`
 `
 function createAlphaPrintButtonStoryParameters(
   conditional: FieldConditional,
-  validatorContext: ValidatorContext
+  conditionalContext: FormConditionalContext
 ) {
   return {
     reactRouter: {
@@ -87,6 +85,8 @@ function createAlphaPrintButtonStoryParameters(
         }),
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
+            conditionalContext={conditionalContext}
             fields={[
               {
                 id: 'storybook.name',
@@ -103,7 +103,7 @@ function createAlphaPrintButtonStoryParameters(
               }
             ]}
             id="my-form"
-            validatorContext={validatorContext}
+            siblingValues={null}
             onUpload={null}
           />
         )
@@ -183,6 +183,14 @@ export const WithTemporaryEventId: StoryObj<{}> = {
         }),
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
+            conditionalContext={getTestValidatorContext(
+              TestUserRole.enum.LOCAL_REGISTRAR,
+              {
+                event: temporaryEventDocument,
+                eventConfig: tennisClubMembershipEvent
+              }
+            )}
             fields={[
               {
                 id: 'storybook.name',
@@ -198,13 +206,7 @@ export const WithTemporaryEventId: StoryObj<{}> = {
               }
             ]}
             id="my-form"
-            validatorContext={getTestValidatorContext(
-              TestUserRole.enum.LOCAL_REGISTRAR,
-              {
-                event: temporaryEventDocument,
-                eventConfig: tennisClubMembershipEvent
-              }
-            )}
+            siblingValues={null}
             onUpload={null}
           />
         )
@@ -246,6 +248,14 @@ export const RendersOnARouteWithoutAnEventId: StoryObj<{}> = {
         path: '/',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
+            conditionalContext={getTestValidatorContext(
+              TestUserRole.enum.LOCAL_REGISTRAR,
+              {
+                event: declaredEventDocument,
+                eventConfig: tennisClubMembershipEvent
+              }
+            )}
             fields={[
               {
                 id: 'storybook.name',
@@ -261,13 +271,7 @@ export const RendersOnARouteWithoutAnEventId: StoryObj<{}> = {
               }
             ]}
             id="my-form"
-            validatorContext={getTestValidatorContext(
-              TestUserRole.enum.LOCAL_REGISTRAR,
-              {
-                event: declaredEventDocument,
-                eventConfig: tennisClubMembershipEvent
-              }
-            )}
+            siblingValues={null}
             onUpload={null}
           />
         )

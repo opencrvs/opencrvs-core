@@ -18,7 +18,8 @@ import {
   InputError,
   Stack,
   Button,
-  Icon
+  Icon,
+  Spinner
 } from '@opencrvs/components'
 import {
   DocumentPath,
@@ -28,7 +29,7 @@ import {
 import { messages } from '@client/i18n/messages/views/review'
 import { buttonMessages } from '@client/i18n/messages'
 import { OnUpload } from '@client/v2-events/features/files/upload'
-import { cacheFile, toFileUrl } from '@client/v2-events/cache'
+import { cacheFile, toFileUrl, useIsDownloading } from '@client/v2-events/cache'
 import { setLockBypass } from '@client/utils/lockBypass'
 import { useOnFileChange } from '../FileInput/useOnFileChange'
 import { SignatureCanvasModal } from './components/SignatureCanvasModal'
@@ -39,6 +40,29 @@ const SignaturePreview = styled.img`
   max-width: 50%;
   display: block;
 `
+
+/** Shows the signature, or a spinner while its file downloads. */
+function SignatureImage({
+  id,
+  path,
+  alt,
+  className
+}: {
+  id: string
+  path: FileFieldValue['path']
+  alt: string
+  className?: string
+}) {
+  const isDownloading = useIsDownloading([path])
+
+  if (isDownloading) {
+    return <Spinner id={`${id}_downloading`} size={24} />
+  }
+
+  return (
+    <SignaturePreview alt={alt} className={className} src={toFileUrl(path)} />
+  )
+}
 
 interface SignatureFieldProps {
   name: string
@@ -137,7 +161,7 @@ function SignatureFieldInput({
         </>
       )}
       {signature && (
-        <SignaturePreview alt={modalTitle} src={toFileUrl(signature.path)} />
+        <SignatureImage alt={modalTitle} id={name} path={signature.path} />
       )}
       {signature && !disabled && (
         <Button
@@ -189,7 +213,7 @@ function SignatureFieldInput({
   )
 }
 
-const SignatureOutputPreview = styled(SignaturePreview)`
+const SignatureOutputImage = styled(SignatureImage)`
   max-width: 100%;
 `
 
@@ -197,10 +221,12 @@ function SignatureOutput({ value }: { value?: FileFieldValue }) {
   if (!value) {
     return null
   }
+
   return (
-    <SignatureOutputPreview
+    <SignatureOutputImage
       alt="Signature preview"
-      src={toFileUrl(value.path)}
+      id="signature"
+      path={value.path}
     />
   )
 }

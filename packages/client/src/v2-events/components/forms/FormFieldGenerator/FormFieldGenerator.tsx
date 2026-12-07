@@ -14,6 +14,7 @@ import { Formik, FormikProps, FormikTouched } from 'formik'
 import { noop, pick } from 'lodash'
 import { useIntl } from 'react-intl'
 import {
+  FormConditionalContext,
   buildFormState,
   EventConfig,
   EventState,
@@ -22,12 +23,12 @@ import {
   flattenFormState,
   FormState,
   IndexMap,
-  mapFormState,
-  ValidatorContext
+  mapFormState
 } from '@opencrvs/commons/client'
 import { OnUpload } from '@client/v2-events/features/files/upload'
 import { getValidationErrorsForForm } from '@client/v2-events/components/forms/validation'
 import { useFormInitialValues } from '@client/v2-events/hooks/useFormInitialValues'
+import { FormContextValues } from '@client/v2-events/components/forms/formValues'
 import {
   makeFormFieldIdsFormikCompatible,
   makeFormikFieldIdsOpenCRVSCompatible
@@ -50,7 +51,7 @@ export interface FormFieldGeneratorHandle {
   submit: (extraValues?: EventState) => string[]
 }
 
-export interface FormFieldGeneratorPropsWithoutRef {
+export interface FormFieldGeneratorPropsWithoutRef extends FormContextValues {
   /** form id */
   id: string
   readonlyMode?: boolean
@@ -73,7 +74,7 @@ export interface FormFieldGeneratorPropsWithoutRef {
   /** Called when the form is submitted and all fields are valid */
   onValidSubmit?: (formValues: EventState) => void
   isCorrection?: boolean
-  validatorContext: ValidatorContext
+  conditionalContext: FormConditionalContext
 }
 
 export const FormFieldGenerator = forwardRef<
@@ -95,11 +96,14 @@ export const FormFieldGenerator = forwardRef<
       onValidSubmit,
       isCorrection = false,
       formTouched,
-      validatorContext
+      annotates,
+      siblingValues,
+      conditionalContext
     },
     ref
   ) => {
     const formikRef = useRef<FormikProps<EventState>>(null)
+    const intl = useIntl()
 
     useImperativeHandle(ref, () => ({
       /*
@@ -147,21 +151,31 @@ export const FormFieldGenerator = forwardRef<
           ...extraValues
         }
         onFormChange?.(updatedFormValues)
-        const currentErrors = flattenFormState(formikRef.current?.errors)
-          .map(([, errs]) => errs)
-          .filter((err) => err !== undefined)
+        // Validate the updated values here. The errors in Formik can still be for the previous values.
+        const currentErrors = flattenFormState(
+          getValidationErrorsForForm(
+            pageFields,
+            updatedFormValues,
+            annotates,
+            conditionalContext,
+            siblingValues
+          )
+        )
+          .filter(([, errs]) => errs.length > 0)
+          .map(([, errs]) => intl.formatMessage(errs[0].message))
         if (currentErrors.length === 0) {
           onValidSubmit?.(updatedFormValues)
         }
         return currentErrors
       }
     }))
-    const intl = useIntl()
     const { getInitialValues } = useFormInitialValues()
     const initialPageValues = getInitialValues(
       pageFields,
       formValues ?? {},
-      validatorContext
+      annotates,
+      siblingValues,
+      conditionalContext
     )
     const formikCompatibleInitialValues =
       makeFormFieldIdsFormikCompatible(initialPageValues)
@@ -193,11 +207,14 @@ export const FormFieldGenerator = forwardRef<
                   ...formValues,
                   ...makeFormikFieldIdsOpenCRVSCompatible(values)
                 },
-                validatorContext
+                annotates,
+                conditionalContext,
+                siblingValues
               ),
-              // this is caught in CI but editor flags as unnecessary condition
-              // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-              (errs) => errs[0]?.message && intl.formatMessage(errs[0].message)
+              (errs) =>
+                errs.length > 0
+                  ? intl.formatMessage(errs[0].message)
+                  : undefined
             )
           )
         }
@@ -208,7 +225,9 @@ export const FormFieldGenerator = forwardRef<
         {(formikProps) => {
           return (
             <FormSectionComponent
+              annotates={annotates}
               className={className}
+              conditionalContext={conditionalContext}
               eventConfig={eventConfig}
               fields={pageFields}
               isCorrection={isCorrection}
@@ -220,8 +239,8 @@ export const FormFieldGenerator = forwardRef<
               searchMode={searchMode}
               setTouched={formikProps.setTouched}
               setValues={formikProps.setValues}
+              siblingValues={siblingValues}
               touched={formikProps.touched}
-              validatorContext={validatorContext}
               values={formikProps.values}
               onFormChange={(cb) => onFormChange?.(cb(formValues ?? {}))}
               onTouchedChange={(cb) => onTouchedChange?.(cb(formTouched ?? {}))}

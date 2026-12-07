@@ -191,9 +191,11 @@ const forwardedParams: FieldConfig[] = [
 function Form(args: Args) {
   return (
     <FormFieldGenerator
+      annotates={null}
+      conditionalContext={getTestValidatorContext()}
       fields={args.fields}
       id="test-event-form"
-      validatorContext={getTestValidatorContext()}
+      siblingValues={null}
       onUpload={null}
     />
   )

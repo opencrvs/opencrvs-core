@@ -845,6 +845,7 @@ integrations.integratingSystemTypeMosip,"Integrating system type option ""MOSIP"
 integrations.integratingSystemTypeOther,"Integrating system type option ""Other"",""Other",Autres,
 integrations.label,Label,Label,Étiquette
 integrations.loading,Label for loading option,Loading,Chargement
+integrations.managedByCountryConfig,"Label on an integration that the country configuration manages. The user cannot deactivate, delete or refresh the secret of it in the UI.",Managed by country config,Géré par la configuration du pays
 integrations.motherDetails,Label for mothers details,Mother's details,Information de la mère
 integrations.motherDetailsNoPII,Label for mothers details no PII,Mothers Details (No PII),informationd ela mère (pas de PII)
 integrations.name,Label for name input,Name,Nom
@@ -1079,7 +1080,6 @@ system.user.settings.incorrectPassword,Response message for incorrect password f
 system.user.settings.incorrectVerifyCode,Response message for incorrect Verify code for phone number change,Verify code incorrect. Please try again.,Code de vérification incorrect. Veuillez réessayer.
 system.user.settings.language,Language name,"{language, select, en {English} fr {Français} other {{language}}}","{language, select, en {English} fr {Français} other {{language}}}"
 system.user.settings.name,label for Name,Name,Nom
-system.user.settings.passwordUpdated,Password change message on success,Password was successfully changed,Le mot de passe a été changé avec succès
 system.user.settings.phonedNumberUpdated,Phone change message on success,Phone number updated,Numéro de téléphone mis à jour
 system.user.settings.profileImage,Label for profile image,Profile Image,Image de profil
 system.user.settings.systemLanguage,Label for system language,System language,Langue du système

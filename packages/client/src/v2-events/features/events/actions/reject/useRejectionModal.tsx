@@ -15,7 +15,8 @@ import {
   EventIndex,
   findActionDialogCopy,
   getActionFormFields,
-  ActionType
+  ActionType,
+  getOrThrow
 } from '@opencrvs/commons/client'
 import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
@@ -42,7 +43,10 @@ export function useRejectionModal(event: EventIndex) {
         <ReviewComponent.ActionModal.Reject
           close={close}
           dialogCopy={dialogCopy}
-          event={findLocalEventDocument(eventId)}
+          event={getOrThrow(
+            findLocalEventDocument(eventId),
+            'The event must be downloaded before it is rejected'
+          )}
           eventConfiguration={eventConfiguration}
           fields={fields}
           onUpload={onUpload}

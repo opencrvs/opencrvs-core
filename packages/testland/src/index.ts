@@ -63,6 +63,7 @@ import { usersHandler } from './data-seeding/employees/handler'
 import { applicationConfigHandler } from './api/application/handler'
 import { handlebarsHandler } from './certificate/handlebars/handler'
 import { systemReadyHandler } from './api/integration/handler'
+import { declaredIntegrationsHandler } from './api/integration/declared'
 import { fontsHandler } from './api/fonts/handler'
 import {
   getEventsHandler,
@@ -101,7 +102,6 @@ import {
 } from './analytics/analytics'
 import { getClient } from './analytics/postgres'
 import { createClient } from '@opencrvs/toolkit/api'
-import { getBearerToken } from '@countryconfig/utils'
 import { getLocationsQaRoutes } from './qa-tools/locations.routes'
 import { getAdministrativeAreasQaRoutes } from './qa-tools/administrative-areas.routes'
 import { Event } from './events/utils/types'
@@ -542,11 +542,7 @@ export async function createServer() {
     method: 'POST',
     path: '/reindex',
     options: {
-      /*
-       * In deployed environments, the reindex path is blocked by Traefik.
-       * See docker-compose.deploy.yml for more details.
-       */
-      auth: false
+      auth: 'core'
     },
     handler: async (req, h) => {
       if (!env.ANALYTICS_DATABASE_URL) {
@@ -564,7 +560,7 @@ export async function createServer() {
           await importEvents(batch, trx)
         })
 
-        await syncLocations(req)
+        await syncLocations()
 
         logger.info(`Reindexed batch of ${batch.length} events into analytics.`)
 
@@ -585,6 +581,18 @@ export async function createServer() {
       auth: 'core',
       tags: ['api', 'events'],
       description: 'Serves custom events'
+    }
+  })
+
+  server.route({
+    method: 'GET',
+    path: '/config/integrations',
+    handler: declaredIntegrationsHandler,
+    options: {
+      auth: 'core',
+      tags: ['api', 'integration'],
+      description:
+        'Returns the integrations that this country configuration declares. Events makes a system client for each one.'
     }
   })
 
@@ -732,7 +740,7 @@ export async function createServer() {
   server.ext('onPostHandler', async (request, h) => {
     if (!env.ANALYTICS_DATABASE_URL) {
       logger.warn(
-        'Skipping reindex, no ANALYTICS_DATABASE_URL environment variable set.'
+        'Skipping analytics import, no ANALYTICS_DATABASE_URL environment variable set.'
       )
       return h.continue
     }
@@ -830,14 +838,30 @@ export async function createServer() {
         console.error(error)
         throw error
       }
+
+      // The dashboards need the locations, also before any reindex. The action
+      // does not wait for the sync. A failed sync does not fail the action, and
+      // the next action tries again.
+      startLocationSync()
     }
     return h.continue
   })
 
   let lastLocationSyncAt = 0
   const ONE_HOUR_MS = 60 * 60 * 1000
+  let runningLocationSync: Promise<void> | undefined
 
-  async function syncLocations(req: Hapi.Request<Hapi.ReqRefDefaults>) {
+  function startLocationSync() {
+    runningLocationSync ??= syncLocations()
+      .finally(() => {
+        runningLocationSync = undefined
+      })
+      .catch((error) => {
+        logger.error(error, 'Locations were not synced into analytics.')
+      })
+  }
+
+  async function syncLocations() {
     const now = Date.now()
     // Sync locations at most once per hour rather than every call
     if (now - lastLocationSyncAt > ONE_HOUR_MS) {
@@ -845,7 +869,9 @@ export async function createServer() {
       try {
         token = await getCoreApiToken()
       } catch (error) {
-        logger.warn(`Reindex: locations not synced. ${String(error)}`)
+        logger.warn(
+          `Locations were not synced into analytics. ${String(error)}`
+        )
         return
       }
       const url = new URL('events', GATEWAY_URL).toString()
@@ -857,7 +883,7 @@ export async function createServer() {
       await importAdministrativeAreas(administrativeAreas)
       await importLocations(locations)
       lastLocationSyncAt = now
-      logger.info('Reindex: locations synced into analytics.')
+      logger.info('Locations synced into analytics.')
     }
   }
 

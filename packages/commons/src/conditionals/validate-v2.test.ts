@@ -11,9 +11,15 @@
 import { ActionType } from '../events/ActionType'
 import { EventStatus } from '../events/EventStatus'
 import { getCurrentEventState } from '../events/state'
-import { generateEventDocument } from '../events/test.utils'
+import { generateEventDocument, generateUuid } from '../events/test.utils'
 import { tennisClubMembershipEvent } from '../fixtures'
-import { resolveEventState } from './validate-v2'
+import { TokenUserType } from '../users/authentication'
+import { buildClientFunctionContext } from './validate'
+import {
+  EventlessFormConditionalContext,
+  hasClientFunctionEvent,
+  resolveEventState
+} from './validate-v2'
 
 describe('resolveEventState', () => {
   const declaredDocument = generateEventDocument({
@@ -89,5 +95,28 @@ describe('resolveEventState', () => {
         eventConfig: tennisClubMembershipEvent
       }).status
     ).toBe(EventStatus.enum.DECLARED)
+  })
+})
+
+describe('the context of a form without an event', () => {
+  const eventlessContext: EventlessFormConditionalContext = {
+    user: { sub: generateUuid(), scope: [], userType: TokenUserType.enum.user },
+    leafAdminStructureLocationIds: [],
+    eventDocument: null
+  }
+
+  test('hasClientFunctionEvent returns false when eventDocument is null', () => {
+    expect(hasClientFunctionEvent(eventlessContext)).toBe(false)
+  })
+
+  test('buildClientFunctionContext gives no event, no flags and no status', () => {
+    const context = buildClientFunctionContext({
+      form: {},
+      conditionalContext: eventlessContext
+    })
+
+    expect(context.$event).toBeUndefined()
+    expect(context.$flags).toEqual([])
+    expect(context.$status).toBeUndefined()
   })
 })

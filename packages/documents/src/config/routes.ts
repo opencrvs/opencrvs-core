@@ -13,7 +13,6 @@ import {
   fileUploadHandler,
   fileExistsHandler
 } from '@documents/features/uploadDocument/handler'
-import { vsExportUploaderHandler } from '@documents/features/uploadVSExportFile/handler'
 import {
   createPreSignedUrl,
   createPresignedUrlsInBulk,
@@ -105,16 +104,6 @@ export const getRoutes = () => {
         payload: {
           parse: false
         }
-      }
-    },
-    // upload vs export
-    {
-      method: 'POST',
-      path: '/upload-vs-export',
-      handler: vsExportUploaderHandler,
-      options: {
-        auth: false,
-        tags: ['api']
       }
     },
     // delete a document
