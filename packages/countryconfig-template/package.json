@@ -73,7 +73,7 @@
     "@hapi/boom": "^9.1.1",
     "@hapi/hapi": "^20.0.1",
     "@hapi/inert": "^7.0.0",
-    "@opencrvs/toolkit": "2.2.0-rc.3de9f86",
+    "@opencrvs/toolkit": "2.2.0-beta",
     "@opentelemetry/auto-instrumentations-node": "^0.78.0",
     "@opentelemetry/resources": "^2.9.0",
     "@opentelemetry/sdk-node": "^0.220.0",

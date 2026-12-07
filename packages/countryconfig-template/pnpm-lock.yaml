@@ -39,8 +39,8 @@ importers:
         specifier: ^7.0.0
         version: 7.1.2
       '@opencrvs/toolkit':
-        specifier: 2.2.0-rc.3de9f86
-        version: 2.2.0-rc.3de9f86(@types/node@18.19.130)(typescript@7.0.2)
+        specifier: 2.2.0-beta
+        version: 2.2.0-beta(@types/node@18.19.130)(typescript@7.0.2)
       '@opentelemetry/auto-instrumentations-node':
         specifier: ^0.78.0
         version: 0.78.0(@opentelemetry/api@1.9.1)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.9.1))
@@ -1024,8 +1024,8 @@ packages:
   '@octokit/types@9.3.2':
     resolution: {integrity: sha512-D4iHGTdAnEEVsB8fl95m1hiz7D5YiRdQ9b/OEb3BYRVwbLsGHcRVPz+u+BgRLNk0Q0/4iZCBqDN96j2XNxfXrA==}
 
-  '@opencrvs/toolkit@2.2.0-rc.3de9f86':
-    resolution: {integrity: sha512-xnVyOHci7zQN2+c/COPpbM5Susiktwo0K+Yu4d4GZnfgOahMiHCrSPH44sPhck4StIQj65QmfjLuBXpMSkfyUw==}
+  '@opencrvs/toolkit@2.2.0-beta':
+    resolution: {integrity: sha512-Gl+GUeT3Gq3clzE0pQ2rviZy/CERnpqENcs7Zrsnzvn/Rg6o3Qd0iSx3098nIpYcvYhq5qmQvW0qXSnWdkDvEg==}
     hasBin: true
 
   '@opentelemetry/api-logs@0.220.0':
@@ -3562,9 +3562,6 @@ packages:
   lodash.camelcase@4.3.0:
     resolution: {integrity: sha512-TwuEnCnxbc3rAvhf/LbG7tJUDzhqXyFnv3dtzLOPgCG/hODL7WFnsbwktkD7yUV0RrreP/l1PALq/YSg6VvjlA==}
 
-  lodash.clonedeep@4.5.0:
-    resolution: {integrity: sha512-H5ZhCF25riFd9uB5UCkVKo61m3S/xZk1x4wA6yp/L3RFP6Z/eHH1ymQcGLo7J3GMPfm0V/7m1tryHuGVxpqEBQ==}
-
   lodash.includes@4.3.0:
     resolution: {integrity: sha512-W3Bx6mdkRTGtlJISOvVD/lbqjTlPPUDTMnlXZFnVwi9NKJ6tiAk6LVdlhZMm17VZisqhKcgzpO5Wz91PCt5b0w==}
 
@@ -4476,10 +4473,6 @@ packages:
   strip-json-comments@3.1.1:
     resolution: {integrity: sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig==}
     engines: {node: '>=8'}
-
-  superjson@1.9.0-0:
-    resolution: {integrity: sha512-JZHRiW+yFgzRSqf+iwKtycGqfpLnt9ct6Oa0D6/yqDt0rD+hQZMeMdk648M+oshlyv4VLpW82ZkiMdFlairdHA==}
-    engines: {node: '>=10'}
 
   supports-color@2.0.0:
     resolution: {integrity: sha512-KKNVtd6pCYgPIKU4cp2733HWYCpplQhddZLBUryaAHou723x+FRzQ5Df824Fj+IyyuiQTRoub4SnIFfIcrp70g==}
@@ -5605,7 +5598,7 @@ snapshots:
     dependencies:
       '@octokit/openapi-types': 18.1.1
 
-  '@opencrvs/toolkit@2.2.0-rc.3de9f86(@types/node@18.19.130)(typescript@7.0.2)':
+  '@opencrvs/toolkit@2.2.0-beta(@types/node@18.19.130)(typescript@7.0.2)':
     dependencies:
       '@hapi/boom': 10.0.1
       '@inquirer/prompts': 8.5.2(@types/node@18.19.130)
@@ -5628,7 +5621,6 @@ snapshots:
       prompts: 2.4.2
       qs: 6.15.2
       ssh2: 1.17.0
-      superjson: 1.9.0-0
       ts-morph: 27.0.2
       uuid: 9.0.1
       zod: 4.6.7
@@ -5636,7 +5628,6 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
       - encoding
-      - supports-color
       - typescript
 
   '@opentelemetry/api-logs@0.220.0':
@@ -8526,8 +8517,6 @@ snapshots:
 
   lodash.camelcase@4.3.0: {}
 
-  lodash.clonedeep@4.5.0: {}
-
   lodash.includes@4.3.0: {}
 
   lodash.isboolean@3.0.3: {}
@@ -9511,13 +9500,6 @@ snapshots:
   strip-eof@1.0.0: {}
 
   strip-json-comments@3.1.1: {}
-
-  superjson@1.9.0-0:
-    dependencies:
-      debug: 4.4.3
-      lodash.clonedeep: 4.5.0
-    transitivePeerDependencies:
-      - supports-color
 
   supports-color@2.0.0: {}
 
