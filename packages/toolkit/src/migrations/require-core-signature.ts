@@ -713,13 +713,9 @@ function handlerFunctions(route: ObjectLiteralExpression): Node[] {
   })
 }
 
-/**
- * The handlers in which the token is still there: the handlers of the routes
- * that users call. A handler that a route of core also uses is not in the set.
- */
-function handlersWithToken(sourceFile: SourceFile) {
-  const withToken = new Set<Node>()
-  const ofCore = new Set<Node>()
+function userRouteHandlers(sourceFile: SourceFile) {
+  const userHandlers = new Set<Node>()
+  const coreHandlers = new Set<Node>()
 
   for (const file of sourceFile.getProject().getSourceFiles()) {
     for (const route of file.getDescendantsOfKind(
@@ -731,24 +727,32 @@ function handlersWithToken(sourceFile: SourceFile) {
         continue
       }
 
-      const target = isSignedPath(routePath) ? ofCore : withToken
+      const target = isSignedPath(routePath) ? coreHandlers : userHandlers
       handlerFunctions(route).forEach((handler) => target.add(handler))
     }
   }
 
-  return new Set([...withToken].filter((handler) => !ofCore.has(handler)))
+  return new Set(
+    [...userHandlers].filter((handler) => !coreHandlers.has(handler))
+  )
 }
 
-/** The reads of the token outside of the handlers that still get a token. */
+/**
+ * Finds each place where the code reads the token of the request.
+ *
+ * Core sends no token, so after the change these reads get nothing. Requests
+ * from users still have a token, so the function skips the handlers of the
+ * routes that users call.
+ */
 function findTokenReads(sourceFile: SourceFile) {
-  const withToken = handlersWithToken(sourceFile)
+  const userHandlers = userRouteHandlers(sourceFile)
 
   return sourceFile
     .getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)
     .filter(
       (node) =>
         isTokenRead(node) &&
-        !node.getAncestors().some((ancestor) => withToken.has(ancestor))
+        !node.getAncestors().some((ancestor) => userHandlers.has(ancestor))
     )
 }
 
