@@ -36,7 +36,12 @@ export function getFilepathsFromActionDocument(
       .map((key) => metadata[key])
       .filter((value): value is DocumentPath => !!value)
 
-    const actionFilePaths = [...declarationValues, ...annotationValues].flatMap(
+    /*
+     * The annotation files, for example the informant's signature, and the action signatures
+     * come before the declaration documents. They are small, and the record shows them while
+     * the documents download.
+     */
+    const actionFilePaths = [...annotationValues, ...declarationValues].flatMap(
       (value) => {
         // Handle single file field & signatures
         const fileParsed = FileFieldValue.safeParse(value)
@@ -54,7 +59,7 @@ export function getFilepathsFromActionDocument(
       }
     )
 
-    return [...actionFilePaths, ...metadataSignatureFilepaths]
+    return [...metadataSignatureFilepaths, ...actionFilePaths]
   })
 
   return _.uniq(filepaths)

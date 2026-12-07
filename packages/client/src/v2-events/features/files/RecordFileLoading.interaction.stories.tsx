@@ -141,11 +141,19 @@ const workqueueHandlers = [
   )
 ]
 
-/** Serves the record's files, each after its delay in `delays`. */
+type FileDelays = Partial<Record<string, number | 'infinite'>>
+
+/**
+ * Serves the record's files, each after its delay in `delays`. With `inRequestOrder`,
+ * a file is served only after the files requested before it, like on one HTTP/2 connection.
+ */
 function fileHandlers(
   record: ReturnType<typeof recordWithFiles>,
-  delays: Partial<Record<string, number | 'infinite'>> = {}
+  delays: FileDelays = {},
+  { inRequestOrder = false } = {}
 ) {
+  let previousFile = Promise.resolve()
+
   return [
     tRPCMsw.event.files.presign.query(() => ({
       [record.document]: `http://localhost:3535/ocrvs/${record.document}`,
@@ -156,8 +164,14 @@ function fileHandlers(
       fileRequests.push(path)
 
       const fileDelay = delays[path]
-      if (fileDelay !== undefined) {
-        await delay(fileDelay)
+      const waitForFile = async () =>
+        fileDelay === undefined ? undefined : delay(fileDelay)
+
+      if (inRequestOrder) {
+        previousFile = previousFile.then(waitForFile)
+        await previousFile
+      } else {
+        await waitForFile()
       }
 
       return path.endsWith('.pdf')
@@ -174,7 +188,8 @@ function fileHandlers(
 
 function recordHandlers(
   record: ReturnType<typeof recordWithFiles>,
-  delays: Partial<Record<string, number | 'infinite'>> = {}
+  delays: FileDelays = {},
+  options: { inRequestOrder?: boolean } = {}
 ) {
   return {
     workqueues: workqueueHandlers,
@@ -202,7 +217,7 @@ function recordHandlers(
         })
       )
     ],
-    files: fileHandlers(record, delays)
+    files: fileHandlers(record, delays, options)
   }
 }
 
@@ -224,9 +239,11 @@ export const SignatureShowsWhileDocumentDownloads: StoryObj = {
       })
     },
     msw: {
-      handlers: recordHandlers(signatureRecord, {
-        [signatureRecord.document]: 'infinite'
-      })
+      handlers: recordHandlers(
+        signatureRecord,
+        { [signatureRecord.document]: 'infinite' },
+        { inRequestOrder: true }
+      )
     }
   },
   play: async ({ canvasElement, step }) => {
@@ -234,9 +251,7 @@ export const SignatureShowsWhileDocumentDownloads: StoryObj = {
 
     await step('Assigns the record', async () => {
       await assignRecord(canvasElement)
-      await waitFor(async () =>
-        expect(fileRequests).toContain(signatureRecord.document)
-      )
+      await waitFor(async () => expect(fileRequests).toHaveLength(2))
     })
 
     await step(

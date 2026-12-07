@@ -11,6 +11,7 @@
 
 import * as React from 'react'
 import { useIntl } from 'react-intl'
+import type { PDFDocumentLoadingTask, PDFWorker } from 'pdfjs-dist'
 import { DocumentPath } from '@opencrvs/commons/client'
 import {
   toFileUrl,
@@ -31,6 +32,19 @@ async function loadPdfJs() {
   return pdfjsLib
 }
 
+let pdfWorker: PDFWorker | undefined
+
+/**
+ * One worker reads all the PDFs. Without it, pdf.js starts a new worker for
+ * each PDF, and each worker stays in memory.
+ */
+function getPdfWorker(pdfjsLib: typeof import('pdfjs-dist')) {
+  if (!pdfWorker || pdfWorker.destroyed) {
+    pdfWorker = new pdfjsLib.PDFWorker()
+  }
+  return pdfWorker
+}
+
 const pdfLoadErrorMessage = {
   id: 'error.pdf',
   defaultMessage: 'Failed to load PDF',
@@ -46,20 +60,21 @@ export function usePreviewPdf(path: DocumentPath) {
   const pdfUrl = toFileUrl(path)
   const containerRef = React.useRef<HTMLDivElement>(null)
   const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState<string | null>(null)
+  const [failed, setFailed] = React.useState(false)
   const renderedRef = React.useRef(false)
   // Shared across the initial load and any retry, since both call loadPdf().
   const cancelledRef = React.useRef(false)
   const canvasesRef = React.useRef<HTMLCanvasElement[]>([])
+  const loadingTaskRef = React.useRef<PDFDocumentLoadingTask>()
 
   const loadPdf = React.useCallback(async () => {
     setLoading(true)
-    setError(null)
+    setFailed(false)
 
     await ensureFileCached(path)
     const res = await fetch(pdfUrl)
     if (!res.ok) {
-      setError(i18n.formatMessage(pdfLoadErrorMessage))
+      setFailed(true)
       setLoading(false)
       throw new Error(`Failed to fetch PDF: ${res.status} ${res.statusText}`)
     }
@@ -68,7 +83,7 @@ export function usePreviewPdf(path: DocumentPath) {
     const pdfjsLib = await loadPdfJs()
     if (!pdfjsLib) {
       {
-        setError(i18n.formatMessage(pdfLoadErrorMessage))
+        setFailed(true)
         setLoading(false)
         throw new Error(`Failed to load pdfjsLib`)
       }
@@ -78,10 +93,12 @@ export function usePreviewPdf(path: DocumentPath) {
      * programs with new Function, which the Content-Security-Policy would otherwise
      * have to permit. See #13246.
      */
-    const pdf = await pdfjsLib.getDocument({
+    loadingTaskRef.current = pdfjsLib.getDocument({
       data: arrayBuffer,
-      isEvalSupported: false
-    }).promise
+      isEvalSupported: false,
+      worker: getPdfWorker(pdfjsLib)
+    })
+    const pdf = await loadingTaskRef.current.promise
     if (cancelledRef.current) {
       return
     }
@@ -112,23 +129,29 @@ export function usePreviewPdf(path: DocumentPath) {
       container.appendChild(canvas)
       canvasesRef.current.push(canvas)
 
-      page.render({ canvasContext: context, viewport, canvas })
+      const rendering = page.render({
+        canvasContext: context,
+        viewport,
+        canvas
+      })
+      // Show the first page without waiting for the other pages.
+      if (pageNum === 1) {
+        await rendering.promise
+        setLoading(false)
+      }
     }
 
     setLoading(false)
-  }, [path, pdfUrl, i18n])
+  }, [path, pdfUrl])
 
-  const handleLoadError = React.useCallback(
-    (err: unknown) => {
-      if (!cancelledRef.current) {
-        // eslint-disable-next-line no-console
-        console.error(err)
-        setError(i18n.formatMessage(pdfLoadErrorMessage))
-        setLoading(false)
-      }
-    },
-    [i18n]
-  )
+  const handleLoadError = React.useCallback((err: unknown) => {
+    if (!cancelledRef.current) {
+      // eslint-disable-next-line no-console
+      console.error(err)
+      setFailed(true)
+      setLoading(false)
+    }
+  }, [])
 
   const runLoadPdf = React.useCallback(() => {
     cancelledRef.current = false
@@ -145,7 +168,7 @@ export function usePreviewPdf(path: DocumentPath) {
   const retry = React.useCallback(() => {
     cancelledRef.current = false
     setLoading(true)
-    setError(null)
+    setFailed(false)
     precacheFile(path).then(loadPdf).catch(handleLoadError)
   }, [path, loadPdf, handleLoadError])
 
@@ -159,8 +182,13 @@ export function usePreviewPdf(path: DocumentPath) {
 
     return () => {
       cancelledRef.current = true
+      // Removes the PDF from the worker and stops the rendering of its pages.
+      void loadingTaskRef.current?.destroy()
     }
   }, [runLoadPdf])
+
+  // The message is formatted here because a new intl object in loadPdf would cancel the load.
+  const error = failed ? i18n.formatMessage(pdfLoadErrorMessage) : null
 
   return { containerRef, loading, error, retry }
 }
