@@ -28,7 +28,7 @@ test('Basic UI check', async ({ browser }) => {
   await test.step('Verify UI', async () => {
     await login(page, CREDENTIALS.NATIONAL_SYSTEM_ADMIN)
     await page.getByRole('button', { name: 'Team' }).click()
-    await expect(page.locator('#content-name')).toHaveText('HQ Office')
+    await expect(page.locator('#header')).toHaveText('HQ Office')
   })
 
   await test.step('Verify Team Members Status', async () => {
@@ -97,7 +97,7 @@ test('User Account Actions', async ({ browser }) => {
     await page.getByRole('button', { name: 'HQ Office' }).click()
     await page.getByTestId('locationSearchInput').fill(TEST_OFFICE)
     await page.getByText(new RegExp(TEST_OFFICE)).click()
-    await expect(page.locator('#content-name')).toHaveText(TEST_OFFICE)
+    await expect(page.locator('#header')).toHaveText(TEST_OFFICE)
 
     const userRow = page.getByRole('row').filter({ hasText: fullName })
     await userRow.locator('nav[id$="-menu-dropdownMenu"]').click()

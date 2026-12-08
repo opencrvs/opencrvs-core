@@ -18,7 +18,7 @@ test('5. Team Page -1', async ({ page }) => {
     await test.step('5.1.0 Verify UI', async () => {
       await login(page, CREDENTIALS.PERFORMANCE_MANAGER)
       await page.getByRole('button', { name: 'Team' }).click()
-      await expect(page.locator('#content-name')).toHaveText('HQ Office')
+      await expect(page.locator('#header')).toHaveText('HQ Office')
     })
 
     const team = [
@@ -39,9 +39,7 @@ test('5. Team Page -1', async ({ page }) => {
       await page.getByRole('button', { name: /HQ Office/ }).click()
       await page.getByTestId('locationSearchInput').fill('Il')
       await page.getByText(/Ilanga District Office/).click()
-      await expect(page.locator('#content-name')).toHaveText(
-        'Ilanga District Office'
-      )
+      await expect(page.locator('#header')).toHaveText('Ilanga District Office')
 
       await expect(
         page.getByText('Ilanga, Sulaka', {

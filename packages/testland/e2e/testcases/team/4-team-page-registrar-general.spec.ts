@@ -18,7 +18,7 @@ test('4. Team Page -1', async ({ page }) => {
     await test.step('4.1.0 Verify UI', async () => {
       await login(page, CREDENTIALS.REGISTRAR_GENERAL)
       await page.getByRole('button', { name: 'Team' }).click()
-      await expect(page.locator('#content-name')).toHaveText('HQ Office')
+      await expect(page.locator('#header')).toHaveText('HQ Office')
     })
 
     const team = [

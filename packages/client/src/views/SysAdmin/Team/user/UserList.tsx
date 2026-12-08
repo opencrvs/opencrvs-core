@@ -98,13 +98,10 @@ const Loading = styled.div`
   }
 `
 
-const Header = styled.h1`
+const Header = styled.h2`
   color: ${({ theme }) => theme.colors.copy};
-  ${({ theme }) => theme.fonts.h2};
-  margin: 8px 0;
-  @media (min-width: ${({ theme }) => theme.grid.breakpoints.lg}px) {
-    display: none;
-  }
+  ${({ theme }) => theme.fonts.h3};
+  margin: 0;
 `
 
 const MobileActionBar = styled.div`
@@ -133,12 +130,12 @@ const MobileActionBar = styled.div`
 `
 
 const LocationInfo = styled.div`
-  padding: 8px 0px;
+  padding: 4px 0 8px;
 `
 
 const LocationInfoValue = styled.div`
   color: ${({ theme }) => theme.colors.supportingCopy};
-  ${({ theme }) => theme.fonts.reg18};
+  ${({ theme }) => theme.fonts.reg16};
 `
 
 const Value = styled.span`
@@ -794,11 +791,7 @@ function UserListComponent({ userDetails }: UserListProps) {
     <>
       {isOnline ? (
         <Content
-          title={
-            !isLoading && !error
-              ? resolveLocationName(searchedLocation, todayISO())
-              : intl.formatMessage(headerMessages.teamTitle)
-          }
+          title={intl.formatMessage(headerMessages.teamTitle)}
           size={ContentSize.NORMAL}
           topActionButtons={LocationButton(locationId)}
         >
@@ -815,10 +808,10 @@ function UserListComponent({ userDetails }: UserListProps) {
             </Loading>
           ) : searchResults ? (
             <>
+              <MobileActionBar>{LocationButton(locationId)}</MobileActionBar>
               <Header id="header">
                 {resolveLocationName(searchedLocation, todayISO())}
               </Header>
-              <MobileActionBar>{LocationButton(locationId)}</MobileActionBar>
               <LocationInfo>
                 {searchedLocation && (
                   <LocationInfoValue>
