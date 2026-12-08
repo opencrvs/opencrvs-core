@@ -4,7 +4,7 @@
   "version": "2.2.0",
   "main": "index.js",
   "engines": {
-    "node": "22.x.x"
+    "node": "26.x.x"
   },
   "scripts": {
     "start": "NODE_ENV=development tsx watch src/index.ts",

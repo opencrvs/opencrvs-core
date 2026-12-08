@@ -8,7 +8,7 @@
     "linux"
   ],
   "engines": {
-    "node": "22.x.x"
+    "node": "26.x.x"
   },
   "packageManager": "pnpm@10.34.9",
   "scripts": {
