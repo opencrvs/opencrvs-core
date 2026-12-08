@@ -10,14 +10,23 @@
  */
 
 import styled from 'styled-components'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { useIntl } from 'react-intl'
 import PanControls from '@opencrvs/components/lib/DocumentViewer/components/PanControls'
 import PanViewer from '@opencrvs/components/lib/DocumentViewer/components/PanViewer'
+import { Button } from '@opencrvs/components/lib/Button'
+import { Spinner } from '@opencrvs/components/lib/Spinner'
 import { DocumentPath } from '@opencrvs/commons/client'
 import { Option } from '@client/v2-events/utils'
-import { toFileUrl } from '@client/v2-events/cache'
+import {
+  precacheFile,
+  toFileUrl,
+  useIsDownloading
+} from '@client/v2-events/cache'
+import { buttonMessages, formMessages } from '@client/i18n/messages'
 import { Select } from './Select'
 import { SimplePdfPreview } from './FileInput/SimplePdfPreview'
+import { PreviewStatusBox } from './FileInput/PreviewStatusBox'
 
 /* Based on components/DocumentViewer.tsx */
 
@@ -52,6 +61,7 @@ const ViewerHeader = styled.div`
 `
 
 const ViewerImage = styled.div`
+  position: relative;
   display: flex;
   height: 700px;
   align-items: center;
@@ -71,6 +81,7 @@ export function DocumentViewer({
   options: Option<DocumentViewerOptionValue>[]
   children?: React.ReactNode
 }) {
+  const intl = useIntl()
   const [selectedOption, setSelectedOption] = useState<
     Option<DocumentViewerOptionValue> | undefined
   >(options[0])
@@ -80,6 +91,28 @@ export function DocumentViewer({
 
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
+  const [imageFailed, setImageFailed] = useState(false)
+  const [isRetrying, setIsRetrying] = useState(false)
+  const url = (selectedOption?.value.url || '') as DocumentPath
+  const isDownloading = useIsDownloading([url])
+
+  // DocumentViewer isn't remounted when switching documents, so clear a previous document's failure state before the new one loads.
+  // A download that completes also clears it, so that the image loads again.
+  useEffect(() => {
+    setImageFailed(false)
+  }, [url, isDownloading])
+
+  async function retry() {
+    setIsRetrying(true)
+    try {
+      await precacheFile(url)
+      setImageFailed(false)
+    } catch {
+      setImageFailed(true)
+    } finally {
+      setIsRetrying(false)
+    }
+  }
 
   const zoomIn = () => {
     setZoom((prev) => prev + 0.2)
@@ -99,17 +132,40 @@ export function DocumentViewer({
   }
 
   const renderDocument = () => {
-    const url = selectedOption?.value.url || ''
-
     if (url.toLowerCase().endsWith('.pdf')) {
-      return <SimplePdfPreview pdfUrl={toFileUrl(url as DocumentPath)} />
+      return <SimplePdfPreview path={url} />
+    }
+
+    if (isDownloading) {
+      return (
+        <PreviewStatusBox>
+          <Spinner id="document_downloading" size={32} />
+        </PreviewStatusBox>
+      )
+    }
+
+    if (imageFailed) {
+      return (
+        <PreviewStatusBox>
+          {intl.formatMessage(formMessages.imageLoadFailed)}
+          <Button
+            id="preview_retry"
+            loading={isRetrying}
+            type="secondary"
+            onClick={retry}
+          >
+            {intl.formatMessage(buttonMessages.retry)}
+          </Button>
+        </PreviewStatusBox>
+      )
     }
 
     return (
       <PanViewer
-        image={toFileUrl(url as DocumentPath)}
+        image={toFileUrl(url)}
         rotation={rotation}
         zoom={zoom}
+        onError={() => setImageFailed(true)}
       />
     )
   }

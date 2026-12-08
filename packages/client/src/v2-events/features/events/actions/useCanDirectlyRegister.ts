@@ -31,13 +31,27 @@ import { useEventConfiguration } from '../useEventConfiguration'
  */
 export function useCanDirectlyRegister(event: EventDocument) {
   const userDetails = useSelector(getUserDetails)
-  const validatorContext = useValidatorContext()
+  const validatorContext = useValidatorContext(event)
   const { eventConfiguration } = useEventConfiguration(event.type)
   const declaration = useEventFormData((state) => state.getFormValues())
   const { getAnnotation } = useActionAnnotation()
   const annotation = getAnnotation()
 
   if (!userDetails) {
+    return false
+  }
+
+  const currentEventIndex = getCurrentEventState(event, eventConfiguration)
+  const declareActionConfig = getActionConfig({
+    eventConfiguration,
+    actionType: ActionType.DECLARE
+  })
+
+  // If 'Declare' action conditions are not met, we should not allow the direct register
+  if (
+    !declareActionConfig ||
+    !isActionAvailable(declareActionConfig, currentEventIndex, validatorContext)
+  ) {
     return false
   }
 
@@ -74,9 +88,9 @@ export function useCanDirectlyRegister(event: EventDocument) {
     return false
   }
 
-  return isActionAvailable(
-    registerActionConfig,
-    eventIndexAfterDeclare,
-    validatorContext
-  )
+  // Evaluate against the would-be event, so `$event` conditionals on REGISTER see the pending DECLARE
+  return isActionAvailable(registerActionConfig, eventIndexAfterDeclare, {
+    ...validatorContext,
+    event: { document: eventAfterDeclare, state: eventIndexAfterDeclare }
+  })
 }

@@ -10,7 +10,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import { Button } from '@opencrvs/components/lib/Button'
-import { AvatarSmall } from '@client/components/Avatar'
+import { Avatar } from '@client/components/Avatar'
 import { constantsMessages } from '@client/i18n/messages'
 import { useOnlineStatus } from '@client/utils'
 import { Spinner } from '@opencrvs/components/lib/Spinner'
@@ -32,6 +32,8 @@ import {
 import { getUsersFullName } from '../utils'
 import { useAuthentication } from '@client/utils/userUtils'
 import { useEvents } from '../features/events/useEvents/useEvents'
+import { getEventFilepaths } from '../features/files/cache'
+import { useIsDownloading } from '../cache'
 import { useUsers } from '../hooks/useUsers'
 import { AssignModal } from './AssignModal'
 import { useResolveAssignmentActionConditionals } from '../features/workqueues/Actions/useActionConfigurationResolver'
@@ -93,6 +95,7 @@ export function DownloadButton({
   const { resolveConditionals } = useResolveAssignmentActionConditionals(event)
   const unassign = resolveConditionals(ActionType.UNASSIGN)
   const assign = resolveConditionals(ActionType.ASSIGN)
+  const read = resolveConditionals(ActionType.READ)
 
   const { getEvent, actions } = useEvents()
   const users = useUsers()
@@ -112,6 +115,14 @@ export function DownloadButton({
   const isAssignMutationFetching = actions.assignment.assign.isAssigning(
     event.id
   )
+  // The record is available offline only after its files are downloaded.
+  const isDownloadingFiles = useIsDownloading(
+    eventDocument.data ? getEventFilepaths(eventDocument.data) : []
+  )
+
+  if (!read.visible) {
+    return null
+  }
 
   if (!isOnline) {
     return (
@@ -131,7 +142,11 @@ export function DownloadButton({
     )
   }
 
-  if (eventDocument.isFetching || isAssignMutationFetching) {
+  if (
+    eventDocument.isFetching ||
+    isAssignMutationFetching ||
+    isDownloadingFiles
+  ) {
     return (
       <StatusIndicator
         className={className}
@@ -207,10 +222,11 @@ export function DownloadButton({
         {canAssign ? (
           <Download isFailed={isFailed} />
         ) : (
-          <AvatarSmall
+          <Avatar
             key={user?.avatar || 'default'}
-            avatar={user?.avatar || undefined}
             name={user && getUsersFullName(user.name)}
+            size="sm"
+            src={user?.avatar}
           />
         )}
       </DownloadAction>
