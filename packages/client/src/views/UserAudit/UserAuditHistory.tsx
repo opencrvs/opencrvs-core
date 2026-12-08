@@ -31,6 +31,7 @@ import { getUserAuditDescription } from '@client/views/SysAdmin/Team/utils'
 import { orderBy } from 'lodash'
 
 import subMonths from 'date-fns/subMonths'
+import endOfDay from 'date-fns/endOfDay'
 
 import format from '@client/utils/date-formatting'
 import { useTRPC } from '@client/v2-events/trpc'
@@ -160,7 +161,8 @@ function UserAuditHistoryComponent(props: Props) {
     trpc.user.audit.list.queryOptions({
       userId: props.userId,
       timeStart: state.timeStart.toISOString(),
-      timeEnd: state.timeEnd.toISOString(),
+      // The browser clock can be behind the server clock that stamps the entries
+      timeEnd: endOfDay(state.timeEnd).toISOString(),
       skip: (state.currentPageNumber - 1) * DEFAULT_LIST_SIZE,
       excludeOperations: OPERATIONS_TO_HIDE,
       count: DEFAULT_LIST_SIZE
