@@ -158,6 +158,15 @@ Core no longer sends a token with its requests to country config. It signs each 
 
 [#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
 
+#### Backup and restore jobs check the SSH host key of the backup server
+
+The backup and restore jobs of the `dependencies` chart used to accept any SSH host key. They now connect only to a backup server that presents a host key from the secret `backup-server-host-keys`, in the key `known_hosts`. Set another name with `backup.backup_server_keys_secret` and `restore.backup_server_keys_secret`, or per datastore with `server_keys_secret` in `postgres.backup`, `postgres.restore`, `rustfs.backup` and `rustfs.restore`.
+
+The secret must exist before the upgrade: a Postgres or RustFS pod with differential backup or restore does not start without it, and the dump jobs fail.
+
+- **Environments deployed with the GitHub workflows of the infrastructure repository:** upgrade the infrastructure repository first. `Deploy Dependencies` then creates the secret from `BACKUP_HOST` and `RESTORE_HOST`, and never changes it. When a backup server later presents another host key, the workflow fails and says how to continue.
+- **Other environments:** create the secret yourself, see [Backup Server Host Keys](charts/dependencies/README.md#c-backup-server-host-keys-backup-server-host-keys).
+
 ### Breaking changes
 
 #### Core's requests to country config are signed, and the service token is removed

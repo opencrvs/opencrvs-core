@@ -1,4 +1,6 @@
 {{ if and .Values.postgres.enabled (eq (include "postgres.backup_enabled" .) "true") }}
+{{- $global := .Values.backup }}
+{{- $local := .Values.postgres.backup }}
 {{- $run_as_cronjob := or .Values.backup.cronjob .Values.postgres.backup.cronjob }}
 {{ if eq .Values.postgres.backup.type "dump" }}
 ---
@@ -56,12 +58,12 @@ spec:
                 - name: BACKUP_USER
                   valueFrom:
                     secretKeyRef:
-                      name: {{ .Values.backup.backup_server_secret }}
+                      name: {{ default $global.backup_server_secret $local.server_secret }}
                       key: user
                 - name: BACKUP_HOST
-                  value: {{ default .Values.backup.host .Values.postgres.backup.host }}
+                  value: {{ default $global.host $local.host }}
                 - name: BACKUP_REMOTE_DIR
-                  value: {{ default .Values.backup.backup_server_dir .Values.postgres.backup.server_dir }}
+                  value: {{ default $global.backup_server_dir $local.server_dir }}
               {{- include "render-env-vars" (dict "service_name" "backup" "Values" .Values) | nindent 4 }}
               command: ["/scripts/backup.sh"]
               volumeMounts:
@@ -72,12 +74,7 @@ spec:
                   name: postgres-scripts
           volumes:
             - name: backup-ssh-key
-              secret:
-                secretName: {{ default .Values.backup.backup_server_secret .Values.postgres.backup.server_secret }}
-                defaultMode: 0400
-                items:
-                  - key: ssh_key
-                    path: ssh_key
+              {{- include "render-backup-ssh-credentials-volume" (dict "service_name" "postgres" "mode" "backup" "Values" .Values) | nindent 14 }}
             - name: postgres-scripts
               configMap:
                 name: postgres-scripts
