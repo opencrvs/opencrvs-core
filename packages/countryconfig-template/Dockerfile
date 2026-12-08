@@ -1,6 +1,9 @@
 FROM node:26.14.0-alpine AS deps
+# Node.js 25 and later do not ship Corepack, so install it with npm.
 # The pnpm version is pinned by the packageManager field in package.json
-RUN corepack enable pnpm
+RUN npm install -g corepack@0.37.0 && \
+    corepack enable pnpm && \
+    npm cache clean --force
 
 WORKDIR /usr/src/app
 ENV NPM_CONFIG_LOGLEVEL=warn
@@ -12,8 +15,11 @@ COPY package.json pnpm-lock.yaml .pnpmfile.cjs ./
 RUN pnpm install --frozen-lockfile
 
 FROM node:26.14.0-alpine AS runner
+# Node.js 25 and later do not ship Corepack, so install it with npm.
 # The pnpm version is pinned by the packageManager field in package.json
-RUN corepack enable pnpm
+RUN npm install -g corepack@0.37.0 && \
+    corepack enable pnpm && \
+    npm cache clean --force
 
 WORKDIR /usr/src/app
 ENV NPM_CONFIG_LOGLEVEL=warn
