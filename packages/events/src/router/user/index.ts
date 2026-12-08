@@ -333,6 +333,18 @@ const UserAuditListQuery = z.object({
   excludeOperations: z.array(z.string()).optional().default([])
 })
 
+function getUpdateAuditOperation(status: UpdateUserInput['status']) {
+  if (status === 'deactivated') {
+    return 'user.deactivate'
+  }
+
+  if (status === 'active') {
+    return 'user.reactivate'
+  }
+
+  return 'user.edit_user'
+}
+
 const auditRouter = router({
   list: userOnlyProcedure
     .input(UserAuditListQuery)
@@ -420,7 +432,7 @@ export const userRouter = router({
       const user = await updateUser(input, ctx.token)
 
       await writeAuditLog({
-        operation: 'user.edit_user',
+        operation: getUpdateAuditOperation(input.status),
         requestData: { subjectId: input.id },
         clientId: ctx.user.id,
         clientType: ctx.user.type
