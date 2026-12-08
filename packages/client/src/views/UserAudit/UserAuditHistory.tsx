@@ -62,6 +62,7 @@ import { useVersionedEventConfigurations } from '@client/v2-events/features/even
 import { useCountryToday } from '@client/v2-events/hooks/useCountryToday'
 
 const DEFAULT_LIST_SIZE = 10
+const POLL_INTERVAL = 20000
 
 const OPERATIONS_TO_HIDE = [
   'event.search',
@@ -158,15 +159,18 @@ function UserAuditHistoryComponent(props: Props) {
   const navigate = useNavigate()
   const trpc = useTRPC()
   const { data, isLoading, isError } = useQuery(
-    trpc.user.audit.list.queryOptions({
-      userId: props.userId,
-      timeStart: state.timeStart.toISOString(),
-      // The browser clock can be behind the server clock that stamps the entries
-      timeEnd: endOfDay(state.timeEnd).toISOString(),
-      skip: (state.currentPageNumber - 1) * DEFAULT_LIST_SIZE,
-      excludeOperations: OPERATIONS_TO_HIDE,
-      count: DEFAULT_LIST_SIZE
-    })
+    trpc.user.audit.list.queryOptions(
+      {
+        userId: props.userId,
+        timeStart: state.timeStart.toISOString(),
+        // The browser clock can be behind the server clock that stamps the entries
+        timeEnd: endOfDay(state.timeEnd).toISOString(),
+        skip: (state.currentPageNumber - 1) * DEFAULT_LIST_SIZE,
+        excludeOperations: OPERATIONS_TO_HIDE,
+        count: DEFAULT_LIST_SIZE
+      },
+      { refetchInterval: POLL_INTERVAL }
+    )
   )
 
   function setDateRangePickerValues(startDate: Date, endDate: Date) {

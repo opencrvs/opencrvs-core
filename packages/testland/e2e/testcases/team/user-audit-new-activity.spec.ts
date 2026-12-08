@@ -14,34 +14,38 @@ import { createClient } from '@opencrvs/toolkit/api'
 import { CLIENT_URL, CREDENTIALS, GATEWAY_HOST } from '@e2e/support/constants'
 import { getToken, login } from '@e2e/support/helpers'
 
-test('User audit history shows new activity when the browser clock is behind the server', async ({
+test('User audit history shows new activity without a reload', async ({
   page
 }) => {
   const officerToken = await getToken(CREDENTIALS.REGISTRATION_OFFICER)
   const officerId = JSON.parse(
     Buffer.from(officerToken.split('.')[1], 'base64').toString()
   ).sub
-  let trackingId = ''
+  const officer = createClient(
+    GATEWAY_HOST + '/events',
+    `Bearer ${officerToken}`
+  )
+  const history = page.locator('#user-audit-list')
 
-  await test.step('Officer creates a record', async () => {
-    const client = createClient(
-      GATEWAY_HOST + '/events',
-      `Bearer ${officerToken}`
-    )
-    const event = await client.event.create.mutate({
+  async function createEvent() {
+    const event = await officer.event.create.mutate({
       type: 'birth',
       transactionId: uuidv4()
     })
-    trackingId = event.trackingId
-  })
+    return event.trackingId
+  }
 
   await test.step("Admin opens the officer's user audit page with a clock one minute behind", async () => {
+    const trackingId = await createEvent()
     await page.clock.install({ time: Date.now() - 60_000 })
     await login(page, CREDENTIALS.NATIONAL_SYSTEM_ADMIN)
     await page.goto(`${CLIENT_URL}/settings/users/${officerId}/view`)
-    await expect(page.locator('#user-audit-list #row_0')).toBeVisible()
-    await expect(
-      page.locator('#user-audit-list').getByText(trackingId)
-    ).toBeVisible()
+    await expect(history.getByText(trackingId)).toBeVisible()
+  })
+
+  await test.step('Officer creates a record while the page is open', async () => {
+    const trackingId = await createEvent()
+    await page.clock.fastForward('00:20')
+    await expect(history.getByText(trackingId)).toBeVisible()
   })
 })
