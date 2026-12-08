@@ -30,7 +30,11 @@ import {
 import { messages } from '@client/i18n/messages/views/review'
 import { buttonMessages } from '@client/i18n/messages'
 import { useFileUpload } from '@client/v2-events/features/files/useFileUpload'
-import { cacheFile, toFileUrl, useIsDownloading } from '@client/v2-events/cache'
+import {
+  cacheFile,
+  toFileUrl,
+  useIsShownFileDownloading
+} from '@client/v2-events/cache'
 import { setLockBypass } from '@client/utils/lockBypass'
 import { useOnFileChange } from '../FileInput/useOnFileChange'
 import { SignatureCanvasModal } from './components/SignatureCanvasModal'
@@ -54,7 +58,7 @@ function SignatureImage({
   alt: string
   className?: string
 }) {
-  const isDownloading = useIsDownloading([path])
+  const isDownloading = useIsShownFileDownloading(path)
 
   if (isDownloading) {
     return <Spinner id={`${id}_downloading`} size={24} />

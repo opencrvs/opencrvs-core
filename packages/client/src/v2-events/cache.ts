@@ -9,7 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import {
   DocumentPath,
   FullDocumentPath,
@@ -93,6 +93,73 @@ export function useIsDownloading(paths: (DocumentPath | FullDocumentPath)[]) {
   return useSyncExternalStore(subscribeToDownloads, () =>
     paths.some((path) => pendingDownloads.has(fileKey(path)))
   )
+}
+
+/**
+ * The number of background downloads at the same time. Downloads share the
+ * bandwidth, so with more downloads each file takes longer.
+ */
+const MAX_BACKGROUND_DOWNLOADS = 2
+
+interface QueuedDownload {
+  key: string
+  run: () => Promise<void>
+}
+
+/** Downloads that wait to start, in the order of the requests. */
+const queuedDownloads: QueuedDownload[] = []
+let activeDownloads = 0
+
+/** The downloads with a higher priority by key, with the number of callers that prioritize each one. */
+const higherPriorities = new Map<string, number>()
+
+/** A download with a higher priority starts at once. The other downloads wait until fewer than MAX_BACKGROUND_DOWNLOADS run. */
+function startQueuedDownloads() {
+  const startQueuedDownload = (download: QueuedDownload) => {
+    queuedDownloads.splice(queuedDownloads.indexOf(download), 1)
+    activeDownloads++
+    void download.run().finally(() => {
+      activeDownloads--
+      startQueuedDownloads()
+    })
+  }
+
+  queuedDownloads
+    .filter(({ key }) => higherPriorities.has(key))
+    .forEach(startQueuedDownload)
+
+  while (
+    activeDownloads < MAX_BACKGROUND_DOWNLOADS &&
+    queuedDownloads.length > 0
+  ) {
+    startQueuedDownload(queuedDownloads[0])
+  }
+}
+
+/** Gives the download a higher priority, and returns a function that removes it. */
+function prioritize(key: string) {
+  higherPriorities.set(key, (higherPriorities.get(key) ?? 0) + 1)
+  startQueuedDownloads()
+
+  return () => {
+    const callers = (higherPriorities.get(key) ?? 1) - 1
+    if (callers > 0) {
+      higherPriorities.set(key, callers)
+    } else {
+      higherPriorities.delete(key)
+    }
+  }
+}
+
+/**
+ * Returns true while the file downloads. The file is on the screen, so it
+ * does not wait for the background downloads.
+ */
+export function useIsShownFileDownloading(
+  path: DocumentPath | FullDocumentPath
+) {
+  useEffect(() => prioritize(fileKey(path)), [path])
+  return useIsDownloading([path])
 }
 
 /**
@@ -280,49 +347,64 @@ export async function precacheFile(path: DocumentPath | FullDocumentPath) {
   }
 }
 
-/** Downloads one batch of files and tracks it in pendingDownloads until it completes. */
+/**
+ * Queues the downloads of the files, with one presign call. Each file stays in pendingDownloads
+ * until that file is cached, so a view that needs one file does not wait for the others.
+ */
 function startDownload(paths: string[], owner: FileOwner, cache: Cache) {
-  const cancelled = new Set<string>()
-
-  const promise = (async () => {
-    try {
-      const urls = await presignOwnerFiles(owner)
-      await cachePresigned(urls, paths, cache, (path) => cancelled.has(path))
-    } catch (error) {
+  const urls = presignOwnerFiles(owner).catch(
+    (error): Record<string, string> => {
       warnUnlessExpected(error)
-    } finally {
-      paths.forEach((path) => {
-        // A removal can let a newer download take this path.
-        if (pendingDownloads.get(fileKey(path))?.promise === promise) {
-          pendingDownloads.delete(fileKey(path))
-        }
-      })
-      notifyDownloadListeners()
+      return {}
     }
-  })()
-
-  paths.forEach((path) =>
-    pendingDownloads.set(fileKey(path), {
-      promise,
-      cancel: () => cancelled.add(path)
-    })
   )
+
+  paths.forEach((path) => {
+    const key = fileKey(path)
+    let cancelled = false
+
+    let finish!: () => void
+
+    const entry: PendingDownload = {
+      promise: new Promise<void>((resolve) => {
+        finish = resolve
+      }),
+      cancel: () => {
+        cancelled = true
+      }
+    }
+
+    queuedDownloads.push({
+      key,
+      run: async () => {
+        try {
+          if (!cancelled) {
+            await cachePresigned(await urls, [path], cache, () => cancelled)
+          }
+        } catch (error) {
+          warnUnlessExpected(error)
+        } finally {
+          // A removal can let a newer download take this path.
+          if (pendingDownloads.get(key) === entry) {
+            pendingDownloads.delete(key)
+            notifyDownloadListeners()
+          }
+          finish()
+        }
+      }
+    })
+
+    pendingDownloads.set(key, entry)
+  })
+
   notifyDownloadListeners()
+  startQueuedDownloads()
 }
 
-/**
- * Precaches the owner's files that are not cached already, signing them in
- * one call, and only when at least one is missing.
- * @see precacheFile for undiscriminated fetching and re-caching.
- */
-export async function precacheFiles(
+async function downloadMissingFiles(
   paths: (DocumentPath | FullDocumentPath)[],
   owner: FileOwner
 ) {
-  if (paths.length === 0) {
-    return
-  }
-
   const cache = await findFileCache()
 
   if (!cache) {
@@ -348,6 +430,33 @@ export async function precacheFiles(
       async (path) => pendingDownloads.get(fileKey(path))?.promise
     )
   )
+}
+
+/**
+ * Precaches the owner's files that are not cached already, signing them in
+ * one call, and only when at least one is missing.
+ * With `inBackground`, the files wait for the other background downloads.
+ * Without it, the caller needs the files now, and they start at once.
+ * @see precacheFile for undiscriminated fetching and re-caching.
+ */
+export async function precacheFiles(
+  paths: (DocumentPath | FullDocumentPath)[],
+  owner: FileOwner,
+  { inBackground = false } = {}
+) {
+  if (paths.length === 0) {
+    return
+  }
+
+  const releasePriorities = inBackground
+    ? []
+    : paths.map((path) => prioritize(fileKey(path)))
+
+  try {
+    await downloadMissingFiles(paths, owner)
+  } finally {
+    releasePriorities.forEach((release) => release())
+  }
 }
 
 /**
