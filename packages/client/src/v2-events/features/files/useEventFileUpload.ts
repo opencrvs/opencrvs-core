@@ -15,13 +15,11 @@ import {
   eventAttachmentPath,
   UUID
 } from '@opencrvs/commons/client'
-import { ensureFreshAccessToken } from '@client/utils/authUtils'
 import { cacheFile } from '@client/v2-events/cache'
 import { getCreatedEvent } from '@client/v2-events/features/events/useEvents/temporary-id'
 import { queryClient, trpcClient } from '@client/v2-events/trpc'
 import { isTemporaryId } from '@client/v2-events/utils'
 import { getPresignFields, getUploadPath, OnUpload, putFile } from './upload'
-import { uploadUserFile } from './useUserFileUpload'
 
 interface EventFileUpload {
   file: File
@@ -40,8 +38,6 @@ async function uploadEventFile({
   eventId,
   transactionId
 }: EventFileUpload): Promise<DocumentPath> {
-  await ensureFreshAccessToken()
-
   /*
    * Actions refer to the file with the canonical event id, so the file must be stored under it.
    * `getCreatedEvent` throws until the event is created on the server, and the upload is retried.
@@ -87,49 +83,6 @@ export function useEventFileUpload(eventId: UUID): OnUpload {
     await cacheFile({ url: path, file })
     mutate({ file, eventId, transactionId })
 
-    return path
+    return { path, originalFilename: file.name, type: file.type }
   }
 }
-
-/*
- * Earlier versions persisted uploads under the key `uploadFile` with the variables
- * `{ file, path, meta: { transactionId } }`. An upload that was queued offline before
- * the update is restored with those variables and continues here.
- * Remove this when no client can have such an upload queued.
- */
-queryClient.setMutationDefaults(['uploadFile'], {
-  retry: true,
-  retryDelay: 5000,
-  mutationFn: async ({
-    file,
-    path,
-    meta
-  }: {
-    file: File
-    path: string
-    meta: { transactionId: string }
-  }) => {
-    const [kind, ownerId] = path.split('/')
-
-    if (kind === 'events') {
-      return uploadEventFile({
-        file,
-        eventId: isTemporaryId(ownerId)
-          ? getCreatedEvent(ownerId).id
-          : UUID.parse(ownerId),
-        transactionId: meta.transactionId
-      })
-    }
-
-    if (kind === 'users') {
-      return uploadUserFile({
-        file,
-        userId: UUID.parse(ownerId),
-        transactionId: meta.transactionId
-      })
-    }
-
-    throw new Error(`Cannot upload a file to ${path}`)
-  },
-  meta: { ignoreOutbox: true }
-})

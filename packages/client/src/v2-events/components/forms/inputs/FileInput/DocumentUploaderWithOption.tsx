@@ -144,17 +144,15 @@ function DocumentUploaderWithOption({
         }
         setFilesBeingProcessed((prev) => [...prev, { label: selectedOption }])
 
-        const uploadedFile = {
-          path: await onUpload(processedFile),
-          originalFilename: processedFile.name,
-          type: processedFile.type,
+        const cachedFile = {
+          ...(await onUpload(processedFile)),
           option: selectedOption
         }
 
         setFilesBeingProcessed((prev) =>
           prev.filter(({ label }) => label !== selectedOption)
         )
-        onChange(getUpdatedFiles(files, uploadedFile))
+        onChange(getUpdatedFiles(files, cachedFile))
         setSelectedOption(undefined)
       } else {
         setUnselectedOptionError(documentTypeRequiredErrorMessage)

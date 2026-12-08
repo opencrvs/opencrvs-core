@@ -42,7 +42,7 @@ const storybookEventId = UUID.parse('9e1d2f48-3b4a-4c5d-8e6f-7a8b9c0d1e2f')
 
 /**
  * Stores a file that a story attaches. Like the real upload, it caches the file
- * and gives its path at once, but it does not send the file anywhere.
+ * and gives the field value at once, but it does not send the file anywhere.
  */
 export const storybookUpload: OnUpload = async (file) => {
   const path = getUploadPath(
@@ -52,7 +52,7 @@ export const storybookUpload: OnUpload = async (file) => {
   )
   await cacheFile({ url: path, file })
 
-  return path
+  return { path, originalFilename: file.name, type: file.type }
 }
 
 export const tennisClubMembershipEventIndex: EventIndex = {

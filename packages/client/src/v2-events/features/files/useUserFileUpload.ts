@@ -15,7 +15,6 @@ import {
   userAttachmentPath,
   UUID
 } from '@opencrvs/commons/client'
-import { ensureFreshAccessToken } from '@client/utils/authUtils'
 import { cacheFile } from '@client/v2-events/cache'
 import { queryClient, trpcClient } from '@client/v2-events/trpc'
 import { getPresignFields, getUploadPath, OnUpload, putFile } from './upload'
@@ -31,13 +30,11 @@ interface UserFileUpload {
  * store. The events service checks that the user may upload files for the
  * user, so the URL is requested again on each retry.
  */
-export async function uploadUserFile({
+async function uploadUserFile({
   file,
   userId,
   transactionId
 }: UserFileUpload): Promise<DocumentPath> {
-  await ensureFreshAccessToken()
-
   const upload = await trpcClient.user.files.createUploadUrl.mutate({
     ...getPresignFields(file, transactionId),
     userId
@@ -61,7 +58,7 @@ queryClient.setMutationDefaults(USER_FILE_UPLOAD_MUTATION_KEY, {
 /** Gives the functions that store the files of a user, e.g. their avatar or their signature. */
 export function useUserFileUpload(userId: UUID): {
   onUpload: OnUpload
-  /** Resolves with the path of the file when the object store has the file. */
+  /** Waits until the file is stored, then gives its path. onUpload gives the path at once and stores the file later. */
   uploadAndWait: (file: File) => Promise<DocumentPath>
 } {
   const { mutate, mutateAsync } = useMutation<
@@ -84,7 +81,7 @@ export function useUserFileUpload(userId: UUID): {
       await cacheFile({ url: path, file })
       mutate({ file, userId, transactionId })
 
-      return path
+      return { path, originalFilename: file.name, type: file.type }
     },
     uploadAndWait: async (file) =>
       mutateAsync({ file, userId, transactionId: uuid() })

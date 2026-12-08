@@ -95,13 +95,9 @@ function FileInput({
       type: processedFile.type
     })
 
-    const uploadedFile = {
-      path: await onUpload(processedFile),
-      originalFilename: processedFile.name,
-      type: processedFile.type
-    }
-    setFile(uploadedFile)
-    onChange(uploadedFile)
+    const cachedFile = await onUpload(processedFile)
+    setFile(cachedFile)
+    onChange(cachedFile)
   }
 
   return (

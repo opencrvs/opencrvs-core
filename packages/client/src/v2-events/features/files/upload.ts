@@ -8,14 +8,18 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { AttachmentPath, DocumentPath } from '@opencrvs/commons/client'
+import {
+  AttachmentPath,
+  DocumentPath,
+  FileFieldValue
+} from '@opencrvs/commons/client'
 
 /**
- * Stores a file that a user selected in a form. Resolves with the path of the
- * file as soon as the file is in the local cache. The upload continues in the
+ * Stores a file that a user selected in a form. Resolves with the value of the
+ * file field as soon as the file is in the local cache. The upload continues in the
  * background, so the form can refer to the file while the user is offline.
  */
-export type OnUpload = (file: File) => Promise<DocumentPath>
+export type OnUpload = (file: File) => Promise<FileFieldValue>
 
 function getExtension(file: File) {
   return file.name.split('.').pop() ?? ''

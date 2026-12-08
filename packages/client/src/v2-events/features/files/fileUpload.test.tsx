@@ -95,7 +95,7 @@ function wrapper({ children }: PropsWithChildren) {
 const file = new File(['test'], 'photo.jpg', { type: 'image/jpeg' })
 
 describe('useEventFileUpload', () => {
-  test('gives the path at once and uploads to the canonical event path once the event has been created', async () => {
+  test('gives the field value at once and uploads to the canonical event path once the event has been created', async () => {
     const event = generateEventDocument({
       configuration: tennisClubMembershipEvent,
       actions: [{ type: ActionType.CREATE }]
@@ -115,12 +115,16 @@ describe('useEventFileUpload', () => {
     })
 
     // The form keeps the temporary path. It is resolved when the action is sent.
-    const path = await result.current(file)
+    const { path, originalFilename, type } = await result.current(file)
     const transactionId = path.split('/')[2]
 
     expect(path).toMatch(
       new RegExp(`^events/${temporaryId}/[0-9a-f-]{36}\\.jpg$`)
     )
+    expect({ originalFilename, type }).toEqual({
+      originalFilename: 'photo.jpg',
+      type: 'image/jpeg'
+    })
     await waitFor(() =>
       expect(uploadedPaths).toEqual([`events/${event.id}/${transactionId}`])
     )
@@ -144,30 +148,17 @@ describe('useEventFileUpload', () => {
 
     expect(uploadedPaths).toEqual([])
   })
-
-  test('continues an upload that an earlier version queued', async () => {
-    const eventId = getUUID()
-    const transactionId = getUUID()
-
-    await queryClient
-      .getMutationCache()
-      .build(queryClient, { mutationKey: ['uploadFile'] })
-      .execute({ file, path: `events/${eventId}/`, meta: { transactionId } })
-
-    expect(uploadedPaths).toEqual([`events/${eventId}/${transactionId}.jpg`])
-    expect(storedFiles).toHaveLength(1)
-  })
 })
 
 describe('useUserFileUpload', () => {
-  test('onUpload gives the path at once and sends the file in the background', async () => {
+  test('onUpload gives the field value at once and sends the file in the background', async () => {
     const userId = getUUID()
 
     const { result } = renderHook(() => useUserFileUpload(userId), {
       wrapper
     })
 
-    const path = await result.current.onUpload(file)
+    const { path } = await result.current.onUpload(file)
 
     expect(path).toMatch(new RegExp(`^users/${userId}/[0-9a-f-]{36}\\.jpg$`))
     await waitFor(() => expect(uploadedPaths).toEqual([path]))

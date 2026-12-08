@@ -119,13 +119,9 @@ function SignatureFieldInput({
       return
     }
 
-    const uploadedSignature = {
-      path: await onUpload(newFile),
-      originalFilename: newFile.name,
-      type: newFile.type
-    }
-    setSignature(uploadedSignature)
-    onChange(uploadedSignature)
+    const cachedSignature = await onUpload(newFile)
+    setSignature(cachedSignature)
+    onChange(cachedSignature)
   }
 
   const { error: onUploadError, handleFileChange } = useOnFileChange({
