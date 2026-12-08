@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.0
+
+### Breaking changes
+
+#### Node.js 26 is required
+
+Core now uses Node.js 26.14.0. This applies to every core image and to CI. Node.js 22 support ends on 30 April 2027. Node.js 26 is the Active LTS version and has support until 30 April 2029.
+
+To update your local development environment:
+
+1. Run `nvm install` in the repository root. This installs the version in `.nvmrc`.
+2. Run `npm install -g corepack && corepack enable pnpm`. Node.js 25 and later do not include Corepack.
+3. Run `pnpm install`.
+
+[#14656](https://github.com/opencrvs/opencrvs-core/issues/14656)
+
 ## 2.2.0 Release Candidate
 
 ### Upgrade guidance
