@@ -88,7 +88,7 @@
     "@types/jwt-decode": "^2.2.1",
     "@types/lodash": "^4.14.117",
     "@types/luxon": "^3.7.1",
-    "@types/node": "^20.12.7",
+    "@types/node": "^26.6.11",
     "@types/node-fetch": "^2.6.2",
     "@types/nodemailer": "^6.4.14",
     "@types/qrcode": "^1.5.6",
