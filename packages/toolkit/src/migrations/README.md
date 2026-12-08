@@ -9,7 +9,7 @@ Run from inside a country config checkout:
 opencrvs upgrade [--docker-swarm | --remove-infrastructure]
 ```
 
-Related documentation: https://documentation.opencrvs.org/technical/guides/version-upgrades
+Related documentation: https://documentation.opencrvs.org/v2.1/technical/guides/version-upgrades
 
 ## Translations are already handled
 
