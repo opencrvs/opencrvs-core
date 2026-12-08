@@ -12,9 +12,11 @@ name: Claude PR review
 # stricter review. .github/scripts/claude-review/risk.md has the rules. Claude
 # returns the level as structured output, and a later step adds the label
 # "risk: <level>" to the PR. A new review with "@claude review" updates the
-# label. Claude also picks the reviewers (1, or 2 for a high risk), and the
-# "request-reviewers" job asks them for a review and posts their GitHub handles
-# in Slack. People get a Slack alert when they add their handle as a keyword.
+# label. For a PR from the OpenCRVS Factory App, Claude also picks the
+# reviewers (1, or 2 for a high risk), and the "request-reviewers" job asks them
+# for a review and posts their GitHub handles in Slack. For other PRs, the
+# author chooses the reviewers. People get a Slack alert when they add their
+# handle as a keyword.
 
 on:
   pull_request:
@@ -54,6 +56,8 @@ jobs:
       id-token: write
     env:
       PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+      # On an issue_comment event, the issue is the PR and its user is the PR author.
+      PR_AUTHOR: ${{ github.event.pull_request.user.login || github.event.issue.user.login }}
     concurrency:
       group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
       cancel-in-progress: false
@@ -111,6 +115,7 @@ jobs:
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ env.PR_NUMBER }}
+            PR AUTHOR: ${{ env.PR_AUTHOR }}
 
             Review this pull request. The PR head is checked out.
 
@@ -184,13 +189,14 @@ jobs:
             If earlier review comments exist (check `gh pr view --comments`),
             don't repeat points already made. Only post GitHub comments.
 
-            Then choose the reviewers for a person to review the PR:
+            Then choose the reviewers for a person to review the PR. Do this only
+            when the PR author is opencrvs-factory[bot]. For any other author,
+            return an empty list of reviewers and do not use the rules below.
             - Choose 1 reviewer. If the risk is high, choose 2.
             - Choose only from: ${{ env.REVIEWERS }}
             - Add ${{ env.INFRA_REVIEWER }} to the list only if the diff changes
               infrastructure (charts/, infrastructure/, .github/, a Dockerfile or a
               docker-compose file).
-            - Never choose the PR author.
             - Prefer people that GitHub suggests. They are in
               .claude-review/suggested-reviewers.txt.
             - Do not give too much work to one person. For each candidate, count the
@@ -257,9 +263,13 @@ jobs:
 
   # This job does not check out the code of the PR. Claude chose the reviewers,
   # so the job checks each name against the list before it asks for a review.
+  # The job runs only for a PR from the OpenCRVS Factory App. The factory bot is
+  # not on the list, so the job cannot choose the PR author.
   request-reviewers:
     needs: review
-    if: needs.review.outputs.reviewers != '' && needs.review.outputs.reviewers != '[]'
+    if: |
+      (github.event.pull_request.user.login || github.event.issue.user.login) == 'opencrvs-factory[bot]' &&
+      needs.review.outputs.reviewers != '' && needs.review.outputs.reviewers != '[]'
     runs-on: ubuntu-26.04
     permissions:
       pull-requests: write
@@ -274,7 +284,6 @@ jobs:
         id: check
         run: |
           allowed="$REVIEWERS $INFRA_REVIEWER"
-          author=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq '.user.login')
           # 1 reviewer, or 2 for a high risk. The job enforces the number.
           max=1; [ "$RISK" = high ] && max=2
           picked=()
@@ -283,7 +292,7 @@ jobs:
             for name in $allowed; do
               if [ "${login,,}" = "${name,,}" ]; then ok=1; fi
             done
-            if [ -n "$ok" ] && [ "${login,,}" != "${author,,}" ]; then
+            if [ -n "$ok" ]; then
               picked+=("$login")
             else
               echo "::warning::Ignoring $login"

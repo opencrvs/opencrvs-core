@@ -4,6 +4,7 @@ birth.search.criteria.label.prefix.child,Child prefix,Child's,De l'enfant
 birth.search.criteria.label.prefix.father,Father prefix,Father's,Du père
 birth.search.criteria.label.prefix.informant,Informant prefix,Informant's,Du déclarant
 birth.search.criteria.label.prefix.mother,Mother prefix,Mother's,De la mère
+birth.search.field.father.name,Label of the father name search input,Father's name,Nom du père
 certificates.birth.certificate,Birth Certificate,Birth Certificate,Acte de naissance
 certificates.birth.certificate.copy,Birth Certificate Certified Copy,Birth Certificate Certified Copy,Copie certifiée conforme de l'acte de naissance
 certificates.birth.printedCertificateCount,Number of copies printed of this birth certificate,Printed copies: {copiesPrintedForTemplate},Exemplaires imprimés : {copiesPrintedForTemplate}
