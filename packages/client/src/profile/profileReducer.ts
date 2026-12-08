@@ -128,7 +128,16 @@ export const profileReducer: LoopReducer<
             }
             // mints + stores an access token from the refresh token
             // (no-op if a fresh access token already exists)
-            await ensureFreshAccessToken()
+            try {
+              await ensureFreshAccessToken()
+            } catch (error) {
+              // fetch() throws a TypeError when it cannot reach auth, for
+              // example offline. Keep the stored session so that the app works
+              // offline. The next request online refreshes the token.
+              if (!(error instanceof TypeError) || !getToken()) {
+                throw error
+              }
+            }
             return getToken()
           },
           {
