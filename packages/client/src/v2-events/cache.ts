@@ -110,10 +110,10 @@ interface QueuedDownload {
 const queuedDownloads: QueuedDownload[] = []
 let activeDownloads = 0
 
-/** The files that the screen shows or that a caller waits for, with the number of users of each file. */
-const neededFiles = new Map<string, number>()
+/** The downloads with a higher priority by key, with the number of callers that prioritize each one. */
+const higherPriorities = new Map<string, number>()
 
-/** A needed file starts at once. The other files wait until fewer than MAX_BACKGROUND_DOWNLOADS download. */
+/** A download with a higher priority starts at once. The other downloads wait until fewer than MAX_BACKGROUND_DOWNLOADS run. */
 function startQueuedDownloads() {
   const startQueuedDownload = (download: QueuedDownload) => {
     queuedDownloads.splice(queuedDownloads.indexOf(download), 1)
@@ -125,7 +125,7 @@ function startQueuedDownloads() {
   }
 
   queuedDownloads
-    .filter(({ key }) => neededFiles.has(key))
+    .filter(({ key }) => higherPriorities.has(key))
     .forEach(startQueuedDownload)
 
   while (
@@ -136,18 +136,17 @@ function startQueuedDownloads() {
   }
 }
 
-/** Marks the file as needed, and returns a function that removes the mark. */
-function needFile(path: string) {
-  const key = fileKey(path)
-  neededFiles.set(key, (neededFiles.get(key) ?? 0) + 1)
+/** Gives the download a higher priority, and returns a function that removes it. */
+function prioritize(key: string) {
+  higherPriorities.set(key, (higherPriorities.get(key) ?? 0) + 1)
   startQueuedDownloads()
 
   return () => {
-    const users = (neededFiles.get(key) ?? 1) - 1
-    if (users > 0) {
-      neededFiles.set(key, users)
+    const callers = (higherPriorities.get(key) ?? 1) - 1
+    if (callers > 0) {
+      higherPriorities.set(key, callers)
     } else {
-      neededFiles.delete(key)
+      higherPriorities.delete(key)
     }
   }
 }
@@ -159,7 +158,7 @@ function needFile(path: string) {
 export function useIsShownFileDownloading(
   path: DocumentPath | FullDocumentPath
 ) {
-  useEffect(() => needFile(path), [path])
+  useEffect(() => prioritize(fileKey(path)), [path])
   return useIsDownloading([path])
 }
 
@@ -449,12 +448,14 @@ export async function precacheFiles(
     return
   }
 
-  const releaseFiles = inBackground ? [] : paths.map(needFile)
+  const releasePriorities = inBackground
+    ? []
+    : paths.map((path) => prioritize(fileKey(path)))
 
   try {
     await downloadMissingFiles(paths, owner)
   } finally {
-    releaseFiles.forEach((release) => release())
+    releasePriorities.forEach((release) => release())
   }
 }
 
