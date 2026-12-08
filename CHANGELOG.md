@@ -170,10 +170,12 @@ See [Upgrade guidance](#core-signs-its-requests-to-country-config-migrate-your-c
 - Core also signs the batches of records that it sends to `POST /reindex` on country config, and sends no token with them. `opencrvs upgrade` sets `auth: 'core'` on the `/reindex` route.
 
 [#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
+
 #### The Elasticsearch reindex runs as a job in the events image
 
 The reindex now runs in its own process with the same environment and secrets as the events service. It needs no token. It gets the event configurations from country config, and it sends each batch of records to `POST /reindex` on country config for the analytics database. Core signs both requests [#14242](https://github.com/opencrvs/opencrvs-core/issues/14242):
 
+- **Country config:** country config also writes the locations to the analytics database after an action, at most once each hour. The sync runs in the background, so the action does not wait for it. Before, only `POST /reindex` wrote them, so a new environment had an empty Location filter on the dashboards. If your country config is a copy of the template, copy `startLocationSync()`, `syncLocations()` and their state from `src/index.ts`, and call `startLocationSync()` from the action confirmation hook.
 - **Kubernetes:** the `elasticsearch-reindex` Helm hook and the `on-db-restore-cronjob` run `pnpm reindex:prod` in the `ocrvs-events` image. They do not use the `ocrvs-utilities` image or `assets/elasticsearch/reindex.sh` any more. The hook runs when `elasticsearch.reindex_enabled` is `true`. If the reindex fails, the hook fails.
 - **Local development:** `pnpm reindex` runs the reindex in-process.
 - Only one reindex can run at a time. A second reindex exits with an error and does not change the indices.
@@ -488,6 +490,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 
 ### Bug fixes
 
+- The init container of Kibana now creates the users `kibana_system`, `beats_system` and `apm_system` on an Elasticsearch cluster that ECK manages. [#14585](https://github.com/opencrvs/opencrvs-core/pull/14585)
 - The loading screens of the client now show the country logo from `COUNTRY_LOGO` in the application config. Before, they always showed the OpenCRVS logo. The client gets the logo from the `/content/country-logo` endpoint of the country config. [#14180](https://github.com/opencrvs/opencrvs-core/issues/14180)
 - Keep a 24px gutter beside a `Content` card at every width, so the workqueue and other card pages no longer sit flush against the side navigation and the browser window on screens narrower than the card's maximum [#13391](https://github.com/opencrvs/opencrvs-core/issues/13391)
 - Show images from the declaration and from the print form on the certificate preview. Files from `FILE` and `FILE_WITH_OPTIONS` fields reached the certificate as relative paths, so the browser did not find them in its cache and showed a broken image [#14187](https://github.com/opencrvs/opencrvs-core/issues/14187)
@@ -512,7 +515,6 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - The utilities image now includes `minio-client` and GNU `coreutils`. The S3 backup and restore jobs of the dependencies chart installed them with `apk` on every run, which fails without access to a package repository. [#14293](https://github.com/opencrvs/opencrvs-core/pull/14293)
 - Fix monitoring alerts that never fired or were never delivered: "Successful SSH login", backup and restore errors, and service errors. After upgrading, restart the `filebeat` DaemonSet and the `elastalert` Deployment. [#14343](https://github.com/opencrvs/opencrvs-core/pull/14343)
 - Fix ElastAlert notifications being blocked by the default-deny egress network policy. [#14343](https://github.com/opencrvs/opencrvs-core/pull/14343)
-
 
 ### Improvements
 
