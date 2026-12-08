@@ -95,6 +95,9 @@ export default defineConfig(({ mode }) => {
     ],
     test: {
       environment: 'jsdom',
+      // Node.js 25+ defines its own global localStorage. Vitest then keeps it
+      // instead of the jsdom localStorage. Turn off the Node.js version.
+      execArgv: ['--no-webstorage'],
       setupFiles: './src/setupTests.ts',
       testTimeout: 60000,
       hookTimeout: 60000,
