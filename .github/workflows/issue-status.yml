@@ -1,0 +1,70 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# OpenCRVS is also distributed under the terms of the Civil Registration
+# & Healthcare Disclaimer located at http://opencrvs.org/license.
+#
+# Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
+name: Issue status from pull requests
+
+# Moves the issues that a pull request closes forward on the "OpenCRVS Core"
+# project:
+# - When the pull request opens or is ready for review: "In Code Review".
+# - When the pull request merges: "Ready for release".
+# An issue that is already at a later status, such as "Ready for QA", does not
+# move back. .github/scripts/issue-status/set-issue-status.mjs has the rules.
+# The Factory build agent sets "In Development" when it starts the work. People
+# set the other statuses.
+#
+# A pull request closes an issue with a keyword in its description, such as
+# "Closes #123", or with a link in the Development section of its sidebar.
+# GitHub reads the keywords only in pull requests to the default branch.
+#
+# The GITHUB_TOKEN cannot change an organization project, so the job uses the
+# secret PROJECT_STATUS_TOKEN. Give that token read and write access to the
+# projects of the organization, and nothing more. Without the secret, the job
+# changes nothing.
+
+on:
+  # With pull_request_target, the job gets the secret also for a pull request
+  # from a fork. The job does not run code from the pull request. It checks
+  # out only the script, from the base of the pull request.
+  pull_request_target:
+    # "edited": the author can add a closing keyword after the pull request
+    # opens.
+    types: [opened, reopened, ready_for_review, edited, closed]
+
+permissions:
+  contents: read
+
+jobs:
+  set-status:
+    if: |
+      (github.event.action == 'closed' && github.event.pull_request.merged == true) ||
+      (github.event.action != 'closed' &&
+        github.event.pull_request.state == 'open' &&
+        github.event.pull_request.draft == false)
+    runs-on: ubuntu-26.04
+    # The runs for one pull request do not run at the same time.
+    concurrency:
+      group: issue-status-${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts/issue-status
+          persist-credentials: false
+
+      - name: Set the status of the issues that the pull request closes
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_STATUS_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          STATUS: ${{ github.event.action == 'closed' && 'Ready for release' || 'In Code Review' }}
+          PROJECT_OWNER: opencrvs
+          PROJECT_NUMBER: 4
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::The secret PROJECT_STATUS_TOKEN is not set, so the issue status does not change."
+            exit 0
+          fi
+          node .github/scripts/issue-status/set-issue-status.mjs "$PR_NUMBER" "$STATUS"
