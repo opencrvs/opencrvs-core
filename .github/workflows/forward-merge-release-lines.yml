@@ -137,10 +137,9 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           pr_branch=$(jq -r .pr_branch <<< "$HOP")
-          files=$(jq -r '.conflicts | map("`\(.)`") | join(", ")' <<< "$HOP")
           pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$pr_branch" --base "$TARGET_BRANCH" \
             --json number,url --jq '.[] | "<\(.url)|#\(.number)>"')
-          text=":warning: The forward merge of \`$SOURCE_BRANCH\` into \`$TARGET_BRANCH\` ${pr:+($pr) }has conflicts in $files."
+          text=":warning: The forward merge of \`$SOURCE_BRANCH\` into \`$TARGET_BRANCH\` ${pr:+($pr) }has conflicts."
           text+=" <$RUN_URL|Approve *Resolve conflicts*> to let Claude resolve them."
           if [ -n "$REVIEWERS" ]; then text+=" Reviewers: ${REVIEWERS//,/, }."; fi
           jq -n --arg channel "$SLACK_CHANNEL" --arg text "$text" \
