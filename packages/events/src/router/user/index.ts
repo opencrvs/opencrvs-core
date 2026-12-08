@@ -28,13 +28,15 @@ import {
   UpdateUserInput,
   CreateUserInputInternal,
   UserOrSystemSummaryWithStatus,
-  parseDocumentPath
+  parseDocumentPath,
+  userAttachmentPath
 } from '@opencrvs/commons'
 import {
   canAccessUserWithScopes,
   canCreateUserWithScopes,
   canSearchUsers,
   canUpdateUser,
+  canUploadUserAttachment,
   userCanReadOtherUser
 } from '@events/router/middleware'
 import {
@@ -48,7 +50,13 @@ import {
   getInMemoryRoles
 } from '@events/service/config/config'
 import { generateHash } from '@events/service/auth/hash'
-import { presignFiles } from '@events/service/files'
+import {
+  getUploadKey,
+  presignFiles,
+  presignUpload,
+  PresignUploadFields,
+  UploadUrl
+} from '@events/service/files'
 import { getReadableUserFiles } from '@events/service/users/files'
 import {
   getUserRoleAndStatus,
@@ -823,7 +831,33 @@ export const userRouter = router({
           }),
           ctx.token
         )
-      )
+      ),
+    /**
+     * Gives the client a URL to upload the avatar or the signature of a user
+     * directly to the object store.
+     */
+    createUploadUrl: userOnlyProcedure
+      .input(PresignUploadFields.extend({ userId: UUID }))
+      .output(UploadUrl)
+      .use(canUploadUserAttachment)
+      .mutation(async ({ input, ctx }) => {
+        const path = getUploadKey(userAttachmentPath(input.userId), input)
+        const upload = await presignUpload(path, input, ctx.token)
+
+        await writeAuditLog({
+          clientId: ctx.user.id,
+          clientType: ctx.user.type,
+          operation: 'user.files.createUploadUrl',
+          requestData: {
+            transactionId: input.transactionId,
+            userId: input.userId,
+            path
+          },
+          responseSummary: null
+        })
+
+        return { ...upload, path }
+      })
   }),
   audit: auditRouter
 })

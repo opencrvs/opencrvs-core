@@ -49,14 +49,14 @@ function presignedUpload(path: string, contentType: string) {
 }
 
 const server = setupServer(
-  tRPCMsw.attachments.presignEventUpload.mutation(
+  tRPCMsw.event.files.createUploadUrl.mutation(
     ({ eventId, transactionId, extension, contentType }) => {
       const path = `events/${eventId}/${transactionId}.${extension}`
       uploadedPaths.push(path)
       return presignedUpload(path, contentType)
     }
   ),
-  tRPCMsw.attachments.presignUserUpload.mutation(
+  tRPCMsw.user.files.createUploadUrl.mutation(
     ({ userId, transactionId, extension, contentType }) => {
       const path = `users/${userId}/${transactionId}.${extension}`
       uploadedPaths.push(path)

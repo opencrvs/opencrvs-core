@@ -63,7 +63,7 @@ export const tRPCMsw = createTRPCMsw<AppRouter>({
  * upload URL, and then sends the file to that URL with `PUT`.
  */
 const presignedUploadHandlers = [
-  tRPCMsw.attachments.presignEventUpload.mutation(
+  tRPCMsw.event.files.createUploadUrl.mutation(
     ({ eventId, transactionId, extension, contentType }) => {
       const path = DocumentPath.parse(
         `events/${eventId}/${transactionId}.${extension}`
@@ -75,7 +75,7 @@ const presignedUploadHandlers = [
       }
     }
   ),
-  tRPCMsw.attachments.presignUserUpload.mutation(
+  tRPCMsw.user.files.createUploadUrl.mutation(
     ({ userId, transactionId, extension, contentType }) => {
       const path = DocumentPath.parse(
         `users/${userId}/${transactionId}.${extension}`

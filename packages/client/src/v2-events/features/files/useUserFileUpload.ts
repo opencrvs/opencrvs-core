@@ -38,7 +38,7 @@ export async function uploadUserFile({
 }: UserFileUpload): Promise<DocumentPath> {
   await ensureFreshAccessToken()
 
-  const upload = await trpcClient.attachments.presignUserUpload.mutate({
+  const upload = await trpcClient.user.files.createUploadUrl.mutate({
     ...getPresignFields(file, transactionId),
     userId
   })

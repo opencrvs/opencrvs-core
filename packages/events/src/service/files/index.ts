@@ -314,6 +314,8 @@ const PresignedUpload = z.object({
   headers: z.record(z.string(), z.string())
 })
 
+export const UploadUrl = PresignedUpload.extend({ path: DocumentPath })
+
 /**
  * The key that an upload with `fields` gets under `prefix`. The client
  * derives the same key before the upload, so that it can cache the file.

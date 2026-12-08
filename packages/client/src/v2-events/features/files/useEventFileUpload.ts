@@ -50,7 +50,7 @@ async function uploadEventFile({
     ? getCreatedEvent(eventId).id
     : eventId
 
-  const upload = await trpcClient.attachments.presignEventUpload.mutate({
+  const upload = await trpcClient.event.files.createUploadUrl.mutate({
     ...getPresignFields(file, transactionId),
     eventId: createdEventId
   })
