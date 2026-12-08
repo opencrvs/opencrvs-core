@@ -825,12 +825,28 @@ export async function createServer() {
         console.error(error)
         throw error
       }
+
+      // The dashboards need the locations, also before any reindex. The action
+      // does not wait for the sync. A failed sync does not fail the action, and
+      // the next action tries again.
+      startLocationSync()
     }
     return h.continue
   })
 
   let lastLocationSyncAt = 0
   const ONE_HOUR_MS = 60 * 60 * 1000
+  let runningLocationSync: Promise<void> | undefined
+
+  function startLocationSync() {
+    runningLocationSync ??= syncLocations()
+      .finally(() => {
+        runningLocationSync = undefined
+      })
+      .catch((error) => {
+        logger.error(error, 'Locations were not synced into analytics.')
+      })
+  }
 
   async function syncLocations() {
     const now = Date.now()
@@ -840,7 +856,9 @@ export async function createServer() {
       try {
         token = await getCoreApiToken()
       } catch (error) {
-        logger.warn(`Reindex: locations not synced. ${String(error)}`)
+        logger.warn(
+          `Locations were not synced into analytics. ${String(error)}`
+        )
         return
       }
       const url = new URL('events', GATEWAY_URL).toString()
@@ -852,7 +870,7 @@ export async function createServer() {
       await importAdministrativeAreas(administrativeAreas)
       await importLocations(locations)
       lastLocationSyncAt = now
-      logger.info('Reindex: locations synced into analytics.')
+      logger.info('Locations synced into analytics.')
     }
   }
 
