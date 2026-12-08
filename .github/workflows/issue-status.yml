@@ -46,9 +46,11 @@ jobs:
         github.event.pull_request.state == 'open' &&
         github.event.pull_request.draft == false)
     runs-on: ubuntu-26.04
-    # The runs for one pull request do not run at the same time.
+    # GitHub keeps only one waiting run in a group and cancels the older
+    # waiting run. The merge has its own group, so a quick "edited" event
+    # cannot cancel the run that sets "Ready for release".
     concurrency:
-      group: issue-status-${{ github.event.pull_request.number }}
+      group: issue-status-${{ github.event.pull_request.number }}-${{ github.event.action == 'closed' && 'merged' || 'open' }}
     steps:
       - uses: actions/checkout@v6
         with:
