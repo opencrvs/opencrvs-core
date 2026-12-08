@@ -11,6 +11,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { expect, test } from '@playwright/test'
 import { createClient } from '@opencrvs/toolkit/api'
+import { getTokenPayload } from '@opencrvs/toolkit/authentication'
 import { CLIENT_URL, CREDENTIALS, GATEWAY_HOST } from '@e2e/support/constants'
 import { getToken, login } from '@e2e/support/helpers'
 
@@ -18,9 +19,7 @@ test('User audit history shows new activity without a reload', async ({
   page
 }) => {
   const officerToken = await getToken(CREDENTIALS.REGISTRATION_OFFICER)
-  const officerId = JSON.parse(
-    Buffer.from(officerToken.split('.')[1], 'base64').toString()
-  ).sub
+  const officerId = getTokenPayload(officerToken).sub
   const officer = createClient(
     GATEWAY_HOST + '/events',
     `Bearer ${officerToken}`
