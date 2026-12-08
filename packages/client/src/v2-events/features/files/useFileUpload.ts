@@ -66,12 +66,12 @@ async function uploadFile({
 
   let upload
   if (key?.kind === 'event') {
-    upload = await trpcClient.attachments.presignEventUpload.mutate({
+    upload = await trpcClient.event.files.createUploadUrl.mutate({
       ...fields,
       eventId: key.eventId
     })
   } else if (key?.kind === 'user') {
-    upload = await trpcClient.attachments.presignUserUpload.mutate({
+    upload = await trpcClient.user.files.createUploadUrl.mutate({
       ...fields,
       userId: key.userId
     })

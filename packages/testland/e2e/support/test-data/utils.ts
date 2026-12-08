@@ -32,7 +32,7 @@ export function getSignatureFile() {
 export async function uploadFile(file: File, token: string, eventId: string) {
   const client = createClient(GATEWAY_HOST + '/events', `Bearer ${token}`)
 
-  const upload = await client.attachments.presignEventUpload.mutate({
+  const upload = await client.event.files.createUploadUrl.mutate({
     eventId,
     transactionId: uuidv4(),
     extension: file.name.split('.').pop() ?? '',

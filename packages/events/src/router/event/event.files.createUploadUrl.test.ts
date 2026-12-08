@@ -42,13 +42,6 @@ const declareTennisClubInOwnOffice = encodeScope({
   options: { event: [TENNIS_CLUB_MEMBERSHIP], createdIn: 'location' }
 })
 
-const editUsers = encodeScope({ type: 'user.edit' })
-const editUsersInOwnOffice = encodeScope({
-  type: 'user.edit',
-  options: { accessLevel: 'location' }
-})
-const createUsers = encodeScope({ type: 'user.create' })
-
 function uploadFields() {
   return {
     transactionId: getUUID(),
@@ -66,12 +59,12 @@ async function setupEvent() {
   return { ...testCase, event }
 }
 
-describe('attachments.presignEventUpload', () => {
+describe('event.files.createUploadUrl', () => {
   test('refuses a request without a token', async () => {
     const client = await createUnauthenticatedTestClient()
 
     await expect(
-      client.attachments.presignEventUpload({
+      client.event.files.createUploadUrl({
         ...uploadFields(),
         eventId: getUUID()
       })
@@ -82,9 +75,7 @@ describe('attachments.presignEventUpload', () => {
     const { users, event } = await setupEvent()
 
     await expect(
-      createTestClient(users[1], [
-        readTennisClub
-      ]).attachments.presignEventUpload({
+      createTestClient(users[1], [readTennisClub]).event.files.createUploadUrl({
         ...uploadFields(),
         eventId: event.id
       })
@@ -95,11 +86,11 @@ describe('attachments.presignEventUpload', () => {
     const { users, event } = await setupEvent()
     const client = createTestClient(users[1], [declareTennisClubInOwnOffice])
 
-    const missing = client.attachments.presignEventUpload({
+    const missing = client.event.files.createUploadUrl({
       ...uploadFields(),
       eventId: getUUID()
     })
-    const outOfJurisdiction = client.attachments.presignEventUpload({
+    const outOfJurisdiction = client.event.files.createUploadUrl({
       ...uploadFields(),
       eventId: event.id
     })
@@ -116,7 +107,7 @@ describe('attachments.presignEventUpload', () => {
     await expect(
       createSystemTestClient(TEST_SYSTEM_ID, [
         declareTennisClub
-      ]).attachments.presignEventUpload({
+      ]).event.files.createUploadUrl({
         ...uploadFields(),
         eventId: event.id
       })
@@ -143,7 +134,7 @@ describe('attachments.presignEventUpload', () => {
 
     const result = await createTestClient(users[1], [
       declareTennisClub
-    ]).attachments.presignEventUpload({ ...fields, eventId: event.id })
+    ]).event.files.createUploadUrl({ ...fields, eventId: event.id })
 
     const path = `events/${event.id}/${fields.transactionId}.png`
     expect(result).toEqual({
@@ -161,7 +152,7 @@ describe('attachments.presignEventUpload', () => {
       .selectFrom('auditLog')
       .selectAll()
       .where('clientId', '=', users[1].id)
-      .where('operation', '=', 'attachments.presignEventUpload')
+      .where('operation', '=', 'event.files.createUploadUrl')
       .execute()
 
     expect(logs).toHaveLength(1)
@@ -183,9 +174,7 @@ describe('attachments.presignEventUpload', () => {
     )
 
     await expect(
-      createTestClient(user, [
-        declareTennisClub
-      ]).attachments.presignEventUpload({
+      createTestClient(user, [declareTennisClub]).event.files.createUploadUrl({
         ...uploadFields(),
         eventId: event.id
       })
@@ -203,114 +192,11 @@ describe('attachments.presignEventUpload', () => {
     const { user, event } = await setupEvent()
 
     await expect(
-      createTestClient(user, [
-        declareTennisClub
-      ]).attachments.presignEventUpload({
+      createTestClient(user, [declareTennisClub]).event.files.createUploadUrl({
         ...uploadFields(),
         ...override,
         eventId: event.id
       })
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
-  })
-})
-
-describe('attachments.presignUserUpload', () => {
-  test('lets a user upload to their own prefix without user scopes', async () => {
-    const { user } = await setupTestCase()
-    const fields = uploadFields()
-
-    const result = await createTestClient(
-      user,
-      []
-    ).attachments.presignUserUpload({ ...fields, userId: user.id })
-
-    const path = `users/${user.id}/${fields.transactionId}.png`
-    expect(result.path).toBe(path)
-
-    const logs = await getClient()
-      .selectFrom('auditLog')
-      .selectAll()
-      .where('clientId', '=', user.id)
-      .where('operation', '=', 'attachments.presignUserUpload')
-      .execute()
-
-    expect(logs).toHaveLength(1)
-    expect(logs[0].requestData).toEqual({
-      transactionId: fields.transactionId,
-      userId: user.id,
-      path
-    })
-  })
-
-  test('refuses another user without user scopes', async () => {
-    const { user, users } = await setupTestCase()
-
-    await expect(
-      createTestClient(user, [readTennisClub]).attachments.presignUserUpload({
-        ...uploadFields(),
-        userId: users[1].id
-      })
-    ).rejects.toMatchObject(new TRPCError({ code: 'FORBIDDEN' }))
-  })
-
-  test('lets a user with user.edit upload for a user they can edit', async () => {
-    const { user, users } = await setupTestCase()
-    const fields = uploadFields()
-
-    const result = await createTestClient(user, [
-      editUsers
-    ]).attachments.presignUserUpload({ ...fields, userId: users[1].id })
-
-    expect(result.path).toBe(`users/${users[1].id}/${fields.transactionId}.png`)
-  })
-
-  test('refuses a user with user.edit for a user outside their jurisdiction', async () => {
-    const { user, users } = await setupTestCase()
-
-    await expect(
-      createTestClient(user, [
-        editUsersInOwnOffice
-      ]).attachments.presignUserUpload({
-        ...uploadFields(),
-        userId: users[1].id
-      })
-    ).rejects.toMatchObject(new TRPCError({ code: 'FORBIDDEN' }))
-  })
-
-  test('lets a user with user.create upload for a user that does not exist yet', async () => {
-    const { user } = await setupTestCase()
-    const newUserId = getUUID()
-    const fields = uploadFields()
-
-    const result = await createTestClient(user, [
-      createUsers
-    ]).attachments.presignUserUpload({ ...fields, userId: newUserId })
-
-    expect(result.path).toBe(`users/${newUserId}/${fields.transactionId}.png`)
-  })
-
-  test('refuses a user with only user.edit for a user that does not exist', async () => {
-    const { user } = await setupTestCase()
-
-    await expect(
-      createTestClient(user, [editUsers]).attachments.presignUserUpload({
-        ...uploadFields(),
-        userId: getUUID()
-      })
-    ).rejects.toMatchObject(new TRPCError({ code: 'FORBIDDEN' }))
-  })
-
-  test('refuses a system client', async () => {
-    const { user } = await setupTestCase()
-
-    await expect(
-      createSystemTestClient(TEST_SYSTEM_ID, [
-        editUsers,
-        createUsers
-      ]).attachments.presignUserUpload({
-        ...uploadFields(),
-        userId: user.id
-      })
-    ).rejects.toMatchObject(new TRPCError({ code: 'FORBIDDEN' }))
   })
 })

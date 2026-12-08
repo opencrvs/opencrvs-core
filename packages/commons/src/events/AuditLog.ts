@@ -248,8 +248,8 @@ const AttachmentUploadEntrySchema = AuditLogEntryBase.extend({
   responseSummary: z.object({ fileUrl: z.string() })
 })
 
-const AttachmentPresignEventUploadEntrySchema = AuditLogEntryBase.extend({
-  operation: z.literal('attachments.presignEventUpload'),
+const EventFilesCreateUploadUrlEntrySchema = AuditLogEntryBase.extend({
+  operation: z.literal('event.files.createUploadUrl'),
   requestData: z.object({
     transactionId: z.string(),
     eventId: z.string(),
@@ -258,8 +258,8 @@ const AttachmentPresignEventUploadEntrySchema = AuditLogEntryBase.extend({
   responseSummary: z.null()
 })
 
-const AttachmentPresignUserUploadEntrySchema = AuditLogEntryBase.extend({
-  operation: z.literal('attachments.presignUserUpload'),
+const UserFilesCreateUploadUrlEntrySchema = AuditLogEntryBase.extend({
+  operation: z.literal('user.files.createUploadUrl'),
   requestData: z.object({
     transactionId: z.string(),
     userId: z.string(),
@@ -367,8 +367,8 @@ export const AuditLogEntrySchema = z.discriminatedUnion('operation', [
   AdministrativeAreaWithdrawEntrySchema,
   AdministrativeAreaCreateEntrySchema,
   AttachmentUploadEntrySchema,
-  AttachmentPresignEventUploadEntrySchema,
-  AttachmentPresignUserUploadEntrySchema,
+  EventFilesCreateUploadUrlEntrySchema,
+  UserFilesCreateUploadUrlEntrySchema,
   EventFilesPresignEntrySchema,
   EventFileGetPresignedUrlEntrySchema,
   UserCreateEntrySchema,
