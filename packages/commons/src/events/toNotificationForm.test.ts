@@ -38,6 +38,7 @@ const fieldGroup = {
   type: FieldType.FIELD_GROUP,
   label,
   required: true,
+  validation: requiredField.validation,
   fields: [{ ...requiredField, id: 'applicant.group.nickname' }]
 } satisfies FieldConfig
 
@@ -49,21 +50,30 @@ const declaration = {
 } as DeclarationFormConfig
 
 describe('toNotificationForm()', () => {
-  it('should make fields and field group subfields optional, without validations', () => {
+  it('should make fields and field group subfields optional, and keep their validations', () => {
     const [nickname, group] = toNotificationForm(declaration).pages[0].fields
 
     expect(nickname).toMatchObject({
       id: 'applicant.nickname',
-      required: false
+      required: false,
+      validation: [{ message: label }]
     })
-    expect(nickname).not.toHaveProperty('validation')
     expect(group).toMatchObject({
       required: false,
-      fields: [{ id: 'applicant.group.nickname', required: false }]
+      fields: [
+        {
+          id: 'applicant.group.nickname',
+          required: false,
+          validation: [{ message: label }]
+        }
+      ]
     })
-    expect(
-      group.type === FieldType.FIELD_GROUP && group.fields[0]
-    ).not.toHaveProperty('validation')
+  })
+
+  it('should remove field group validations', () => {
+    const [, group] = toNotificationForm(declaration).pages[0].fields
+
+    expect(group).not.toHaveProperty('validation')
   })
 
   it('should not change the declaration', () => {
@@ -77,14 +87,16 @@ describe('toNotificationForm()', () => {
 })
 
 describe('toNotificationReview()', () => {
-  it('should make review fields optional, without validations', () => {
+  it('should make review fields optional, and keep their validations', () => {
     const review = toNotificationReview({
       title: label,
       fields: [requiredField]
     })
 
     expect(review.title).toEqual(label)
-    expect(review.fields[0]).toMatchObject({ required: false })
-    expect(review.fields[0]).not.toHaveProperty('validation')
+    expect(review.fields[0]).toMatchObject({
+      required: false,
+      validation: [{ message: label }]
+    })
   })
 })

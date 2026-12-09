@@ -18,28 +18,30 @@ type DeclarationReviewConfigInput = z.input<typeof DeclarationReviewConfig>
 type DeclarationReviewConfigOutput = z.infer<typeof DeclarationReviewConfig>
 
 /**
- * Makes a field (and the fields of a field group) optional, and removes its validations.
+ * Makes a field (and the fields of a field group) optional, and keeps its validations.
+ * Core does not run the validations of an empty optional field.
+ * Core runs the validations of a field group also when the group is empty, so they are removed.
  */
 function toOptionalField<F extends FieldConfig | FieldConfigInput>(
   field: F
 ): F {
-  const { validation: _validation, ...rest } = field
+  if (field.type === FieldType.FIELD_GROUP && 'fields' in field) {
+    const { validation: _validation, ...group } = field
 
-  if (rest.type === FieldType.FIELD_GROUP && 'fields' in rest) {
     return {
-      ...rest,
+      ...group,
       required: false,
-      fields: (rest.fields as F[]).map(toOptionalField)
+      fields: (group.fields as F[]).map(toOptionalField)
     } as F
   }
 
-  return { ...rest, required: false } as F
+  return { ...field, required: false } as F
 }
 
 /**
  * NOTIFY submits incomplete records, and its notification form is validated like any form.
  *
- * @returns a copy of the declaration form with every field optional and without validations, to use as the NOTIFY `notificationForm`.
+ * @returns a copy of the declaration form with every field optional, to use as the NOTIFY `notificationForm`. Values that are given must pass the field validations.
  */
 export function toNotificationForm<
   F extends DeclarationFormConfig | DeclarationFormConfigInput
@@ -56,7 +58,7 @@ export function toNotificationForm<
 }
 
 /**
- * @returns a copy of the DECLARE review with every field optional and without validations, to use as the NOTIFY `review`.
+ * @returns a copy of the DECLARE review with every field optional, to use as the NOTIFY `review`. Values that are given must pass the field validations.
  */
 export function toNotificationReview<
   R extends DeclarationReviewConfigOutput | DeclarationReviewConfigInput
