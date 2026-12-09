@@ -60,4 +60,13 @@ test("BRN search on deceased's details finds and fills from a registered birth r
     )
     await expect(page.locator('#surname')).toHaveValue(birthChildName.surname)
   })
+
+  await test.step('Changing nationality clears the details from the birth record', async () => {
+    await page.locator('#deceased____nationality').click()
+    await page.getByText('Gabon', { exact: true }).click()
+
+    await expect(page.locator('#search')).toBeHidden()
+    await expect(page.locator('#firstname')).toHaveValue('')
+    await expect(page.locator('#surname')).toHaveValue('')
+  })
 })
