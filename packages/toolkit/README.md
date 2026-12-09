@@ -109,12 +109,12 @@ The package installs the `opencrvs` command. Run `opencrvs <command> --help` to 
 
 ### `opencrvs upgrade`
 
-Upgrades the country config in the current directory to the OpenCRVS version of the toolkit. Upgrade one minor version at a time. For example, toolkit 2.2 upgrades a country config that is on 2.1.
+Upgrades the country config in the current directory to the OpenCRVS version of the toolkit. Upgrade one minor version at a time. For example, toolkit 2.3 upgrades a country config that is on 2.2.
 
 Do not change the `@opencrvs/toolkit` dependency before you run the command. The command reads the dependency to find the current version, and then updates it.
 
 ```sh
-npx @opencrvs/toolkit@2.2 upgrade
+npx @opencrvs/toolkit@2.3 upgrade
 ```
 
 For more information, read the [version upgrade guide](https://documentation.opencrvs.org/v2.0/technical/guides/version-upgrades#step-2-update-code-and-test-locally) and the [description of the upgrade migrations](https://github.com/opencrvs/opencrvs-core/blob/develop/packages/toolkit/src/migrations/README.md).

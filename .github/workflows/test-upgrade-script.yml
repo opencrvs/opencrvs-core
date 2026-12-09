@@ -6,15 +6,15 @@
 # & Healthcare Disclaimer located at http://opencrvs.org/license.
 #
 # Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
-name: Test v2.1 -> v2.2 Upgrade Script
+name: Test v2.2 -> v2.3 Upgrade Script
 
 on:
   pull_request:
   workflow_dispatch:
     inputs:
-      farajaland-branch:
-        description: farajaland branch name
-        default: release/2.1.0
+      country-config-ref:
+        description: opencrvs-core branch or tag that has the 2.2 country config template to upgrade
+        default: release/2.2.0-beta
         required: true
       ref:
         description: Commit SHA / branch / tag to checkout (optional)
@@ -24,13 +24,10 @@ jobs:
   test-upgrade-script:
     runs-on: ubuntu-26.04
     env:
-      FARAJALAND_BRANCH: ${{ github.event.inputs.farajaland-branch || 'release/2.1.0' }}
-      # yarn 1.22 refuses to run inside a workspace whose package.json pins
-      # packageManager: pnpm; the farajaland side of this job still uses yarn
-      SKIP_YARN_COREPACK_CHECK: 1
-      # The farajaland branch can require an older Node.js version in engines
-      # than the version in the core .nvmrc. This job uses the core version.
-      YARN_IGNORE_ENGINES: true
+      # opencrvs-farajaland has no 2.2 branch yet. Until it has one, the job
+      # upgrades the country config template of the 2.2 release.
+      COUNTRY_CONFIG_REF: ${{ github.event.inputs.country-config-ref || 'release/2.2.0-beta' }}
+      TOOLKIT_DIR: ${{ github.workspace }}/packages/toolkit
     steps:
       - name: Checkout opencrvs-core repository
         uses: actions/checkout@v6
@@ -52,33 +49,38 @@ jobs:
       - name: Build toolkit
         run: pnpm build:all
         working-directory: packages/toolkit
-      - name: Checkout the correct opencrvs-farajaland branch
+      # Outside the core checkout, so that the country config does not use
+      # the dependencies of the core workspace
+      - name: Copy the 2.2 country config template
         run: |
-          git clone -b ${{ env.FARAJALAND_BRANCH }} https://github.com/opencrvs/opencrvs-farajaland.git
-      - name: Install opencrvs-farajaland dependencies
-        working-directory: opencrvs-farajaland
-        run: yarn install
-      - name: Link toolkit
+          git fetch origin "$COUNTRY_CONFIG_REF"
+          mkdir -p "$RUNNER_TEMP/country-config"
+          git archive FETCH_HEAD packages/countryconfig-template |
+            tar -x --strip-components=2 -C "$RUNNER_TEMP/country-config"
+      - name: Install country config dependencies and link toolkit
+        working-directory: ${{ runner.temp }}/country-config
         run: |
-          cd packages/toolkit && yarn link
-          cd ../../opencrvs-farajaland && yarn link @opencrvs/toolkit
-      - name: Run upgrade script on farajaland
+          pnpm install --no-frozen-lockfile --ignore-workspace
+          rm -rf node_modules/@opencrvs/toolkit
+          ln -s "$TOOLKIT_DIR" node_modules/@opencrvs/toolkit
+      - name: Run upgrade script on the country config
+        working-directory: ${{ runner.temp }}/country-config
         env:
           # Test the template of this pull request. Without it, the upgrade
           # downloads the template from the release branch or develop on GitHub.
           OPENCRVS_TEMPLATE_DIR_PATH: ${{ github.workspace }}/packages/countryconfig-template
         run: |
-          cd opencrvs-farajaland
+          TOOLKIT_VERSION=$(npm pkg get 'dependencies.@opencrvs/toolkit' | tr -d '"')
           ./node_modules/@opencrvs/toolkit/dist/cli.js upgrade
-          # remove unused files
-          rm -rf src/api/notification/testData.ts
           # The upgrade points @opencrvs/toolkit at the version of the linked
           # build, which is not published to npm
-          git checkout package.json
-          yarn --force
-      - name: Check the sample e2e suite was added
-        working-directory: opencrvs-farajaland
-        run: test -f playwright.config.ts
-      - name: Test opencrvs-farajaland compilation
-        run: yarn test:compilation
-        working-directory: opencrvs-farajaland
+          npm pkg set "dependencies.@opencrvs/toolkit=$TOOLKIT_VERSION"
+      - name: Install the dependencies that the upgrade added and link toolkit
+        working-directory: ${{ runner.temp }}/country-config
+        run: |
+          pnpm install --no-frozen-lockfile --ignore-workspace
+          rm -rf node_modules/@opencrvs/toolkit
+          ln -s "$TOOLKIT_DIR" node_modules/@opencrvs/toolkit
+      - name: Test country config compilation
+        working-directory: ${{ runner.temp }}/country-config
+        run: pnpm test:compilation
