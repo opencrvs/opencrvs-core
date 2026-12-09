@@ -18,7 +18,7 @@ dependency, and updates it itself once done.
 npx @opencrvs/toolkit@2.2 upgrade
 ```
 
-Related documentation: https://documentation.opencrvs.org/v2.1/technical/guides/version-upgrades
+Related documentation: https://github.com/opencrvs/documentation/blob/master/v2.2.0/technical/guides/version-upgrades.md
 
 ## Translations are already handled
 

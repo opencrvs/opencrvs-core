@@ -1,6 +1,6 @@
 {
   "name": "@opencrvs/countryconfig-template",
-  "version": "2.1.4",
+  "version": "2.0.0",
   "description": "OpenCRVS country configuration template for forking new country configurations",
   "os": [
     "darwin",
