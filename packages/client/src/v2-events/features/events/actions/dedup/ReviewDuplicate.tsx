@@ -21,10 +21,10 @@ import {
   EventDocument,
   EventIndex,
   getCurrentEventState,
-  getDeclaration,
-  eventAttachmentPath
+  getDeclaration
 } from '@opencrvs/commons/client'
 import { FormTabs, Frame, Icon, IFormTabs, Text } from '@opencrvs/components'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import {
   useEventConfigurationForRecord,
   useEventConfigurationResolver
@@ -152,6 +152,7 @@ const TopBar = styled.div`
 function ReviewDuplicateBody({ event }: { event: EventDocument }) {
   const intl = useIntl()
   const [selectedTab, selectTab] = useState<string>(event.trackingId)
+  const onUpload = useEventFileUpload(event.id)
 
   const { eventConfiguration: configuration } =
     useEventConfigurationForRecord(event)
@@ -266,7 +267,6 @@ function ReviewDuplicateBody({ event }: { event: EventDocument }) {
           <ReviewComponent.Body
             readonlyMode
             anchor={recordAnchorDate(eventState)}
-            attachmentPath={eventAttachmentPath(eventState.id)}
             banner={<DuplicateForm eventIndex={eventState} />}
             conditionalContext={conditionalContext}
             form={eventState.declaration}
@@ -274,6 +274,7 @@ function ReviewDuplicateBody({ event }: { event: EventDocument }) {
             reviewFields={fields}
             title={formatMessage(title, eventState.declaration)}
             onEdit={noop}
+            onUpload={onUpload}
           >
             {null}
           </ReviewComponent.Body>

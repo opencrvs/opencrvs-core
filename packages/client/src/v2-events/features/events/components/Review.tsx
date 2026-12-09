@@ -45,9 +45,9 @@ import {
   IndexMap,
   FormState,
   PlainDate,
-  AttachmentPath,
   EventDocument
 } from '@opencrvs/commons/client'
+import { OnUpload } from '@client/v2-events/features/files/upload'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { getCountryLogoFile } from '@client/offline/selectors'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
@@ -447,11 +447,11 @@ function ReviewComponent({
   treatMissingValuesAsCleared = false,
   banner,
   anchor,
-  attachmentPath
+  onUpload
 }: {
   children?: React.ReactNode
-  /** Where files uploaded from the annotation fields on this page are stored. */
-  attachmentPath: AttachmentPath
+  /** Stores the files uploaded from the annotation fields on this page. */
+  onUpload: OnUpload
   formConfig: FormConfig
   form: EventState
   conditionalContext: FormConditionalContext
@@ -542,7 +542,6 @@ function ReviewComponent({
                   >
                     <FormFieldGenerator
                       annotates={visibleForm}
-                      attachmentPath={attachmentPath}
                       conditionalContext={conditionalContext}
                       fields={reviewFields}
                       formTouched={touched}
@@ -552,6 +551,7 @@ function ReviewComponent({
                       siblingValues={null}
                       onFormChange={onAnnotationChange}
                       onTouchedChange={setTouched}
+                      onUpload={onUpload}
                     />
                   </Accordion>
                 </DeclarationDataContainer>
@@ -622,10 +622,10 @@ function AcceptActionModal({
   fields = [],
   eventConfiguration,
   declaration,
-  attachmentPath,
+  onUpload,
   event
 }: {
-  attachmentPath: AttachmentPath
+  onUpload: OnUpload
   /** Record the action is taken on, for fields that act on it, e.g. a print button. */
   event: EventDocument
   copy: {
@@ -718,12 +718,12 @@ function AcceptActionModal({
           <FormFieldGenerator
             {...dialogForm}
             annotates={visibleDeclaration}
-            attachmentPath={attachmentPath}
             conditionalContext={conditionalContext}
             eventConfig={eventConfiguration}
             fields={fields}
             id={`accept-action-modal-form-${action}`}
             siblingValues={null}
+            onUpload={onUpload}
           />
         )}
       </Stack>
@@ -741,10 +741,10 @@ function RejectActionModal({
   dialogCopy,
   fields = [],
   eventConfiguration,
-  attachmentPath,
+  onUpload,
   event
 }: {
-  attachmentPath: AttachmentPath
+  onUpload: OnUpload
   /** Record the action is taken on, for fields that act on it, e.g. a print button. */
   event: EventDocument
   close: (result: RejectActionModalResult | null) => void
@@ -836,12 +836,12 @@ function RejectActionModal({
           <FormFieldGenerator
             {...dialogForm}
             annotates={visibleDeclaration}
-            attachmentPath={attachmentPath}
             conditionalContext={conditionalContext}
             eventConfig={eventConfiguration}
             fields={fields}
             id="reject-action-modal-form"
             siblingValues={null}
+            onUpload={onUpload}
           />
         )}
       </Stack>

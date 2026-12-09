@@ -62,7 +62,7 @@ export const tRPCMsw = createTRPCMsw<AppRouter>({
  * Mocks of a file upload. The client asks the events service for a presigned
  * upload URL, and then sends the file to that URL with `PUT`.
  */
-export const presignedUploadHandlers = [
+const presignedUploadHandlers = [
   tRPCMsw.event.files.createUploadUrl.mutation(
     ({ eventId, transactionId, extension, contentType }) => {
       const path = DocumentPath.parse(

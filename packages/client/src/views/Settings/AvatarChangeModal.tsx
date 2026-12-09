@@ -24,14 +24,10 @@ import { getCroppedImage, IImage } from '@client/utils/imageUtils'
 import { Square } from '@opencrvs/components/icons'
 import { useOnlineStatus } from '@client/utils'
 import { useUsers } from '@client/v2-events/hooks/useUsers'
-import { useFileUpload } from '@client/v2-events/features/files/useFileUpload'
+import { useUserFileUpload } from '@client/v2-events/features/files/useUserFileUpload'
 import { cacheFile } from '@client/v2-events/cache'
 import { modifyUserDetails } from '@client/profile/profileActions'
-import {
-  DocumentPath,
-  UUID,
-  userAttachmentPath
-} from '@opencrvs/commons/client'
+import { UUID } from '@opencrvs/commons/client'
 
 const Container = styled.div`
   align-self: center;
@@ -172,11 +168,7 @@ function AvatarChangeModalComp({
     reset()
   }
 
-  const { uploadFileAsync } = useFileUpload(
-    userAttachmentPath(userId),
-    userId,
-    {}
-  )
+  const { uploadAndWait } = useUserFileUpload(userId)
   const handleApply = async () => {
     const croppedImage = await getCroppedImage(imgSrc, croppedArea)
 
@@ -184,7 +176,7 @@ function AvatarChangeModalComp({
       setError(intl.formatMessage(messages.avatarProcessingError))
       return
     }
-    const { url } = await uploadFileAsync(croppedImage, userId)
+    const url = await uploadAndWait(croppedImage)
 
     changeAvatarMutation.mutate(
       {
@@ -195,7 +187,7 @@ function AvatarChangeModalComp({
         onSuccess: () => {
           cacheFile({ url, file: croppedImage })
 
-          dispatch(modifyUserDetails({ avatar: url as DocumentPath }))
+          dispatch(modifyUserDetails({ avatar: url }))
           onAvatarChanged(url)
           reset()
         }

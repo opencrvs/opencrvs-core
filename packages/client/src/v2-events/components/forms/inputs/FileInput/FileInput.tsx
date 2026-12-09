@@ -16,10 +16,9 @@ import {
   MimeType,
   File as FileConfig,
   SignatureField as SignatureFieldConfig,
-  DocumentPath,
-  AttachmentPath
+  DocumentPath
 } from '@opencrvs/commons/client'
-import { useFileUpload } from '@client/v2-events/features/files/useFileUpload'
+import { OnUpload } from '@client/v2-events/features/files/upload'
 import { toFileUrl } from '@client/v2-events/cache'
 import { buttonMessages } from '@client/i18n/messages'
 import { useImageEditorModal } from '@client/v2-events/components/ImageEditorModal'
@@ -39,7 +38,7 @@ function FileInput({
   label,
   error,
   touched,
-  filePath,
+  onUpload,
   disabled,
   maxImageSize
 }: {
@@ -51,7 +50,7 @@ function FileInput({
   name: string
   description?: string
   error?: string
-  filePath: AttachmentPath
+  onUpload: OnUpload
   label: string
   touched?: boolean
   disabled?: boolean
@@ -71,22 +70,6 @@ function FileInput({
     targetSize: maxImageSize?.targetSize
   })
   const { processImageFile } = useImageProcessing()
-
-  const { uploadFile } = useFileUpload(filePath, name, {
-    onSuccess: ({ path, originalFilename, type }) => {
-      setFile({
-        path,
-        originalFilename,
-        type
-      })
-
-      onChange({
-        path,
-        originalFilename,
-        type
-      })
-    }
-  })
 
   const handleOnComplete = async (newFile: File | null) => {
     if (!newFile) {
@@ -111,7 +94,10 @@ function FileInput({
       originalFilename: processedFile.name,
       type: processedFile.type
     })
-    uploadFile(processedFile)
+
+    const cachedFile = await onUpload(processedFile)
+    setFile(cachedFile)
+    onChange(cachedFile)
   }
 
   return (

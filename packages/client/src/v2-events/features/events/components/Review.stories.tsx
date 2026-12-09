@@ -29,12 +29,11 @@ import {
   never,
   TENNIS_CLUB_DECLARATION_FORM,
   tennisClubMembershipEvent,
-  toPlainDate,
-  eventAttachmentPath
+  toPlainDate
 } from '@opencrvs/commons/client'
 import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
 import {
-  storybookEventId,
+  storybookUpload,
   tennisClubMembershipEventDocument
 } from '@client/v2-events/features/events/fixtures'
 import { useModal } from '@client/v2-events/hooks/useModal'
@@ -153,10 +152,10 @@ export const ReviewWithValidationErrors: Story = {
     async function handleRejection() {
       await openModal<RejectActionModalResult | null>((close) => (
         <Review.ActionModal.Reject
-          attachmentPath={eventAttachmentPath(storybookEventId)}
           close={close}
           event={tennisClubMembershipEventDocument}
           eventConfiguration={tennisClubMembershipEvent}
+          onUpload={storybookUpload}
         />
       ))
     }
@@ -598,7 +597,6 @@ export const ReviewDuringCreateNoAnnotationFields: Story = {
           <Review.Body
             anchor={toPlainDate('2025-01-01')}
             annotation={{}}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             form={mockDeclaration}
             formConfig={TENNIS_CLUB_DECLARATION_FORM}
@@ -607,6 +605,7 @@ export const ReviewDuringCreateNoAnnotationFields: Story = {
             title="Member declaration for John Doe"
             onAnnotationChange={noop}
             onEdit={noop}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -729,7 +728,6 @@ export const AcceptModalWithFormFields: Story = {
     return (
       <Review.ActionModal.Accept
         action="Declare"
-        attachmentPath={eventAttachmentPath(storybookEventId)}
         close={fn()}
         copy={{
           title: generateTranslationConfig('Declare this event?'),
@@ -740,6 +738,7 @@ export const AcceptModalWithFormFields: Story = {
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[modalCommentsField, modalCategoryField]}
+        onUpload={storybookUpload}
       />
     )
   },
@@ -766,7 +765,6 @@ export const AcceptModalWithPrintButton: Story = {
     return (
       <Review.ActionModal.Accept
         action="Declare"
-        attachmentPath={eventAttachmentPath(storybookEventId)}
         close={fn()}
         copy={{
           title: generateTranslationConfig('Declare this event?'),
@@ -785,6 +783,7 @@ export const AcceptModalWithPrintButton: Story = {
             configuration: { template: 'simple-certificate' }
           }
         ]}
+        onUpload={storybookUpload}
       />
     )
   },
@@ -809,7 +808,6 @@ export const AcceptModalWithRequiredField: Story = {
     return (
       <Review.ActionModal.Accept
         action="Declare"
-        attachmentPath={eventAttachmentPath(storybookEventId)}
         close={acceptModalRequiredFieldClose}
         copy={{
           title: generateTranslationConfig('Declare this event?'),
@@ -820,6 +818,7 @@ export const AcceptModalWithRequiredField: Story = {
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[acceptModalRequiredField]}
+        onUpload={storybookUpload}
       />
     )
   },
@@ -864,11 +863,11 @@ export const RejectModalWithFormFields: Story = {
   render: function Component() {
     return (
       <Review.ActionModal.Reject
-        attachmentPath={eventAttachmentPath(storybookEventId)}
         close={rejectModalWithFormFieldsClose}
         event={tennisClubMembershipEventDocument}
         eventConfiguration={tennisClubMembershipEvent}
         fields={[modalCommentsField, modalCategoryField]}
+        onUpload={storybookUpload}
       />
     )
   },
@@ -971,11 +970,11 @@ export const RejectModalReadsDeclaration: Story = {
   render: function Component() {
     return (
       <Review.ActionModal.Reject
-        attachmentPath={eventAttachmentPath(rejectDialogEvent.id)}
         close={rejectModalReadsDeclarationClose}
         event={rejectDialogEvent}
         eventConfiguration={rejectDialogEventConfig}
         fields={[rejectFieldShownByDeclaration, rejectFieldHiddenByDeclaration]}
+        onUpload={storybookUpload}
       />
     )
   },

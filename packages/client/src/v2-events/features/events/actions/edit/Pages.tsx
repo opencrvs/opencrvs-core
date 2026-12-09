@@ -15,7 +15,7 @@ import {
   useTypedParams,
   useTypedSearchParams
 } from 'react-router-typesafe-routes/dom'
-import { eventAttachmentPath } from '@opencrvs/commons/client'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { Pages as PagesComponent } from '@client/v2-events/features/events/components/Pages'
 import { getFormBackAction } from '@client/v2-events/layouts/form/FormBackAction'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
@@ -36,6 +36,7 @@ export function Pages() {
   const { getFormValues, setFormValues } = useEventFormData()
   const formValues = getFormValues()
   const event = events.getEvent.useGetEventFromCache(eventId)
+  const onUpload = useEventFileUpload(eventId)
 
   const { eventConfiguration: configuration, formConfig } = useEditForm(event)
   const conditionalContext = useActionFormConditionalContext(
@@ -90,7 +91,6 @@ export function Pages() {
         {modal}
         <PagesComponent
           annotates={null}
-          attachmentPath={eventAttachmentPath(eventId)}
           conditionalContext={conditionalContext}
           eventConfig={configuration}
           formData={formValues}
@@ -106,6 +106,7 @@ export function Pages() {
               )
             )
           }
+          onUpload={onUpload}
         />
       </FormLayout>
     </>
