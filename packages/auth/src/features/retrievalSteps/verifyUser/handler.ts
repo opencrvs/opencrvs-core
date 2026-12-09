@@ -53,6 +53,7 @@ export default async function verifyUserHandler(
       mobile: payload.mobile,
       email: payload.email
     })
+
     const token = generateNonce()
 
     await storeRetrievalStepInformation(
@@ -60,6 +61,7 @@ export default async function verifyUserHandler(
       RetrievalSteps.WAITING_FOR_VERIFICATION,
       { ...result, retrieveFlow, linkId: token }
     )
+
     await setLatestRecoveryLink(result.userId, token)
 
     // Not awaited on purpose. countryconfig waits for the SMTP or SMS send,
