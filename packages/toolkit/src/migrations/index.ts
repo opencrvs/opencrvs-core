@@ -21,6 +21,7 @@ import { main as replaceIncompleteFlag } from './replace-incomplete-flag'
 import { main as requireCoreSignature } from './require-core-signature'
 import { main as removeReindexScope } from './remove-reindex-scope'
 import { main as upgradeTilt } from './upgrade-tilt'
+import { main as upgradeNodeVersion } from './upgrade-node-version'
 
 /**
  * Run the upgrade process for the country config in the current working
@@ -50,6 +51,7 @@ export async function runUpgrade(toolkitVersion: string) {
   await removeReindexScope()
   await upgradeTilt()
   await addE2ETests()
+  await upgradeNodeVersion()
   // Last, so a failed upgrade leaves the version it upgrades from in place
   await updateToolkitDependency(toolkitVersion)
 }

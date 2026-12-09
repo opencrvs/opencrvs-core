@@ -14,6 +14,8 @@ To update your local development environment:
 2. Run `npm install -g corepack && corepack enable pnpm`. Node.js 25 and later do not include Corepack.
 3. Run `pnpm install`.
 
+Country configs must also use Node.js 26 to upgrade to 2.3.0. The published core packages, such as `@opencrvs/mosip`, require Node.js 26. `opencrvs upgrade` moves the country config to Node.js 26. It updates `.nvmrc`, `engines.node` in `package.json` and the `node` images in `Dockerfile`. The Node.js 26 images do not include Yarn or Corepack, so the upgrade also adds a step to `Dockerfile` that installs the tool that each stage uses. Update the Node.js version in your CI workflows if they do not read `.nvmrc`.
+
 [#14656](https://github.com/opencrvs/opencrvs-core/issues/14656)
 
 ## 2.2.0 Release Candidate
