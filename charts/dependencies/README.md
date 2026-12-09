@@ -192,7 +192,7 @@ This section allows you to configure the postgres deployment within your infrast
 | backup.type | string |`dump`|`dump`is a full logical database dump,`differential`is a physical backup using pgBackRest |
 | backup.stanza | string |`main`| Stanza name for pgBackRest, use when backup type is`differential`|
 | backup.server_secret | string |`backup-server-ssh-credentials`| Name of the Kubernetes secret with backup server credentials |
-| backup.known_hosts_secret | string |`backup-server-host-keys`| Name of the Kubernetes secret with the SSH host keys of the backup server, if not defined`backup.backup_known_hosts_secret`is used |
+| backup.known_hosts_secret | string |`backup-server-known-hosts`| Name of the Kubernetes secret with the SSH host keys of the backup server, if not defined`backup.backup_known_hosts_secret`is used |
 | backup.encryption_secret | string |`backup-encryption-secret`| Name of the Kubernetes secret containing the backup encryption key |
 | backup.schedule | dict |`{}`| Backup cronjob schedule |
 | backup.schedule.dump | string |`0 1 _ \* _`| Used only when type=dump, if not defined then value from`backup.schedule`is used |
@@ -203,7 +203,7 @@ This section allows you to configure the postgres deployment within your infrast
 | restore.{} | dict |`{}`| Restore configuration section, for more information please check`values.yaml`and **Restore section** in this README |
 | restore.enabled | string |`false`| Restore enabled or disabled, section has higher priority over global`restore`section |
 | restore.server_secret | string |`backup-server-ssh-credentials`| Name of the Kubernetes secret with backup server credentials, usually backup server is used for restore, thats why credentials are shared |
-| restore.known_hosts_secret | string |`backup-server-host-keys`| Name of the Kubernetes secret with the SSH host keys of the backup server, if not defined`restore.backup_known_hosts_secret`is used |
+| restore.known_hosts_secret | string |`backup-server-known-hosts`| Name of the Kubernetes secret with the SSH host keys of the backup server, if not defined`restore.backup_known_hosts_secret`is used |
 | restore.encryption_secret | string |`restore-encryption-secret`| Name of the Kubernetes secret containing the backup encryption key |
 | restore.schedule | string |`0 3 _ \* \*`| Restore cronjob schedule, if not defined then value from`restore.schedule`is used |
 | restore.cronjob | boolean |`true`| Run restore as cronjob, setting to`false`allows to run one time job, e/g manual restore, or disaster recovery scenario |
@@ -290,14 +290,14 @@ Keep these values in later releases, otherwise RustFS stops using that volume. D
 | backup.enabled          | string | `false`                         | Backup enabled or disabled, section has higher priority over global `backup` section                                                                               |
 | backup.type             | string | `dump`                          | `dump` is a full filesystem dump, `differential` is rsync from RustFS filesystem on remote backup server                                                            |
 | backup.server_secret    | string | `backup-server-ssh-credentials` | Name of the Kubernetes secret with backup server credentials                                                                                                       |
-| backup.known_hosts_secret | string | `backup-server-host-keys`     | Name of the Kubernetes secret with the SSH host keys of the backup server. Uses `backup.backup_known_hosts_secret` if not set                                       |
+| backup.known_hosts_secret | string | `backup-server-known-hosts`     | Name of the Kubernetes secret with the SSH host keys of the backup server. Uses `backup.backup_known_hosts_secret` if not set                                       |
 | backup.schedule         | string | `0 1 * * *`                     | Time to run backup job, if not defined then value from `backup.schedule` is used                                                                                   |
 | backup.server_dir       | string | `n/a`                           | Directory on backup server for encrypted archive backups or filesystem rsync. Uses global value if not set                                                         |
 | restore.{}              | dict   | `{}`                            | Restore configuration section, for more information please check `values.yaml` and **Restore section** in this README                                              |
 | restore.enabled         | string | `false`                         | Enables restore functionality; section overrides global `restore` settings.                                                                                        |
 | restore.type            | string | `dump`                          | Restore method: `dump` (from encrypted archive) or `differential` (same as for backup)                                                                             |
 | restore.server_secret   | string | `backup-server-ssh-credentials` | Name of the Kubernetes secret with backup server credentials, usually backup server is used for restore, thats why credentials are shared                          |
-| restore.known_hosts_secret | string | `backup-server-host-keys`    | Name of the Kubernetes secret with the SSH host keys of the backup server. Uses `restore.backup_known_hosts_secret` if not set                                      |
+| restore.known_hosts_secret | string | `backup-server-known-hosts`    | Name of the Kubernetes secret with the SSH host keys of the backup server. Uses `restore.backup_known_hosts_secret` if not set                                      |
 | restore.schedule        | string | `0 3 * * *`                     | Restore cronjob schedule, if not defined then value from `restore.schedule` is used                                                                                |
 | node_port               | int    | `n/a`                           | Fixed NodePort to expose port `3535` on. Only used when the global `service_type` is `NodePort`, otherwise a random port is assigned                               |
 | node_port_console       | int    | `n/a`                           | Fixed NodePort to expose port `3536` (console) on. Only used when the global `service_type` is `NodePort`, otherwise a random port is assigned                     |
@@ -761,7 +761,7 @@ kubectl create secret generic backup-encryption-secret \
 
 ---
 
-#### c. Backup Server Host Keys (`backup-server-host-keys`)
+#### c. Backup Server Known Hosts (`backup-server-known-hosts`)
 
 Backup and restore jobs connect to the backup server only when it presents one of the SSH host keys in this secret. The jobs fail when the secret or its `known_hosts` file is missing, and when the backup server presents another key.
 
@@ -785,14 +785,14 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 Create the secret:
 
 ```bash
-kubectl create secret generic backup-server-host-keys \
+kubectl create secret generic backup-server-known-hosts \
   --from-file=known_hosts=known_hosts
 ```
 
 When the backup server is replaced or its host keys are regenerated, the backup and restore jobs refuse to connect, which is expected. Verify the new fingerprint in the same way, then delete the secret and follow steps to create new one:
 
 ```bash
-kubectl -n <namespace> delete secret backup-server-host-keys
+kubectl -n <namespace> delete secret backup-server-known-hosts
 ```
 
 Restart Postgres after secret retation:
@@ -811,7 +811,7 @@ The following parameters are available in the `backup` section of the chart valu
 | `enabled`                  | bool   | `false`                         | Enable or disable backups.                                          |
 | `schedule`                 | string | `0 1 * * *`                     | Cron schedule for backup jobs.                                      |
 | `backup_server_secret`     | string | `backup-server-ssh-credentials` | Name of the Kubernetes secret with backup server credentials.       |
-| `backup_known_hosts_secret` | string | `backup-server-host-keys`      | Name of the Kubernetes secret with the SSH host keys of the backup server. |
+| `backup_known_hosts_secret` | string | `backup-server-known-hosts`      | Name of the Kubernetes secret with the SSH host keys of the backup server. |
 | `backup_server_dir`        | string | `n/a`                           | Remote directory on the backup server where backups will be stored. |
 | `backup_encryption_secret` | string | `backup-encryption-secret`      | Name of the Kubernetes secret containing the backup encryption key. |
 
@@ -828,7 +828,7 @@ The restore feature uses the same type of secrets as the backup feature.
 Please follow the instructions in the [Backup Configuration](#backup-configuration) section to create:
 
 - **`backup-server-ssh-credentials`** – connection details for the backup server.
-- **`backup-server-host-keys`** – SSH host keys of the backup server.
+- **`backup-server-known-hosts`** – SSH host keys of the backup server.
 - **`restore-encryption-secret`** – secret containing the encryption key used to decrypt backup files.
 
 > 🔑 Note: The `restore-encryption-secret` may differ from the `backup-encryption-secret`.
@@ -851,7 +851,7 @@ The following parameters are available in the `restore` section of the chart val
 | -------------------------- | ------ | ------------------------------- | -------------------------------------------------------------------- |
 | `enabled`                  | bool   | `false`                         | Enable or disable restore.                                           |
 | `backup_server_secret`     | string | `backup-server-ssh-credentials` | Name of the Kubernetes secret with backup server credentials.        |
-| `backup_known_hosts_secret` | string | `backup-server-host-keys`      | Name of the Kubernetes secret with the SSH host keys of the backup server. |
+| `backup_known_hosts_secret` | string | `backup-server-known-hosts`      | Name of the Kubernetes secret with the SSH host keys of the backup server. |
 | `backup_server_dir`        | string | `n/a`                           | Remote directory on the backup server containing backups.            |
 | `backup_encryption_secret` | string | `restore-encryption-secret`     | Name of the Kubernetes secret containing the restore encryption key. |
 

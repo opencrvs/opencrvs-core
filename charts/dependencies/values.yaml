@@ -193,7 +193,7 @@ postgres:
     # Secret that holds the SSH host keys of the backup server.
     # Expected key in the Secret: known_hosts (output of `ssh-keyscan <backup server>`)
     # Defaults to `backup.backup_known_hosts_secret`.
-    # known_hosts_secret: backup-server-host-keys
+    # known_hosts_secret: backup-server-known-hosts
 
     # Host:
     # host: backup server hostname or IP
@@ -229,7 +229,7 @@ postgres:
     # encryption_secret: restore-encryption-secret
     # server_secret: backup-server-ssh-credentials
     # Defaults to `restore.backup_known_hosts_secret`.
-    # known_hosts_secret: backup-server-host-keys
+    # known_hosts_secret: backup-server-known-hosts
 
     # Host:
     # host: backup server hostname or IP
@@ -504,7 +504,7 @@ rustfs:
 
     # Name of the Kubernetes secret containing the SSH host keys of the backup server.
     # Defaults to `backup.backup_known_hosts_secret`.
-    # known_hosts_secret: backup-server-host-keys
+    # known_hosts_secret: backup-server-known-hosts
 
     # Host:
     # host: backup server hostname or IP
@@ -530,7 +530,7 @@ rustfs:
 
     # Name of the Kubernetes secret containing the SSH host keys of the backup server.
     # Defaults to `restore.backup_known_hosts_secret`.
-    # known_hosts_secret: backup-server-host-keys
+    # known_hosts_secret: backup-server-known-hosts
 
     # Host:
     # host: backup server hostname or IP
@@ -585,7 +585,7 @@ backup:
   # The backup jobs only connect to a backup server that presents one of these keys.
   # The GitHub workflow "Sync GitHub env to Kubernetes" creates the secret and never changes it.
   # Without GitHub workflows, create it yourself, see README.
-  backup_known_hosts_secret: backup-server-host-keys
+  backup_known_hosts_secret: backup-server-known-hosts
 
   # Host:
   # host: backup server hostname or IP
@@ -610,7 +610,7 @@ restore:
   # - ssh_key, ssh key for passwordless connection
   backup_server_secret: backup-server-ssh-credentials
   # Secret to store the SSH host keys of the backup server, see `backup.backup_known_hosts_secret`
-  backup_known_hosts_secret: backup-server-host-keys
+  backup_known_hosts_secret: backup-server-known-hosts
 
   # Host:
   # host: backup server hostname or IP
