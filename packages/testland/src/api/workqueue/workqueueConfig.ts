@@ -17,6 +17,8 @@ import {
   event,
   user
 } from '@opencrvs/toolkit/events'
+import { Event } from '@countryconfig/events/utils/types'
+import { PlaceOfBirth } from '@countryconfig/events/birth/forms/pages/child'
 
 // Example of a column that is used in the workqueue config
 
@@ -249,6 +251,7 @@ export const Workqueues = defineWorkqueues([
     },
     query: {
       ...createdInMyAdminArea,
+      status: { type: 'noneOf', terms: [EventStatus.enum.REVOKED] },
       flags: {
         anyOf: [
           'escalated-to-registrar-general',
@@ -266,7 +269,10 @@ export const Workqueues = defineWorkqueues([
       defaultMessage: 'Pending feedback',
       description: 'Title of pending feedback workqueue'
     },
-    query: { flags: { anyOf: ['escalated-to-registrar-general'] } },
+    query: {
+      status: { type: 'noneOf', terms: [EventStatus.enum.REVOKED] },
+      flags: { anyOf: ['escalated-to-registrar-general'] }
+    },
     action: { type: ActionType.READ }
   },
   {
@@ -277,7 +283,10 @@ export const Workqueues = defineWorkqueues([
       defaultMessage: 'Pending feedback',
       description: 'Title of pending feedback workqueue'
     },
-    query: { flags: { anyOf: ['escalated-to-provincial-registrar'] } },
+    query: {
+      status: { type: 'noneOf', terms: [EventStatus.enum.REVOKED] },
+      flags: { anyOf: ['escalated-to-provincial-registrar'] }
+    },
     action: { type: ActionType.READ }
   },
   {
@@ -311,6 +320,8 @@ export const Workqueues = defineWorkqueues([
     },
     query: {
       ...registeredInMyAdminArea,
+      // Records revoked with the custom action are still REGISTERED, so the 'revoked' flag filter stays
+      status: { type: 'exact', term: EventStatus.enum.REGISTERED },
       flags: {
         anyOf: ['pending-first-certificate-issuance'],
         noneOf: ['revoked', InherentFlags.CORRECTION_REQUESTED]
@@ -333,6 +344,8 @@ export const Workqueues = defineWorkqueues([
     },
     query: {
       ...registeredInMyAdminArea,
+      // Records revoked with the custom action are still REGISTERED, so the 'revoked' flag filter stays
+      status: { type: 'exact', term: EventStatus.enum.REGISTERED },
       flags: {
         anyOf: ['certified-copy-printed-in-advance-of-issuance'],
         noneOf: ['revoked', InherentFlags.CORRECTION_REQUESTED]
@@ -355,9 +368,42 @@ export const Workqueues = defineWorkqueues([
     },
     query: {
       ...registeredInMyAdminArea,
+      // Records revoked with the custom action are still REGISTERED, so the 'revoked' flag filter stays
+      status: { type: 'exact', term: EventStatus.enum.REGISTERED },
       flags: {
         anyOf: [InherentFlags.CORRECTION_REQUESTED],
         noneOf: ['revoked']
+      }
+    },
+    action: { type: ActionType.READ }
+  },
+  {
+    slug: 'revoked',
+    icon: 'FileX',
+    name: {
+      id: 'workqueues.revoked.title',
+      defaultMessage: 'Revoked',
+      description: 'Title of revoked workqueue'
+    },
+    query: {
+      ...registeredInMyAdminArea,
+      status: { type: 'exact', term: EventStatus.enum.REVOKED }
+    },
+    action: { type: ActionType.READ }
+  },
+  {
+    slug: 'home-births',
+    icon: 'FileText',
+    name: {
+      id: 'workqueues.homeBirths.title',
+      defaultMessage: 'Home births',
+      description: 'Title of the workqueue of births at a private home'
+    },
+    query: {
+      ...declaredInMyAdminArea,
+      eventType: Event.Birth,
+      data: {
+        'child.placeOfBirth': { type: 'exact', term: PlaceOfBirth.PRIVATE_HOME }
       }
     },
     action: { type: ActionType.READ }

@@ -1,6 +1,6 @@
 {
   "name": "@opencrvs/testland",
-  "version": "2.1.5",
+  "version": "2.2.0",
   "description": "OpenCRVS country configuration for reference data",
   "os": [
     "darwin",
@@ -34,7 +34,7 @@
     "@eslint/eslintrc": "^3.3.1",
     "@inquirer/editor": "^1.2.13",
     "@octokit/core": "4.2.4",
-    "@playwright/test": "^1.48.0",
+    "@playwright/test": "^1.61.1",
     "@types/google-libphonenumber": "^7.4.23",
     "@types/handlebars": "^4.1.0",
     "@types/hapi__h2o2": "8.3.3",
@@ -115,7 +115,7 @@
     "luxon": "^3.7.1",
     "nanoid": "3",
     "node-fetch": "^2.6.1",
-    "nodemailer": "^7.0.11",
+    "nodemailer": "^10.0.0",
     "opener": "^1.5.1",
     "p-queue": "^6.6.2",
     "pg": "^8.16.3",
@@ -130,7 +130,7 @@
     "uuid": "^11.1.0",
     "whatwg-fetch": "^3.0.0",
     "yargs": "^17.7.2",
-    "zod": "^4.4.3"
+    "zod": "^4.6.5"
   },
   "lint-staged": {
     "src/**/*.{ts,graphql}": [

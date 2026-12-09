@@ -127,7 +127,6 @@ describe('auth proxy', () => {
       '/ping',
       '/.well-known',
       '/internal/service-token',
-      '/internal/reindexing-token',
       '/internal/integration-creator-token',
       '/verifyToken',
       ...allowedAuthPaths.map((path) => path.slice('/auth'.length))
@@ -136,7 +135,7 @@ describe('auth proxy', () => {
         method: '*',
         path,
         handler: (request) => {
-          upstreamHits.push(request.path + request.url.search)
+          upstreamHits.push(request.path)
           return { token: 'minted' }
         }
       })
@@ -179,28 +178,13 @@ describe('auth proxy', () => {
     expect(upstreamHits).toEqual([url.slice('/auth'.length)])
   })
 
-  // 2.1.x still accepts deprecated OAuth parameters in the query string
-  it('forwards the query string on POST /auth/token', async () => {
-    const res = await gateway.inject({
-      method: 'POST',
-      url: '/auth/token?grant_type=client_credentials&client_id=id'
-    })
-
-    expect(res.statusCode).toBe(200)
-    expect(upstreamHits).toEqual([
-      '/token?grant_type=client_credentials&client_id=id'
-    ])
-  })
-
   // Internal auth routes mint tokens without credentials and must only be
   // reachable from inside the cluster, never through the gateway.
   const blockedAttempts = [
     '/auth/internal/integration-creator-token',
-    '/auth/internal/reindexing-token',
     '/auth/internal/service-token',
     '/auth/internal%2Fintegration-creator-token',
     '/auth/internal%2fintegration-creator-token',
-    '/auth/internal%2Freindexing-token',
     '/auth/internal%2Fservice-token',
     '/auth/%2Finternal%2Fintegration-creator-token',
     '/auth/%2E%2E%2Finternal%2Fintegration-creator-token',

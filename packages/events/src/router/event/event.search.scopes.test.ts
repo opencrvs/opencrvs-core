@@ -27,7 +27,8 @@ import {
   generateTranslationConfig,
   getDeclarationFields,
   getOrThrow,
-  pickRandom
+  pickRandom,
+  toVersionedEventConfig
 } from '@opencrvs/commons'
 import { tennisClubMembershipEvent } from '@opencrvs/commons/fixtures'
 import {
@@ -36,11 +37,12 @@ import {
   TEST_USER_DEFAULT_SCOPES
 } from '@events/tests/utils'
 import { mswServer } from '@events/tests/msw'
+import { runReindex } from '@events/service/reindex'
 import {
   payloadGenerator,
   setupHierarchyWithUsers
 } from '@events/tests/generators'
-import { createIndex } from '@events/service/indexing/indexing'
+import { createEventIndex } from '@events/tests/createEventIndex'
 import { env } from '../../environment'
 import { getClient } from '../../storage/postgres/events'
 import {
@@ -686,13 +688,15 @@ test('placeOfEvent scope filters out results between locations and administrativ
     ],
     placeOfEventId: addressFieldId
   })
-  await createIndex(
-    getEventIndexName('event-with-optional-address'),
+  await createEventIndex(
+    'event-with-optional-address',
     getDeclarationFields(eventWithOptionalAddress)
   )
   mswServer.use(
     http.get(`${env.COUNTRY_CONFIG_URL}/config/events`, () => {
-      return HttpResponse.json([eventWithOptionalAddress])
+      return HttpResponse.json([
+        toVersionedEventConfig(eventWithOptionalAddress)
+      ])
     })
   )
 
@@ -872,20 +876,7 @@ test('For users in locations directly under country "administrativeArea" and "al
   expect(events.length).toEqual(sampleSize)
 
   // 3. Index the events to elasticsearch. Tests would timeout when creating >12 registered events
-  const spy = vi.fn()
-  mswServer.use(
-    http.post(`${env.COUNTRY_CONFIG_URL}/reindex`, async (req) => {
-      const body = await req.request.json()
-      spy(body)
-
-      return HttpResponse.json({})
-    })
-  )
-  const reindexClient = createTestClient(users[0], [
-    encodeScope({ type: 'record.reindex' })
-  ])
-
-  await expect(reindexClient.event.reindex.trigger()).resolves.not.toThrow()
+  await expect(runReindex()).resolves.not.toThrow()
 
   const esClient = getOrCreateClient()
 

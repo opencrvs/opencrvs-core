@@ -59,7 +59,6 @@ services:
       - NODE_ENV=development
       - EVENTS_URL=http://events:5555/
       - AUTH_URL=http://auth:4040
-      - COUNTRY_CONFIG_URL=http://countryconfig:3040
       - CHECK_INVALID_TOKEN=true
       - DOCUMENTS_URL=http://documents:9050
   events:
@@ -88,7 +87,6 @@ services:
     environment:
       - REDIS_HOST=redis
       - EVENTS_URL=http://events:5555/
-      - CONFIG_TOKEN_EXPIRY_SECONDS=604800
       - CONFIG_SMS_CODE_EXPIRY_SECONDS=600
       - COUNTRY_CONFIG_URL_INTERNAL=http://countryconfig:3040
   migration:

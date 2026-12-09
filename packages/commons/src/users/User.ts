@@ -12,7 +12,7 @@
 import { DocumentPath } from '../documents'
 import * as z from 'zod/v4'
 import { UUID } from '../uuid'
-import { TokenUserType } from '../authentication'
+import { TokenUserType } from './authentication'
 import {
   EmailValue,
   FieldValue,
@@ -20,13 +20,11 @@ import {
   NameFieldValue
 } from '../events'
 
-export const REINDEX_USER_ID = '00000000-0000-0000-0000-000000000000' as UUID
-
 /**
  * Subject of the short-lived bootstrap token countryconfig uses to register
  * integrations on startup. Must be a well-formed UUID so it can be resolved as
- * a `SystemContext` by services verifying the token — hence the v4 version and
- * variant nibbles rather than an all-zero sentinel like `REINDEX_USER_ID`.
+ * a `SystemContext` by services verifying the token. Hence the v4 version and
+ * variant nibbles.
  */
 export const INTEGRATION_CREATOR_USER_ID =
   '00000000-0000-4000-8000-000000000001' as UUID
@@ -80,6 +78,10 @@ export const CreateUserInput = User.pick({
   data: true
 })
   .extend({
+    /**
+     * The id of the new user. If the input has no id, the server creates one.
+     */
+    id: UUID.optional(),
     username: z.undefined().optional(),
     password: z.undefined().optional(),
     signature: FileFieldValue.optional()

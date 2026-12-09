@@ -10,9 +10,41 @@
  */
 
 import fs from 'fs'
+import path from 'path'
 import * as yaml from 'js-yaml'
 
 import { Secret, Variable } from './github'
+import { warn, info } from './logger'
+
+const INFRASTRUCTURE_VERSION_PLACEHOLDER = '<infrastructure version>'
+
+// Returns the tag in the infrastructure repository that matches the toolkit version
+// If the INFRASTRUCTURE_VERSION environment variable is set, it will be used instead
+export function getInfrastructureTag(): string {
+  if (process.env.INFRASTRUCTURE_VERSION) {
+    info('⚠️  Using the INFRASTRUCTURE_VERSION environment variable to determine the infrastructure version')
+    return process.env.INFRASTRUCTURE_VERSION
+  }
+  try {
+    const { version } = JSON.parse(
+      fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf-8')
+    )
+    // Remove the -rc suffix from the version to get the tag, e.g. 2.2.0-rc.977cf84 -> v2.2.0
+    return `v${version.replace(/^(\d+\.\d+\.\d+)-rc.*$/, '$1')}`
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      throw err
+    }
+    warn(
+      '⚠️  Could not find the toolkit package.json to read the version.',
+      ` Replace ${INFRASTRUCTURE_VERSION_PLACEHOLDER} in the commands`,
+      ' below with the infrastructure version that you use.',
+      ' Or set the INFRASTRUCTURE_VERSION environment variable to the',
+      ' version you want to use. (e.g.)'
+    )
+    return INFRASTRUCTURE_VERSION_PLACEHOLDER
+  }
+}
 
 export function generateLongPassword() {
   const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'

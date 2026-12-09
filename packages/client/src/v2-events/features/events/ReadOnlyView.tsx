@@ -30,15 +30,15 @@ import {
   UUID,
   eventAttachmentPath
 } from '@opencrvs/commons/client'
-import { Content, ContentSize } from '@opencrvs/components/lib/Content'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { Content, ContentSize } from '@opencrvs/components'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { ROUTES } from '@client/v2-events/routes'
 import { Review as ReviewComponent } from '@client/v2-events/features/events/components/Review'
 import { useIntlFormatMessageWithFlattenedParams } from '@client/v2-events/messages/utils'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
 import { useDrafts } from '@client/v2-events/features/drafts/useDrafts'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { recordAnchorDate } from '@client/v2-events/utils'
 import { useOnlineStatus } from '@client/utils'
 import { queryClient, useTRPC } from '@client/v2-events/trpc'
@@ -67,12 +67,14 @@ const OfflineMessageWrapper = styled.div`
 function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
   const events = useEvents()
   const event = events.getEvent.useGetOrDownloadEvent(eventId)
-  const validatorContext = useValidatorContext(event)
 
-  const { getRemoteDraftByEventId } = useDrafts()
-  const draft = getRemoteDraftByEventId(event.id)
-  const { eventConfiguration: configuration } = useEventConfiguration(
-    event.type
+  const { useRemoteDraftByEventId } = useDrafts()
+  const draft = useRemoteDraftByEventId(event.id)
+  const { eventConfiguration: configuration } =
+    useEventConfigurationForRecord(event)
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    configuration
   )
 
   const eventStateWithDraft = useMemo(() => {
@@ -113,11 +115,11 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
       anchor={recordAnchorDate(eventStateWithDraft)}
       annotation={annotation}
       attachmentPath={eventAttachmentPath(eventId)}
+      conditionalContext={conditionalContext}
       form={eventStateWithDraft.declaration}
       formConfig={formConfig}
       reviewFields={fields}
       title={formatMessage(title, eventStateWithDraft.declaration)}
-      validatorContext={validatorContext}
       onEdit={noop}
     />
   )

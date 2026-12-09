@@ -14,7 +14,6 @@ import React, { PropsWithChildren } from 'react'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import { setupServer } from 'msw/node'
 import { Provider } from 'react-redux'
-import superjson from 'superjson'
 import { vi } from 'vitest'
 import {
   ActionStatus,
@@ -24,7 +23,8 @@ import {
   getUUID,
   TENNIS_CLUB_MEMBERSHIP,
   TokenUserType,
-  UUID
+  UUID,
+  INITIAL_EVENT_CONFIG_VERSION_ID
 } from '@opencrvs/commons/client'
 import {
   AppRouter,
@@ -68,6 +68,7 @@ const EVENT_DOCUMENT: EventDocument = {
   type: TENNIS_CLUB_MEMBERSHIP,
   id: getUUID() as UUID,
   trackingId: 'CACHE01',
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
   actions: USER_IDS.map((userId) => ({
@@ -87,8 +88,7 @@ const EVENT_DOCUMENT: EventDocument = {
 // ── MSW / tRPC server ─────────────────────────────────────────────────────────
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
-  links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  links: [httpLink({ url: '/api/events' })]
 })
 
 /** Tracks every HTTP call made to the user.list endpoint. */
