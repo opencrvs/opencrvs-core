@@ -92,7 +92,14 @@ export async function findTemplateDir() {
   return templateDir
 }
 
-/** Every file under `dir`, relative to `root`, with forward slashes. */
+/**
+ * Every file under `dir`, relative to `root`, with forward slashes.
+ *
+ * No step of the current upgrade uses it. It stays here for the steps that
+ * copy a directory from the template, as the migrations README describes.
+ *
+ * @knipignore
+ */
 export function listFiles(root: string, dir: string): string[] {
   const absolute = path.join(root, dir)
 
