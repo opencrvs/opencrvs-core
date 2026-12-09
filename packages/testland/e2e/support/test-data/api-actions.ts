@@ -151,6 +151,17 @@ export async function editAndDeclareViaApi(
   })
 }
 
+/** Assigns the event to the token's user and revokes its registration. */
+export async function revokeViaApi(token: string, eventId: string) {
+  await assignToSelf(token, eventId)
+  await getClient(token).event.actions.revocation.revoke.request.mutate({
+    eventId,
+    transactionId: uuidv4(),
+    declaration: {},
+    annotation: { reason: faker.lorem.sentence() }
+  })
+}
+
 /** Assigns the event to the token's user and archives it. */
 export async function archiveViaApi(token: string, eventId: string) {
   await assignToSelf(token, eventId)
