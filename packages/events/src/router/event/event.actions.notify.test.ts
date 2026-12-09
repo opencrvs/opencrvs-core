@@ -391,7 +391,7 @@ describe('event.actions.notify', () => {
     })
   })
 
-  test(`${ActionType.NOTIFY} action does not fail even if invalid value is sent`, async () => {
+  test(`${ActionType.NOTIFY} rejects a value that fails a field validation`, async () => {
     const { user, generator } = await setupTestCase()
     const client = createTestClient(user, [
       encodeScope({
@@ -414,25 +414,20 @@ describe('event.actions.notify', () => {
       eventId: event.id,
       transactionId: getUUID(),
       declaration: {
-        // applicant.dob can not be in the future in actions other than `NOTIFY`
+        // applicant.dob can not be in the future
         'applicant.dob': '2050-01-01'
       }
     }
 
-    const fetchedEvent = await client.event.actions.notify.request(payload)
-    expect(fetchedEvent.actions).toEqual([
-      expect.objectContaining({ type: ActionType.CREATE }),
-      expect.objectContaining({ type: ActionType.ASSIGN }),
-      expect.objectContaining({
-        type: ActionType.NOTIFY,
-        status: ActionStatus.Requested
-      }),
-      expect.objectContaining({
-        type: ActionType.NOTIFY,
-        status: ActionStatus.Accepted
-      }),
-      expect.objectContaining({ type: ActionType.UNASSIGN })
-    ])
+    const error = await client.event.actions.notify
+      .request(payload)
+      .catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(TRPCError)
+    expect((error as TRPCError).code).toBe('BAD_REQUEST')
+    expect(JSON.parse((error as TRPCError).message)).toContainEqual(
+      expect.objectContaining({ id: 'applicant.dob' })
+    )
   })
 
   test(`${ActionType.NOTIFY} is idempotent`, async () => {

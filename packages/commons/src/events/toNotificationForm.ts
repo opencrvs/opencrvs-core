@@ -18,13 +18,53 @@ type DeclarationReviewConfigInput = z.input<typeof DeclarationReviewConfig>
 type DeclarationReviewConfigOutput = z.infer<typeof DeclarationReviewConfig>
 
 /**
+ * Name parts of a NAME field without `configuration.name`. Parsing the config makes these parts required.
+ */
+const DEFAULT_NAME_PARTS = { firstname: {}, surname: {} }
+
+/**
+ * Makes a NAME field and each of its name parts optional.
+ * The `required` of a name part has priority over the `required` of the field.
+ */
+function toOptionalNameField<F extends FieldConfig | FieldConfigInput>(
+  field: F
+): F {
+  const { configuration } = field as {
+    configuration?: { name?: Record<string, object | undefined> }
+  }
+  const nameParts = configuration?.name ?? DEFAULT_NAME_PARTS
+
+  return {
+    ...field,
+    required: false,
+    configuration: {
+      ...configuration,
+      name: Object.fromEntries(
+        Object.entries(nameParts)
+          .filter(([, part]) => part !== undefined)
+          .map(([id, part]) => [id, { ...part, required: false }])
+      )
+    }
+  } as F
+}
+
+/**
  * Makes a field (and the fields of a field group) optional, and keeps its validations.
  * Core does not run the validations of an empty optional field.
- * Core runs the validations of a field group also when the group is empty, so they are removed.
+ * Validations that can reject an incomplete value are removed:
+ * - Core runs the validations of a field group also when the group is empty.
+ * - An address is never empty, because it always has a country and an address type.
+ *   Address validations, such as `isValidAdministrativeLeafLevel()`, require a complete address.
  */
 function toOptionalField<F extends FieldConfig | FieldConfigInput>(
   field: F
 ): F {
+  if (field.type === FieldType.ADDRESS) {
+    const { validation: _validation, ...address } = field
+
+    return { ...address, required: false } as F
+  }
+
   if (field.type === FieldType.FIELD_GROUP && 'fields' in field) {
     const { validation: _validation, ...group } = field
 
@@ -33,6 +73,10 @@ function toOptionalField<F extends FieldConfig | FieldConfigInput>(
       required: false,
       fields: (group.fields as F[]).map(toOptionalField)
     } as F
+  }
+
+  if (field.type === FieldType.NAME) {
+    return toOptionalNameField(field)
   }
 
   return { ...field, required: false } as F
