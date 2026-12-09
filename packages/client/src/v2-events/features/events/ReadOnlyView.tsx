@@ -9,7 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import React, { useEffect, useMemo, useRef } from 'react'
+import React, { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   useTypedParams,
@@ -26,11 +26,8 @@ import {
   deepMerge,
   EventState,
   getDeclaration,
-  getOrThrow,
   getCurrentEventState,
-  UUID,
-  getAssignmentStatus,
-  AssignmentStatus
+  UUID
 } from '@opencrvs/commons/client'
 import { Content, ContentSize } from '@opencrvs/components'
 import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
@@ -43,12 +40,10 @@ import { withSuspense } from '@client/v2-events/components/withSuspense'
 import { useDrafts } from '@client/v2-events/features/drafts/useDrafts'
 import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { recordAnchorDate } from '@client/v2-events/utils'
-import { useAuthentication } from '@client/utils/userUtils'
 import { useOnlineStatus } from '@client/utils'
 import { queryClient, useTRPC } from '@client/v2-events/trpc'
 
 import { useCanAccessEventWithScopes } from '@client/v2-events/hooks/useCanAccessEventWithScopes'
-import { removeCachedFiles } from '../files/cache'
 
 const messages = defineMessages({
   offlineTitle: {
@@ -74,12 +69,6 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
   const event = events.getEvent.useGetOrDownloadEvent(eventId)
   const onUpload = useEventFileUpload(eventId)
 
-  const maybeAuth = useAuthentication()
-  const authentication = getOrThrow(
-    maybeAuth,
-    'Authentication is not available but is required'
-  )
-
   const { useRemoteDraftByEventId } = useDrafts()
   const draft = useRemoteDraftByEventId(event.id)
   const { eventConfiguration: configuration } =
@@ -97,11 +86,6 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
       : eventState
   }, [draft, event, configuration])
 
-  const assignmentStatus = getAssignmentStatus(
-    eventStateWithDraft,
-    authentication.sub
-  )
-
   const { formatMessage } = useIntlFormatMessageWithFlattenedParams()
 
   const formConfig = getDeclaration(configuration)
@@ -116,20 +100,6 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
 
     return Object.keys(cleaned).length > 0 ? cleaned : undefined
   }, [event, draft])
-
-  // A new event object or assignment status must not remove the files. Only leaving the record does.
-  const latestRef = useRef({ event, assignmentStatus })
-  latestRef.current = { event, assignmentStatus }
-
-  useEffect(() => {
-    return () => {
-      const latest = latestRef.current
-      if (latest.assignmentStatus === AssignmentStatus.ASSIGNED_TO_SELF) {
-        return
-      }
-      void removeCachedFiles(latest.event)
-    }
-  }, [event.id])
 
   const actionConfiguration = configuration.actions.find(
     (a) => a.type === ActionType.READ

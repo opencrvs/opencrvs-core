@@ -1126,7 +1126,7 @@ user.profile.auditList.markedAsDuplicate,Description for marked as duplicate in 
 user.profile.auditList.markedAsNotDuplicate,Description for marked as not duplicate in audit action,Marked as not duplicate,Marqué comme non doublon
 user.profile.auditList.passwordChanged,Description for user change password,Password changed,Password changed
 user.profile.auditList.passwordReset,Description for User reset password action,Reset password,Réinitialiser un mot de passe
-user.profile.auditList.passwordResetByAdmin,Description for sending temporal password action,Sent password,Mot de passe envoyé
+user.profile.auditList.passwordResetByAdmin,Description for sending temporal password action,Reset password,Réinitialiser un mot de passe
 user.profile.auditList.phoneNumberChanged,Description for user change phoneNumber,Phone number changed,Changement de numéro de téléphone
 user.profile.auditList.reInstatedToInProgress,Description for sending registration from Reinstated to In progress audit action,Reinstated to in progress,Réintégré dans les travaux en cours
 user.profile.auditList.refreshSecret,Description for refresh integration client secret audit action,Refreshed client secret,Secret client actualisé
