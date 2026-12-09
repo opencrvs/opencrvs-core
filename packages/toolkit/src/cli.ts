@@ -70,14 +70,14 @@ const UPGRADE_USAGE = `
 Usage: opencrvs upgrade [options]
 
 Upgrade the country config in the current working directory to this toolkit's
-version of OpenCRVS. Upgrade one minor version at a time: toolkit 2.2 upgrades
-a country config on 2.1.
+version of OpenCRVS. Upgrade one minor version at a time: toolkit 2.3 upgrades
+a country config on 2.2.
 
 The upgrade tells which version the country config is on by its
 @opencrvs/toolkit dependency, and updates that dependency itself once done.
 Run it without changing the dependency first, e.g.
 
-  npx @opencrvs/toolkit@2.2 upgrade
+  npx @opencrvs/toolkit@2.3 upgrade
 
 Options:
   -h, --help       Show this message.
