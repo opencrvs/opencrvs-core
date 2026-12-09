@@ -13,6 +13,7 @@ import * as Joi from 'joi'
 import {
   verifyUser,
   storeRetrievalStepInformation,
+  setLatestRecoveryLink,
   padRecoveryResponse,
   RetrievalSteps,
   RetrieveFlow,
@@ -57,8 +58,9 @@ export default async function verifyUserHandler(
     await storeRetrievalStepInformation(
       token,
       RetrievalSteps.WAITING_FOR_VERIFICATION,
-      { ...result, retrieveFlow }
+      { ...result, retrieveFlow, linkId: token }
     )
+    await setLatestRecoveryLink(result.userId, token)
 
     // Not awaited on purpose. countryconfig waits for the SMTP or SMS send,
     // which takes some time and only happens for an address that has an
