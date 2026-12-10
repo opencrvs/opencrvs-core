@@ -59,6 +59,48 @@ describe('updateToolkitDependency', () => {
     ).toBeUndefined()
   })
 
+  it('sets the country config version to the toolkit version', () => {
+    const packageJson = `{
+  "name": "country-config",
+  "version": "2.1.4",
+  "engines": { "node": "22.x.x" },
+  "dependencies": {
+    "@opencrvs/toolkit": "2.1.4"
+  }
+}
+`
+
+    expect(updateToolkitDependency(packageJson, '2.2.0')).toBe(`{
+  "name": "country-config",
+  "version": "2.2.0",
+  "engines": { "node": "22.x.x" },
+  "dependencies": {
+    "@opencrvs/toolkit": "2.2.0"
+  }
+}
+`)
+  })
+
+  it('sets the version when the toolkit dependency is already updated', () => {
+    expect(
+      updateToolkitDependency(
+        '{ "version": "2.1.4", "dependencies": { "@opencrvs/toolkit": "2.2.0" } }',
+        '2.2.0'
+      )
+    ).toBe(
+      '{ "version": "2.2.0", "dependencies": { "@opencrvs/toolkit": "2.2.0" } }'
+    )
+  })
+
+  it('leaves the version alone for a workspace dependency', () => {
+    expect(
+      updateToolkitDependency(
+        '{ "version": "2.0.0", "dependencies": { "@opencrvs/toolkit": "workspace:*" } }',
+        '2.2.0'
+      )
+    ).toBeUndefined()
+  })
+
   it('has nothing to update without a toolkit dependency', () => {
     expect(
       updateToolkitDependency('{ "dependencies": {} }', '2.2.0')

@@ -127,6 +127,13 @@ spec:
                 secretKeyRef:
                   key: COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET
                   name: {{ .Values.countryconfig.integration_client_secret_name }}
+          {{- range .Values.integrations }}
+            - name: {{ .name }}_INTEGRATION_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  key: {{ .name }}_INTEGRATION_CLIENT_ID
+                  name: {{ .secretName }}
+          {{- end }}
           {{- include "render-env-vars" (dict "service_name" "countryconfig" "Values" .Values) }}
           {{- include "resources-helper" (dict "service_name" "countryconfig" "Values" .Values) | indent 10 }}
           {{- include "probes-helper" (dict "service_name" "countryconfig" "Values" .Values) | indent 10 }}

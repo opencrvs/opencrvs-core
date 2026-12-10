@@ -18,7 +18,7 @@ dependency, and updates it itself once done.
 npx @opencrvs/toolkit@2.2 upgrade
 ```
 
-Related documentation: https://documentation.opencrvs.org/v2.0/technical/guides/version-upgrades#step-2-update-code-and-test-locally
+Related documentation: https://github.com/opencrvs/documentation/blob/master/v2.2.0/technical/guides/version-upgrades.md
 
 ## Translations are already handled
 
@@ -57,12 +57,10 @@ itself, which an upgrade has no business rewriting.
 ```bash
 cd opencrvs-core/packages/toolkit
 pnpm build:all
-yarn link "@opencrvs/toolkit"
 
 cd opencrvs-countryconfig
-yarn link "@opencrvs/toolkit"
-yarn
-./node_modules/@opencrvs/toolkit/dist/cli.js upgrade && rm -rf src/api/notification/testData.ts && git reset src/analytics && yarn test:compilation
+pnpm link <path-to>/opencrvs-core/packages/toolkit
+./node_modules/@opencrvs/toolkit/dist/cli.js upgrade && rm -rf src/api/notification/testData.ts && git reset src/analytics && pnpm test:compilation
 ```
 
 We also have a CI check which runs the codemod script in [`.github/workflows/test-upgrade-script.yml`](../../../../.github/workflows/test-upgrade-script.yml)

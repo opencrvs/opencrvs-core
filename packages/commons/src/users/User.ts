@@ -20,15 +20,6 @@ import {
   NameFieldValue
 } from '../events'
 
-/**
- * Subject of the short-lived bootstrap token countryconfig uses to register
- * integrations on startup. Must be a well-formed UUID so it can be resolved as
- * a `SystemContext` by services verifying the token. Hence the v4 version and
- * variant nibbles.
- */
-export const INTEGRATION_CREATOR_USER_ID =
-  '00000000-0000-4000-8000-000000000001' as UUID
-
 export const UserName = NameFieldValue.omit({ middlename: true })
 
 const UserStatus = z.enum(['active', 'deactivated', 'pending'])
