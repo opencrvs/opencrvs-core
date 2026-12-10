@@ -10,6 +10,10 @@
 - `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - Tilt now forwards the ports of PostgreSQL (5432), Elasticsearch (9200), Redis (6379) and MinIO (3535 and 3536) to `localhost` while it runs, so a database client can connect without `kubectl port-forward`. Run `npx @opencrvs/toolkit upgrade` to get the new `tilt/common.tilt` in an existing country configuration. [#14687](https://github.com/opencrvs/opencrvs-core/pull/14687)
 
+### Improvements
+
+- Add an alert when a server needs a restart
+
 ## 2.1.4
 
 ### Security

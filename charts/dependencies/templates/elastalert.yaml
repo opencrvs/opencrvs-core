@@ -13,6 +13,11 @@ spec:
     metadata:
       labels:
         app: elastalert
+      annotations:
+        # Elastalert reads its rules and its config only when the pod starts. A new checksum
+        # restarts the pod when helm upgrade changes them.
+        checksum/rules: {{ include (print $.Template.BasePath "/elastalert-rules-configmap.yaml") . | sha256sum }}
+        checksum/config: {{ include (print $.Template.BasePath "/elastalert-configmap.yaml") . | sha256sum }}
     spec:
       {{- include "opencrvs.imagePullSecrets" (dict "root" . "service" .Values.elastalert) | nindent 6 }}
       initContainers:
