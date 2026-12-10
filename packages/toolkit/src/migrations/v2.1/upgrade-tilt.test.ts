@@ -140,6 +140,18 @@ describe('upgradeTilt', () => {
     )
   })
 
+  it('replaces tilt/common.tilt, so that a country config that already upgraded gets the port forwards', () => {
+    write(
+      'tilt/common.tilt',
+      "k8s_resource('postgres', labels=['4.Dependencies'])\n"
+    )
+
+    upgradeTilt(cwd, TEMPLATE_DIR)
+
+    expect(read('tilt/common.tilt')).toBe(template('tilt/common.tilt'))
+    expect(read('tilt/common.tilt')).toContain('port_forwards')
+  })
+
   it('creates tilt/custom.tilt when missing', () => {
     upgradeTilt(cwd, TEMPLATE_DIR)
 
