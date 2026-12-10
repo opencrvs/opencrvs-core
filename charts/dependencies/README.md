@@ -288,11 +288,11 @@ Keep these values in later releases, otherwise RustFS stops using that volume. D
 | node_selector           | dict   | `{}`                            | Label selector for datastore nodes, usually used to keep data persistent                                                                                           |
 | backup.{}               | dict   | `{}`                            | Backup configuration section, for more information please check `values.yaml` and **Backup section** in this README                                                |
 | backup.enabled          | string | `false`                         | Backup enabled or disabled, section has higher priority over global `backup` section                                                                               |
-| backup.type             | string | `dump`                          | `dump` is a full filesystem dump, `differential` is rsync from RustFS filesystem on remote backup server                                                            |
+| backup.type             | string | `dump`                          | `dump` is a full filesystem dump, `differential` copies the RustFS filesystem to the backup server, encrypted                                                       |
 | backup.server_secret    | string | `backup-server-ssh-credentials` | Name of the Kubernetes secret with backup server credentials                                                                                                       |
 | backup.known_hosts_secret | string | `backup-server-known-hosts`     | Name of the Kubernetes secret with the SSH host keys of the backup server. Uses `backup.backup_known_hosts_secret` if not set                                       |
 | backup.schedule         | string | `0 1 * * *`                     | Time to run backup job, if not defined then value from `backup.schedule` is used                                                                                   |
-| backup.server_dir       | string | `n/a`                           | Directory on backup server for encrypted archive backups or filesystem rsync. Uses global value if not set                                                         |
+| backup.server_dir       | string | `n/a`                           | Directory on backup server for encrypted backups. Uses global value if not set                                                                                     |
 | restore.{}              | dict   | `{}`                            | Restore configuration section, for more information please check `values.yaml` and **Restore section** in this README                                              |
 | restore.enabled         | string | `false`                         | Enables restore functionality; section overrides global `restore` settings.                                                                                        |
 | restore.type            | string | `dump`                          | Restore method: `dump` (from encrypted archive) or `differential` (same as for backup)                                                                             |
@@ -455,6 +455,7 @@ The backup and restore jobs of RustFS run in the utilities image. Start from it 
 - `openssh`
 - `jq`
 - `rsync`
+- `rclone`
 - `minio-client`
 - `coreutils`
 
@@ -470,7 +471,7 @@ After publishing the custom images, point the chart to them through:
 RustFS is backed up and restored by the jobs `rustfs-backup` and `rustfs-restore`, with the scripts in `files/s3`. The settings are `rustfs.backup`, `rustfs.restore` and the global `backup` and `restore`.
 
 - **`dump`** reads the buckets through the S3 API with `mcli`, packs them into one archive, encrypts it and copies it to the backup server. The restore empties the buckets and writes the archive back. It works with any S3 store.
-- **`differential`** runs rsync in the `rsync` sidecar of the RustFS pod and copies the data directory to the backup server, `<server_dir>/<data_dir>`. It leaves out the IAM configuration of the store (`.minio.sys/config/iam/` and `.rustfs.sys/config/iam/`). The restore copies the files back into the running store and hands them to `10001:10001`, the user that RustFS runs as, because the backup server does not keep the owner of a file and RustFS does not start on files that it does not own.
+- **`differential`** runs rclone in the `rclone` sidecar of the RustFS pod. It syncs the data directory to `<server_dir>/<data_dir>` on the backup server over SFTP. rclone encrypts the content and the names of the files with the backup encryption key, so the backup server stores encrypted files only. The backup mirrors the store: a file that is deleted from the store is deleted from the backup at the next run. The IAM configuration of the store (`.minio.sys/config/iam/` and `.rustfs.sys/config/iam/`) is not backed up. The restore copies the files back and sets their owner to `10001:10001`, the user that RustFS runs as. With a key that is not the key of the backup, the backup and the restore stop with an error. To change the key, use a new `server_dir` or delete `<data_dir>` on the backup server.
 
 > [!NOTE]
 > This note is for environments that you upgrade from MinIO.
@@ -479,7 +480,7 @@ RustFS is backed up and restored by the jobs `rustfs-backup` and `rustfs-restore
 >
 > **`differential` backups.** The directory `<data_dir>` on the backup server depends on the data that RustFS uses:
 >
-> - It is `minio` when `rustfs.host_data_path` ends with `/minio`. With `storage_type: pvc`, it is `minio` when `rustfs.pvc.name` is `minio`. RustFS then uses the directory of the MinIO backups and adds to it.
+> - It is `minio` when `rustfs.host_data_path` ends with `/minio`. With `storage_type: pvc`, it is `minio` when `rustfs.pvc.name` is `minio`.
 > - In all other cases it is `rustfs`.
 
 ## Storage Configuration

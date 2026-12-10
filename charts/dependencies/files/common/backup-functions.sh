@@ -4,6 +4,11 @@ backup_log() {
   echo "[$(date +%F\ %H:%M:%S)] $*"
 }
 
+fail() {
+  backup_log "[ERROR] $*" >&2
+  exit 1
+}
+
 create_archive() {
   local source_dir="$1"
   local archive_path="$2"
