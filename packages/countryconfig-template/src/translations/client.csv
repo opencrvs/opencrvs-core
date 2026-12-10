@@ -849,6 +849,7 @@ integrations.managedByCountryConfig,"Label on an integration that the country co
 integrations.motherDetails,Label for mothers details,Mother's details,Information de la mère
 integrations.motherDetailsNoPII,Label for mothers details no PII,Mothers Details (No PII),informationd ela mère (pas de PII)
 integrations.name,Label for name input,Name,Nom
+integrations.nameAlreadyUsed,Error shown when another client already has the name,Client name already being used,Nom du client déjà utilisé
 integrations.nationalIDName,Label for name input for National ID,Name,Nom
 integrations.newIntegrationDescription,Description to help user fill name and type of a new integration client,Add a unique name and select the type of client you would like to create,Ajoutez un nom unique et sélectionnez le type de client que vous souhaitez créer
 integrations.pageIntroduction,Label for the text integration page intorduction,"For each new client that needs to integrate with OpenCRVS you can create unique client IDs. A number of integration use cases are currently supported, based on both API and webhook technologies.","Pour chaque nouveau client qui doit s'intégrer à OpenCRVS, vous pouvez créer des identifiants client uniques. Un certain nombre de cas d'utilisation de l'intégration sont actuellement pris en charge, sur la base des technologies API et webhook"
