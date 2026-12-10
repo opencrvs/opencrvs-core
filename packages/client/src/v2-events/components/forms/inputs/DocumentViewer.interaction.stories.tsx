@@ -230,3 +230,76 @@ export const FirstPdfPageShowsBeforeAllPagesLoad: Story = {
   },
   render: () => <DocumentViewer id="document_section" options={[pdfOption]} />
 }
+
+const pdfOptions = ['first', 'second'].map(
+  (name): Option<DocumentViewerOptionValue> => ({
+    label: `${name} document`,
+    value: {
+      id: name,
+      filename: `${name}.pdf`,
+      url: `events/3f1e9a52-7c4b-4d2e-9a6f-1b8c5d7e2f40/${name}.pdf` as DocumentPath
+    }
+  })
+)
+
+let workersStarted = 0
+
+export const SwitchingPdfsStartsOneWorker: Story = {
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    msw: { handlers: { files: [passiveFileRoute] } }
+  },
+  beforeEach: async () => {
+    await caches.open(CACHE_NAME)
+    await Promise.all(
+      pdfOptions.map(async ({ value }) =>
+        cacheFile({
+          url: value.url,
+          file: new File([TestPdf], value.filename, { type: 'application/pdf' })
+        })
+      )
+    )
+
+    workersStarted = 0
+    const BrowserWorker = window.Worker
+    window.Worker = class extends BrowserWorker {
+      constructor(...args: ConstructorParameters<typeof Worker>) {
+        super(...args)
+        workersStarted++
+      }
+    }
+
+    return () => {
+      window.Worker = BrowserWorker
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    const [first, second] = pdfOptions
+    const showsPdf = async () =>
+      waitFor(
+        async () =>
+          expect(canvasElement.querySelector('canvas')).toBeInTheDocument(),
+        { timeout: 5000 }
+      )
+
+    await step('Switches between the PDFs', async () => {
+      for (const [from, to] of [
+        [first, second],
+        [second, first],
+        [first, second]
+      ]) {
+        await showsPdf()
+        await userEvent.click(canvas.getByText(from.label))
+        await userEvent.click(await canvas.findByText(to.label))
+      }
+      await showsPdf()
+    })
+
+    await step('Starts at most one PDF worker', async () => {
+      await expect(workersStarted).toBeLessThanOrEqual(1)
+    })
+  },
+  render: () => <DocumentViewer id="document_section" options={pdfOptions} />
+}

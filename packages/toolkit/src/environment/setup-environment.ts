@@ -48,14 +48,18 @@ import {
 } from './github'
 
 import { derivedVariables } from './derived-variables'
-import { generateLongPassword, findExistingValue } from './utils'
+import {
+  generateLongPassword,
+  findExistingValue,
+  getInfrastructureTag
+} from './utils'
 import {
   generateIntegrationSecret,
   getIntegrationSecretNames,
   parseIntegrationNames
 } from './integrations'
 
-import { error, info, log, success, warn } from './logger'
+import { error, log, warn, separator } from './logger'
 import { generateInventory, copyChartsValues } from './templates'
 import { generateSSHKeyPair } from './ssh-keygen'
 import { updateWorkflowEnvironments } from './update-workflows'
@@ -1775,48 +1779,60 @@ export async function runSetupEnvironment() {
   log('\n', kleur.bold().underline('Updating workflow files'))
   await updateWorkflowEnvironments()
 
-  let addon_message =
-    kubeWorkerNodes.length > 0 || configureBackup
-      ? '--------------------------------------------------------------------------------------------\n' +
-        `\n➡️ ${kleur.bold().yellow('COPY the SSH public key from the master VM to your clipboard')}\n` +
-        '--------------------------------------------------------------------------------------------\n'
+  // FIXME: Move message to a separate function, and add a link to the deployment guide
+  if (!environment_exists) {
+    const githubTag = getInfrastructureTag()
+
+    let master_bootstrap_command =
+      kleur
+        .bold()
+        .yellow(
+          '➡️ Run following command on Kubernetes master VM to bootstrap self-hosted runner:\n'
+        ) +
+      `curl -sfL https://raw.githubusercontent.com/opencrvs/infrastructure/refs/tags/${githubTag}/scripts/bootstrap/opencrvs-bootstrap.sh -o opencrvs-bootstrap.sh && \\\ \n` +
+      `bash opencrvs-bootstrap.sh --owner ${githubOrganisation} \\\ \n` +
+      `          --repo ${githubRepository} \\\ \n` +
+      `          --env ${environment} \\\ \n` +
+      `          --enable-runner\n\n`
+
+    let worker_bootstrap_command =
+      kubeWorkerNodes.length > 0
+        ? kleur
+            .bold()
+            .yellow(
+              '➡️ Run following command on Kubernetes worker VM to create provision user and setup SSH key:\n'
+            ) +
+          `curl -sfL https://raw.githubusercontent.com/opencrvs/infrastructure/refs/tags/${githubTag}/scripts/bootstrap/opencrvs-bootstrap.sh -o opencrvs-bootstrap.sh && \\\ \n` +
+          `bash opencrvs-bootstrap.sh --ssh-public-key "${kleur.bold('[PUT PROVISION USER PUBLIC KEY FROM MASTER NODE]')}"\n\n`
+        : ''
+
+    let backup_bootstrap_command = configureBackup
+      ? kleur
+          .bold()
+          .yellow(
+            '\n➡️ Run following command on backup server to create provision user and setup SSH key:\n'
+          ) +
+        `curl -sfL https://raw.githubusercontent.com/opencrvs/infrastructure/refs/tags/${githubTag}/scripts/bootstrap/opencrvs-bootstrap.sh -o opencrvs-bootstrap.sh && \\\ \n` +
+        `bash opencrvs-bootstrap.sh --ssh-public-key "${kleur.bold('[PUT PROVISION USER PUBLIC KEY FROM MASTER NODE]')}"\n\n`
       : ''
-  addon_message +=
-    kubeWorkerNodes.length > 0
-      ? `➡️ ${kleur.bold().yellow('Run following command on Kubernetes worker VM to create provision user and setup SSH key:')}\n` +
-        '\n' +
-        'curl -sfL https://raw.githubusercontent.com/opencrvs/infrastructure/refs/heads/develop/scripts/bootstrap/opencrvs-bootstrap.sh -o opencrvs-bootstrap.sh && \\ \n' +
-        `bash opencrvs-bootstrap.sh --ssh-public-key "${kleur.bold('[PUT PROVISION USER PUBLIC KEY FROM MASTER NODE]')}"\n`
-      : ''
 
-  addon_message += configureBackup
-    ? `\n➡️ ${kleur.bold().yellow('Run following command on backup server to create provision user and setup SSH key:')}\n` +
-      'curl -sfL https://raw.githubusercontent.com/opencrvs/infrastructure/refs/heads/develop/scripts/bootstrap/opencrvs-bootstrap.sh -o opencrvs-bootstrap.sh && \\ \n' +
-      `bash opencrvs-bootstrap.sh --ssh-public-key "${kleur.bold('[PUT PROVISION USER PUBLIC KEY FROM MASTER NODE]')}"`
-    : ''
-
-  log(`
-${kleur.yellow('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')}
-Follow the steps below to complete the setup of your environment:
-${kleur.yellow('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')}
-➡️ ${kleur.bold().yellow('Run following command on Kubernetes master VM to bootstrap self-hosted runner:')}
-
-curl -sfL https://raw.githubusercontent.com/opencrvs/infrastructure/refs/heads/develop/scripts/bootstrap/opencrvs-bootstrap.sh -o opencrvs-bootstrap.sh && \\
-bash opencrvs-bootstrap.sh --owner ${githubOrganisation} \\
-            --repo ${githubRepository} \\
-            --env ${environment} \\
-            --token ${githubToken} \\
-            --enable-runner
-
-${addon_message}
-
-${kleur.yellow('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')}
-${kleur.yellow('Please KINDLY read hints above')}
-    `)
+    log(
+        kleur.yellow(separator() + '\n') +
+        'Follow the steps below to complete the setup of your environment:\n' +
+        kleur.yellow(separator() + '\n') +
+        master_bootstrap_command +
+        worker_bootstrap_command +
+        backup_bootstrap_command
+    )
+  }
   log(
-    '\nAll secrets and variables were printed above.',
-    kleur
-      .bold()
-      .yellow('Store them in a password manager — they are not saved to disk.')
+    `${kleur.yellow(separator())}\n` +
+      `${kleur.bold().yellow('Please KINDLY read hints all hints')}\n` +
+      '\nAll secrets and variables were printed above.\n' +
+      kleur
+        .bold()
+        .yellow(
+          'Store them in a password manager — they are not saved to disk.'
+        )
   )
 }
