@@ -61,8 +61,6 @@ events:
     TWO_FA_ENABLED: {{two_fa_enabled}}
 
 {{#if integrations.length}}
-# The chart makes the Secret of each integration. To change this list, run
-# `environment init` again: a list in values.override.yaml replaces this one.
 integrations:
 {{#each integrations}}
   - name: {{name}}
