@@ -10,6 +10,8 @@
  */
 import { buttonMessages } from '@client/i18n/messages'
 import { integrationMessages } from '@client/i18n/messages/views/integrations'
+import { messages as notificationMessages } from '@client/i18n/messages/views/notifications'
+import { useOnlineStatus } from '@client/utils'
 import { EMPTY_STRING } from '@client/utils/constants'
 import { useUsers } from '@client/v2-events/hooks/useUsers'
 import { getUsersFullName } from '@client/v2-events/utils'
@@ -162,6 +164,7 @@ export function SystemList() {
 
   const { getUsers } = useUsers()
   const users = getUsers.getAllCached()
+  const isOnline = useOnlineStatus()
 
   const isClientNameUsed = integrations.some(
     ({ name }) =>
@@ -681,6 +684,7 @@ export function SystemList() {
                   key="submit-client-form"
                   id="submitClientForm"
                   disabled={
+                    !isOnline ||
                     !newSystemType ||
                     newClientName === EMPTY_STRING ||
                     isClientNameUsed ||
@@ -804,6 +808,14 @@ export function SystemList() {
                 >
                   documentation.opencrvs.org
                 </Link>
+              </PaddedAlert>
+            )}
+
+            {!isOnline && (
+              <PaddedAlert type="warning">
+                {intl.formatMessage(
+                  notificationMessages.userFormFailForOffline
+                )}
               </PaddedAlert>
             )}
           </>

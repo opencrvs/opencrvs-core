@@ -15,6 +15,7 @@ import { http, HttpResponse } from 'msw'
 import { onlineManager } from '@tanstack/react-query'
 import { TestUserRole } from '@opencrvs/commons/client'
 import { AppRouter } from '@client/v2-events/trpc'
+import { setNavigatorOnline } from '@client/tests/storybook-utils'
 import { routesConfig } from '@client/v2-events/routes'
 import { SYSTEM_LIST } from '@client/navigation/routes'
 import { SystemList } from './Systems'
@@ -158,7 +159,9 @@ export const ClientNameAlreadyUsed: Story = {
       await expect(
         await canvas.findByText('Client name already being used')
       ).toBeVisible()
-      await expect(canvas.getByRole('button', { name: 'Create' })).toBeDisabled()
+      await expect(
+        canvas.getByRole('button', { name: 'Create' })
+      ).toBeDisabled()
     })
 
     await step('A new name shows no error', async () => {
@@ -178,10 +181,13 @@ let createRequests = 0
  * A create that React Query paused while offline ran once for each click when
  * the client was online again, so the user got more than one client.
  */
-export const CreateClientFailsWhileOffline: Story = {
+export const CreateClientWhileOffline: Story = {
   beforeEach: () => {
     createRequests = 0
-    return () => onlineManager.setOnline(true)
+    return () => {
+      setNavigatorOnline(true)
+      onlineManager.setOnline(true)
+    }
   },
   parameters: {
     msw: {
@@ -199,18 +205,31 @@ export const CreateClientFailsWhileOffline: Story = {
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
     const nameInput = await openCreateClientDialog(canvasElement)
+    await userEvent.type(nameInput, 'Offline system')
 
-    await step('Create a client while offline', async () => {
-      onlineManager.setOnline(false)
-      await userEvent.type(nameInput, 'Offline system')
-      await userEvent.click(canvas.getByRole('button', { name: 'Create' }))
-    })
-
-    await step('The request fails at once and is sent only once', async () => {
+    await step('Create is disabled while the browser is offline', async () => {
+      setNavigatorOnline(false)
       await expect(
-        await canvas.findByText('Something went wrong', {}, { timeout: 5000 })
+        await canvas.findByText('Offline. Try again when reconnected')
       ).toBeVisible()
-      await expect(createRequests).toBe(1)
+      await expect(
+        canvas.getByRole('button', { name: 'Create' })
+      ).toBeDisabled()
     })
+
+    await step(
+      'A create that fails while React Query is offline is sent only once',
+      async () => {
+        setNavigatorOnline(true)
+        onlineManager.setOnline(false)
+        const createButton = canvas.getByRole('button', { name: 'Create' })
+        await waitFor(async () => expect(createButton).toBeEnabled())
+        await userEvent.click(createButton)
+        await expect(
+          await canvas.findByText('Something went wrong', {}, { timeout: 5000 })
+        ).toBeVisible()
+        await expect(createRequests).toBe(1)
+      }
+    )
   }
 }
