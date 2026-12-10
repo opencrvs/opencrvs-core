@@ -29,11 +29,21 @@ import { useFileUpload } from './useFileUpload'
 
 const uploadedPaths: string[] = []
 
+/*
+ * Do not use `request.formData()` here. In Node.js 26, the undici multipart parser
+ * creates file entries with the global `File`, which is the jsdom `File` in this
+ * environment, and then rejects them. Read the `path` field from the raw body instead.
+ */
+async function readPathField(request: Request) {
+  const body = await request.text()
+  return /name="path"\r\n\r\n([^\r]*)\r\n/.exec(body)?.[1]
+}
+
 const server = setupServer(
   http.post('/api/upload', async ({ request }) => {
-    const formData = await request.formData()
-    uploadedPaths.push(String(formData.get('path')))
-    return HttpResponse.text(String(formData.get('path')))
+    const path = String(await readPathField(request))
+    uploadedPaths.push(path)
+    return HttpResponse.text(path)
   })
 )
 

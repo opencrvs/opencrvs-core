@@ -40,7 +40,7 @@ importers:
         version: 7.1.2
       '@opencrvs/toolkit':
         specifier: 2.2.0-rc.3de9f86
-        version: 2.2.0-rc.3de9f86(@types/node@18.19.130)(typescript@7.0.2)
+        version: 2.2.0-rc.3de9f86(@types/node@26.6.11)(typescript@7.0.2)
       '@opentelemetry/auto-instrumentations-node':
         specifier: ^0.78.0
         version: 0.78.0(@opentelemetry/api@1.9.1)(@opentelemetry/core@2.12.1(@opentelemetry/api@1.9.1))
@@ -78,8 +78,8 @@ importers:
         specifier: ^3.7.1
         version: 3.7.2
       '@types/node':
-        specifier: ^18.19.1
-        version: 18.19.130
+        specifier: ^26.6.11
+        version: 26.6.11
       '@types/node-fetch':
         specifier: ^2.6.2
         version: 2.6.13
@@ -245,7 +245,7 @@ importers:
         version: 16.5.0
       inquirer:
         specifier: ^9.2.12
-        version: 9.3.8(@types/node@18.19.130)
+        version: 9.3.8(@types/node@26.6.11)
       js-yaml:
         specifier: ^4.1.0
         version: 4.3.0
@@ -278,13 +278,13 @@ importers:
         version: 27.0.2
       vite:
         specifier: ^8.1.5
-        version: 8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)
+        version: 8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)
       vite-tsconfig-paths:
         specifier: ^4.3.2
-        version: 4.3.2(typescript@7.0.2)(vite@8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1))
+        version: 4.3.2(typescript@7.0.2)(vite@8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1))
       vitest:
         specifier: ^4.1.10
-        version: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@18.19.130)(vite@8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1))
+        version: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(vite@8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1))
 
 packages:
 
@@ -1802,11 +1802,11 @@ packages:
   '@types/node-fetch@2.6.13':
     resolution: {integrity: sha512-QGpRVpzSaUs30JBSGPjOg4Uveu384erbHBoT1zeONvyCfwQxIkUshLAOqN/k9EjGviPRmWTTe6aH2qySWKTVSw==}
 
-  '@types/node@18.19.130':
-    resolution: {integrity: sha512-GRaXQx6jGfL8sKfaIDD6OupbIHBr9jv7Jnaml9tB7l4v068PAOXqfcujMMo5PhbIs6ggR1XODELqahT2R8v0fg==}
-
   '@types/node@20.19.43':
     resolution: {integrity: sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA==}
+
+  '@types/node@26.6.11':
+    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
 
   '@types/nodemailer@6.4.24':
     resolution: {integrity: sha512-Ww4u0rT9wQNXh4JiQaIwx3QWdcOFXzOjQA2zc+jtFYNmQiT4mIUqcDin51bDFdkzKubFnQCZNK7FIHlPKQ/q9w==}
@@ -4632,11 +4632,11 @@ packages:
   undefsafe@2.0.5:
     resolution: {integrity: sha512-WxONCrssBM8TSPRqN5EmsjVrsv4A8X12J4ArBiiayv3DyyG3ZlIg6yysuuSYdZsVz3TKcTg2fd//Ujd4CHV1iA==}
 
-  undici-types@5.26.5:
-    resolution: {integrity: sha512-JlCMO+ehdEIKqlFxk6IfVoAUVmgz7cU7zD/h9XZ0qzeosSHmUJVOzSQvvYSYWXkFXC+IfLKSIffhv0sVZup6pA==}
-
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
+
+  undici-types@8.9.0:
+    resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
   union-value@1.0.1:
     resolution: {integrity: sha512-tJfXmxMeWYnczCVs7XAEvIV7ieppALdyepWMkHkwciRpZraG/xwT+s2JN8+pr1+8jCRf80FFzvr+MpQeeoF4Xg==}
@@ -5378,33 +5378,33 @@ snapshots:
 
   '@inquirer/ansi@2.0.7': {}
 
-  '@inquirer/checkbox@5.2.1(@types/node@18.19.130)':
+  '@inquirer/checkbox@5.2.1(@types/node@26.6.11)':
     dependencies:
       '@inquirer/ansi': 2.0.7
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
       '@inquirer/figures': 2.0.7
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/confirm@6.1.1(@types/node@18.19.130)':
+  '@inquirer/confirm@6.1.1(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/core@11.2.1(@types/node@18.19.130)':
+  '@inquirer/core@11.2.1(@types/node@26.6.11)':
     dependencies:
       '@inquirer/ansi': 2.0.7
       '@inquirer/figures': 2.0.7
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
       cli-width: 4.1.0
       fast-wrap-ansi: 0.2.2
       mute-stream: 3.0.0
       signal-exit: 4.1.0
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@inquirer/core@6.0.0':
     dependencies:
@@ -5430,107 +5430,107 @@ snapshots:
       chalk: 4.1.2
       external-editor: 3.1.0
 
-  '@inquirer/editor@5.2.2(@types/node@18.19.130)':
+  '@inquirer/editor@5.2.2(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
-      '@inquirer/external-editor': 3.0.3(@types/node@18.19.130)
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
+      '@inquirer/external-editor': 3.0.3(@types/node@26.6.11)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/expand@5.1.1(@types/node@18.19.130)':
+  '@inquirer/expand@5.1.1(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/external-editor@1.0.3(@types/node@18.19.130)':
+  '@inquirer/external-editor@1.0.3(@types/node@26.6.11)':
     dependencies:
       chardet: 2.2.0
       iconv-lite: 0.7.3
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/external-editor@3.0.3(@types/node@18.19.130)':
+  '@inquirer/external-editor@3.0.3(@types/node@26.6.11)':
     dependencies:
       chardet: 2.2.0
       iconv-lite: 0.7.3
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@inquirer/figures@1.0.15': {}
 
   '@inquirer/figures@2.0.7': {}
 
-  '@inquirer/input@5.1.2(@types/node@18.19.130)':
+  '@inquirer/input@5.1.2(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/number@4.1.1(@types/node@18.19.130)':
+  '@inquirer/number@4.1.1(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/password@5.1.1(@types/node@18.19.130)':
+  '@inquirer/password@5.1.1(@types/node@26.6.11)':
     dependencies:
       '@inquirer/ansi': 2.0.7
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/prompts@8.5.2(@types/node@18.19.130)':
+  '@inquirer/prompts@8.5.2(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/checkbox': 5.2.1(@types/node@18.19.130)
-      '@inquirer/confirm': 6.1.1(@types/node@18.19.130)
-      '@inquirer/editor': 5.2.2(@types/node@18.19.130)
-      '@inquirer/expand': 5.1.1(@types/node@18.19.130)
-      '@inquirer/input': 5.1.2(@types/node@18.19.130)
-      '@inquirer/number': 4.1.1(@types/node@18.19.130)
-      '@inquirer/password': 5.1.1(@types/node@18.19.130)
-      '@inquirer/rawlist': 5.3.1(@types/node@18.19.130)
-      '@inquirer/search': 4.2.1(@types/node@18.19.130)
-      '@inquirer/select': 5.2.1(@types/node@18.19.130)
+      '@inquirer/checkbox': 5.2.1(@types/node@26.6.11)
+      '@inquirer/confirm': 6.1.1(@types/node@26.6.11)
+      '@inquirer/editor': 5.2.2(@types/node@26.6.11)
+      '@inquirer/expand': 5.1.1(@types/node@26.6.11)
+      '@inquirer/input': 5.1.2(@types/node@26.6.11)
+      '@inquirer/number': 4.1.1(@types/node@26.6.11)
+      '@inquirer/password': 5.1.1(@types/node@26.6.11)
+      '@inquirer/rawlist': 5.3.1(@types/node@26.6.11)
+      '@inquirer/search': 4.2.1(@types/node@26.6.11)
+      '@inquirer/select': 5.2.1(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/rawlist@5.3.1(@types/node@18.19.130)':
+  '@inquirer/rawlist@5.3.1(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/search@4.2.1(@types/node@18.19.130)':
+  '@inquirer/search@4.2.1(@types/node@26.6.11)':
     dependencies:
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
       '@inquirer/figures': 2.0.7
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
-  '@inquirer/select@5.2.1(@types/node@18.19.130)':
+  '@inquirer/select@5.2.1(@types/node@26.6.11)':
     dependencies:
       '@inquirer/ansi': 2.0.7
-      '@inquirer/core': 11.2.1(@types/node@18.19.130)
+      '@inquirer/core': 11.2.1(@types/node@26.6.11)
       '@inquirer/figures': 2.0.7
-      '@inquirer/type': 4.0.7(@types/node@18.19.130)
+      '@inquirer/type': 4.0.7(@types/node@26.6.11)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@inquirer/type@1.5.5':
     dependencies:
       mute-stream: 1.0.0
 
-  '@inquirer/type@4.0.7(@types/node@18.19.130)':
+  '@inquirer/type@4.0.7(@types/node@26.6.11)':
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@isaacs/cliui@8.0.2':
     dependencies:
@@ -5605,10 +5605,10 @@ snapshots:
     dependencies:
       '@octokit/openapi-types': 18.1.1
 
-  '@opencrvs/toolkit@2.2.0-rc.3de9f86(@types/node@18.19.130)(typescript@7.0.2)':
+  '@opencrvs/toolkit@2.2.0-rc.3de9f86(@types/node@26.6.11)(typescript@7.0.2)':
     dependencies:
       '@hapi/boom': 10.0.1
-      '@inquirer/prompts': 8.5.2(@types/node@18.19.130)
+      '@inquirer/prompts': 8.5.2(@types/node@26.6.11)
       '@octokit/core': 4.2.1
       '@trpc/client': 11.4.3(@trpc/server@11.18.0(typescript@7.0.2))(typescript@7.0.2)
       '@trpc/server': 11.18.0(typescript@7.0.2)
@@ -6472,7 +6472,7 @@ snapshots:
 
   '@types/bunyan@1.8.11':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/chai@5.2.3':
     dependencies:
@@ -6485,7 +6485,7 @@ snapshots:
 
   '@types/connect@3.4.38':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/csv2json@1.4.5':
     dependencies:
@@ -6495,7 +6495,7 @@ snapshots:
 
   '@types/duplexify@3.6.5':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/estree@1.0.9': {}
 
@@ -6523,7 +6523,7 @@ snapshots:
       '@types/hapi__catbox': 12.1.0
       '@types/hapi__mimos': 4.1.4
       '@types/hapi__shot': 6.0.0
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
       joi: 17.13.4
 
   '@types/hapi__inert@5.2.1':
@@ -6562,38 +6562,38 @@ snapshots:
 
   '@types/memcached@2.2.10':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/mime-db@1.43.6': {}
 
   '@types/mute-stream@0.0.4':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/mysql@2.15.27':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/node-fetch@2.6.13':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
       form-data: 4.0.6
-
-  '@types/node@18.19.130':
-    dependencies:
-      undici-types: 5.26.5
 
   '@types/node@20.19.43':
     dependencies:
       undici-types: 6.21.0
 
+  '@types/node@26.6.11':
+    dependencies:
+      undici-types: 8.9.0
+
   '@types/nodemailer@6.4.24':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/oracledb@6.5.2':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/pg-pool@2.0.7':
     dependencies:
@@ -6601,19 +6601,19 @@ snapshots:
 
   '@types/pg@8.15.6':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
       pg-protocol: 1.15.0
       pg-types: 2.2.0
 
   '@types/pg@8.20.0':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
       pg-protocol: 1.15.0
       pg-types: 2.2.0
 
   '@types/prompts@2.4.9':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
       kleur: 3.0.3
 
   '@types/prop-types@15.7.15': {}
@@ -6621,7 +6621,7 @@ snapshots:
   '@types/pumpify@1.4.5':
     dependencies:
       '@types/duplexify': 3.6.5
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/react-intl@3.0.0(react@18.3.1)(typescript@7.0.2)':
     dependencies:
@@ -6637,20 +6637,20 @@ snapshots:
 
   '@types/stream-chain@2.1.0':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/stream-json@1.7.8':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
       '@types/stream-chain': 2.1.0
 
   '@types/tedious@4.0.14':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/through@0.0.33':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
 
   '@types/wrap-ansi@3.0.0': {}
 
@@ -6814,13 +6814,13 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.1.1
 
-  '@vitest/mocker@4.1.10(vite@8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1))':
+  '@vitest/mocker@4.1.10(vite@8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1))':
     dependencies:
       '@vitest/spy': 4.1.10
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)
+      vite: 8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)
 
   '@vitest/pretty-format@4.1.10':
     dependencies:
@@ -8050,9 +8050,9 @@ snapshots:
 
   inherits@2.0.4: {}
 
-  inquirer@9.3.8(@types/node@18.19.130):
+  inquirer@9.3.8(@types/node@26.6.11):
     dependencies:
-      '@inquirer/external-editor': 1.0.3(@types/node@18.19.130)
+      '@inquirer/external-editor': 1.0.3(@types/node@26.6.11)
       '@inquirer/figures': 1.0.15
       ansi-escapes: 4.3.2
       cli-width: 4.1.0
@@ -9059,7 +9059,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.2
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
       long: 5.3.2
 
   pstree.remy@1.1.8: {}
@@ -9686,9 +9686,9 @@ snapshots:
 
   undefsafe@2.0.5: {}
 
-  undici-types@5.26.5: {}
-
   undici-types@6.21.0: {}
+
+  undici-types@8.9.0: {}
 
   union-value@1.0.1:
     dependencies:
@@ -9718,18 +9718,18 @@ snapshots:
 
   uuid@9.0.1: {}
 
-  vite-tsconfig-paths@4.3.2(typescript@7.0.2)(vite@8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)):
+  vite-tsconfig-paths@4.3.2(typescript@7.0.2)(vite@8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)):
     dependencies:
       debug: 4.4.3
       globrex: 0.1.2
       tsconfck: 3.1.6(typescript@7.0.2)
     optionalDependencies:
-      vite: 8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)
+      vite: 8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
       - typescript
 
-  vite@8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1):
+  vite@8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 2.3.2
@@ -9737,16 +9737,16 @@ snapshots:
       rolldown: 1.1.5
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
       esbuild: 0.18.20
       fsevents: 2.3.3
       tsx: 4.23.1
       yaml: 2.9.1
 
-  vitest@4.1.10(@opentelemetry/api@1.9.1)(@types/node@18.19.130)(vite@8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)):
+  vitest@4.1.10(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(vite@8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)):
     dependencies:
       '@vitest/expect': 4.1.10
-      '@vitest/mocker': 4.1.10(vite@8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1))
+      '@vitest/mocker': 4.1.10(vite@8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1))
       '@vitest/pretty-format': 4.1.10
       '@vitest/runner': 4.1.10
       '@vitest/snapshot': 4.1.10
@@ -9763,11 +9763,11 @@ snapshots:
       tinyexec: 1.2.4
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.1
-      vite: 8.1.5(@types/node@18.19.130)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)
+      vite: 8.1.5(@types/node@26.6.11)(esbuild@0.18.20)(tsx@4.23.1)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
-      '@types/node': 18.19.130
+      '@types/node': 26.6.11
     transitivePeerDependencies:
       - msw
 

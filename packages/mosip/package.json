@@ -14,7 +14,7 @@
   },
   "typings": "build/index.d.ts",
   "engines": {
-    "node": "22.x.x"
+    "node": "26.x.x"
   },
   "scripts": {
     "build": "tsc",

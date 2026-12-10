@@ -43,7 +43,7 @@
     "@types/jest": "^26.0.14",
     "@types/jsonwebtoken": "^9.0.0",
     "@types/lodash": "^4.14.108",
-    "@types/node": "18.19.130",
+    "@types/node": "^26.6.11",
     "@types/node-fetch": "^2.5.12",
     "@typescript-eslint/eslint-plugin": "8.63.0",
     "@typescript-eslint/parser": "8.63.0",

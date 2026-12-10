@@ -10,6 +10,7 @@
  */
 import { main as addTranslations } from './persistent/add-translations'
 import { main as updateToolkitDependency } from './persistent/update-toolkit-dependency'
+import { main as upgradeNodeVersion } from './upgrade-node-version'
 
 /**
  * Run the upgrade process for the country config in the current working
@@ -23,6 +24,7 @@ export async function runUpgrade(toolkitVersion: string) {
 
   // Add the steps of the 2.2 -> 2.3 upgrade here
   await addTranslations(`${major}.${minor}`)
+  await upgradeNodeVersion()
   // Last, so a failed upgrade leaves the version it upgrades from in place
   await updateToolkitDependency(toolkitVersion)
 }
