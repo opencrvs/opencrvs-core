@@ -17,7 +17,7 @@ dependency, and updates it itself once done.
 npx @opencrvs/toolkit@2.3 upgrade
 ```
 
-Related documentation: https://documentation.opencrvs.org/v2.0/technical/guides/version-upgrades#step-2-update-code-and-test-locally
+Related documentation: https://github.com/opencrvs/documentation/blob/master/v2.2.0/technical/guides/version-upgrades.md
 
 ## What the directory holds
 
@@ -79,12 +79,11 @@ itself, which an upgrade has no business rewriting.
 ```bash
 cd opencrvs-core/packages/toolkit
 pnpm build:all
-yarn link
 
 cd <your 2.2 country config>
-yarn link "@opencrvs/toolkit"
+pnpm link <path-to>/opencrvs-core/packages/toolkit
 ./node_modules/@opencrvs/toolkit/dist/cli.js upgrade
-yarn test:compilation
+pnpm test:compilation
 ```
 
 Set `OPENCRVS_TEMPLATE_DIR_PATH` to `opencrvs-core/packages/countryconfig-template`

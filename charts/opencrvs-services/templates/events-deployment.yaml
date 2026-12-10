@@ -28,6 +28,8 @@ spec:
           imagePullPolicy: {{ .Values.events.image.pullPolicy | default .Values.platform.imagePullPolicy }}
           env:
             {{- include "events.env" . | nindent 12 }}
+            - name: INTEGRATION_SECRET_HASHES_PATH
+              value: /secrets/integrations/hashes.json
           {{- include "resources-helper" (dict "service_name" "events" "Values" .Values) | indent 10 }}
           {{- include "probes-helper" (dict "service_name" "events" "Values" .Values) | indent 10 }}
           ports:
@@ -35,9 +37,21 @@ spec:
               protocol: TCP
           volumeMounts:
             {{- include "events.volumeMounts" . | nindent 12 }}
+            # A folder, not a subPath: Kubernetes updates the files in a mounted
+            # Secret folder when the Secret changes, so a new hash works
+            # without a restart.
+            - mountPath: /secrets/integrations
+              name: integration-secret-hashes
+              readOnly: true
       restartPolicy: Always
       volumes:
         {{- include "events.volumes" . | nindent 8 }}
+        # Made by integration-secrets.yaml. Optional, so that events also starts
+        # in an environment that does not have it yet.
+        - name: integration-secret-hashes
+          secret:
+            secretName: {{ .Values.events.integration_hashes_secret }}
+            optional: true
 
 {{- include "service-account-helper" (dict "service_name" "events" "Values" .Values) }}
 
