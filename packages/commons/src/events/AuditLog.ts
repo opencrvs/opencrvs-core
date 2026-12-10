@@ -267,7 +267,7 @@ const EventFileGetPresignedUrlEntrySchema = AuditLogEntryBase.extend({
 const subjectOnly = z.object({ subjectId: z.string() })
 const subjectWithReason = z.object({
   subjectId: z.string(),
-  reason: z.string(),
+  reason: z.string().optional(),
   comment: z.string().optional()
 })
 

@@ -28,20 +28,22 @@ export default async function invalidateTokenHandler(
   h: Hapi.ResponseToolkit
 ) {
   const { token } = request.payload as IInvalidateTokenPayload
-  const userId = getUserIdFromToken(token)
-  if (userId) {
-    void recordUserAuditEvent(userId, {
-      operation: 'user.logged_out',
-      requestData: { subjectId: userId }
-    })
-  }
-
   const refreshDecoded = verifyRefreshToken(token)
+
   if (refreshDecoded._tag === 'Right') {
     try {
       await revokeFamily(refreshDecoded.right.familyId)
     } catch (err) {
       logger.error(`Failed to revoke refresh token family on logout: ${err}`)
+    }
+  } else {
+    // The client invalidates the refresh token in the same logout, so only the access token records it.
+    const userId = getUserIdFromToken(token)
+    if (userId) {
+      void recordUserAuditEvent(userId, {
+        operation: 'user.logged_out',
+        requestData: { subjectId: userId }
+      })
     }
   }
 

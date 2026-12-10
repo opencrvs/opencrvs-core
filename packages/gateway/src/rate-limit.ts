@@ -11,6 +11,7 @@
 import { readFileSync } from 'fs'
 import { redis } from '@gateway/utils/redis'
 import { Lifecycle, ReqRefDefaults } from '@hapi/hapi'
+import { badRequest } from '@hapi/boom'
 import { get } from 'lodash'
 import jwt from 'jsonwebtoken'
 import { CERT_PUBLIC_KEY_PATH, DISABLE_RATE_LIMIT } from './constants'
@@ -162,7 +163,7 @@ export const rateLimitedRoute =
     const value = get(payload, key!)
 
     if (!value) {
-      throw new Error(
+      throw badRequest(
         "Couldn't find the value for a rate limiting key in payload"
       )
     }
