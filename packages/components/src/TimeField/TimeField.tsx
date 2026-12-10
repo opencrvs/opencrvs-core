@@ -160,13 +160,14 @@ function TimeInput12(props: ITimeFieldProps) {
 
   function padStart(part: 'hh' | 'mm') {
     return (event: React.FocusEvent<HTMLInputElement>) => {
-      let val = event.target.value
-      if (part === 'hh' && (!val || val === '0')) {
-        val = '01'
+      const val = event.target.value
+      // Do not fill in a time that the user did not enter.
+      // A lone '0' is not a valid 12-hour hour, so keep it as typed.
+      if (!val || (part === 'hh' && val === '0')) {
+        return
       }
-      const paddedValue = val.padStart(2, '0')
 
-      setState((state) => ({ ...state, [part]: paddedValue }))
+      setState((state) => ({ ...state, [part]: val.padStart(2, '0') }))
     }
   }
 
@@ -307,11 +308,12 @@ function TimeInput24(props: ITimeFieldProps) {
   function padStart(part: 'hh' | 'mm') {
     return (event: React.FocusEvent<HTMLInputElement>) => {
       const val = event.target.value
-      if (part === 'hh') {
-        setState((state) => ({ ...state, hh: val.padStart(2, '0') }))
-      } else if (part === 'mm') {
-        setState((state) => ({ ...state, mm: val.padStart(2, '0') }))
+      // Do not fill in a time that the user did not enter.
+      if (!val) {
+        return
       }
+
+      setState((state) => ({ ...state, [part]: val.padStart(2, '0') }))
     }
   }
 
