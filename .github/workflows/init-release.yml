@@ -8,7 +8,10 @@
 # Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
 
 # Starts a release on its line's branch, release/<major>.<minor>.x, where the
-# version bump and an empty CHANGELOG section are committed.
+# version bump and an empty CHANGELOG section are committed, together with the
+# Helm chart versions, the image tags in the charts' values.yaml files and the
+# defaults of the countryconfig-template Tiltfile. Each of those files is
+# updated in a step of its own, and everything is pushed at the end.
 # forward-merge-release-lines.yml carries it into the newer lines.
 #
 # When a release vX.Y.Z is published, this workflow starts the next patch,
@@ -91,13 +94,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      # Each commit is skipped when it is already there, so a re-run is safe.
-      # Only the "version" fields of the package.json files on the line's
-      # current version and the CHANGELOG change: charts, image tags and the
-      # Tiltfile keep pointing at the published release until it ships.
-      - name: Bump the version and add a CHANGELOG section
-        env:
-          LINE_BRANCH: ${{ steps.line.outputs.branch }}
+      - name: Bump the package.json version
         run: |
           current=$(jq -r .version package.json)
           if [ "$current" = "$VERSION" ]; then
@@ -114,8 +111,9 @@ jobs:
             git commit -m "chore: update version to $VERSION"
           fi
 
-          # A section left over from the old flow may still say "Release Candidate".
-          if grep -qxE "## ${VERSION//./\\.}( Release Candidate)?" CHANGELOG.md; then
+      - name: Add a CHANGELOG section
+        run: |
+          if grep -qxE "## ${VERSION//./\\.}" CHANGELOG.md; then
             echo "CHANGELOG.md already has a $VERSION section."
           else
             # Insert "## <version>" right below the "# Changelog" header.
@@ -124,11 +122,109 @@ jobs:
             git commit -m "docs: add $VERSION to the changelog"
           fi
 
-          # Refuse to push anything beyond the version fields and the CHANGELOG.
-          unexpected=$(git diff --name-only "origin/$LINE_BRANCH" HEAD | grep -Ev '(^|/)package\.json$|^CHANGELOG\.md$' || true)
+      - name: Update the Helm chart versions
+        run: |
+          charts=$(find charts -name Chart.yaml | sort)
+          [ -z "$charts" ] && echo "::error::No charts found in the repository." && exit 1
+
+          for file in $charts; do
+            sed -i.bak -E "s/^(version|appVersion):.*/\1: v$VERSION/" "$file"
+            rm "$file.bak"
+            
+            # Read both fields back: a pattern that stopped matching must fail
+            # the run, not leave the previous release's version in place.
+            version=$(sed -n -E 's/^version:[[:space:]]*//p' "$file")
+            app_version=$(sed -n -E 's/^appVersion:[[:space:]]*//p' "$file")
+            if [ "$version" != "v$VERSION" ] || [ "$app_version" != "v$VERSION" ]; then
+              echo "::error::$file: version is '$version' and appVersion is '$app_version', expected v$VERSION"
+              exit 1
+            fi
+            git add -- "$file"
+          done
+          # Nothing is staged when a re-run finds the files already updated.
+          git diff --cached --quiet || git commit -m "chore: update helm chart versions to $VERSION"
+
+      - name: Update the image tags in the opencrvs-services chart
+        run: |
+          file=charts/opencrvs-services/values.yaml
+
+          sed -i.bak -E '
+          /^platform:/,/^[^[:space:]]/ {
+            s/^([[:space:]]*tag:[[:space:]]*).*/\1v'"$VERSION"'/
+          }
+          /^countryconfig:/,/^[^[:space:]]/ {
+            /^[[:space:]]*image:/,/^[[:space:]]{2}[a-zA-Z0-9_-]+:/ {
+              s/^([[:space:]]*tag:[[:space:]]*).*/\1v'"$VERSION"'/
+            }
+          }
+          ' "$file"
+          rm "$file.bak"
+
+          # Read the two tags back: a pattern that stopped matching must fail the
+          # run, not leave the previous release's tag in place.
+          platform_tag=$(sed -n -E '/^platform:/,/^[^[:space:]]/ { s/^[[:space:]]+tag:[[:space:]]*([^[:space:]]+).*/\1/p; }' "$file" | head -n 1)
+          countryconfig_tag=$(sed -n -E '/^countryconfig:/,/^[^[:space:]]/ { s/^[[:space:]]+tag:[[:space:]]*([^[:space:]]+).*/\1/p; }' "$file" | head -n 1)
+          if [ "$platform_tag" != "v$VERSION" ] || [ "$countryconfig_tag" != "v$VERSION" ]; then
+            echo "::error::$file: image tags are '$platform_tag' and '$countryconfig_tag', expected v$VERSION"
+            exit 1
+          fi
+          git add -- "$file"
+          git diff --cached --quiet || git commit -m "chore: update the image tags in the opencrvs-services chart to $VERSION"
+
+      - name: Update the utilities image tag in the dependencies chart
+        run: |
+          file=charts/dependencies/values.yaml
+
+          sed -i.bak -E '
+          /^utilities:/,/^[^[:space:]]/ {
+            /^[[:space:]]*image:/,/^[[:space:]]{2}[a-zA-Z0-9_-]+:/ {
+              s/^([[:space:]]*tag:[[:space:]]*).*/\1v'"$VERSION"'/
+            }
+          }
+          ' "$file"
+          rm "$file.bak"
+
+          # Read the tag back, as for the opencrvs-services chart.
+          utilities_tag=$(sed -n -E '/^utilities:/,/^[^[:space:]]/ { s/^[[:space:]]+tag:[[:space:]]*([^[:space:]]+).*/\1/p; }' "$file" | head -n 1)
+          if [ "$utilities_tag" != "v$VERSION" ]; then
+            echo "::error::$file: the utilities image tag is '$utilities_tag', expected v$VERSION"
+            exit 1
+          fi
+          git add -- "$file"
+          git diff --cached --quiet || git commit -m "chore: update the utilities image tag in the dependencies chart to $VERSION"
+
+      - name: Update the defaults in the countryconfig-template Tiltfile
+        env:
+          LINE_BRANCH: ${{ steps.line.outputs.branch }}
+        run: |
+          file=packages/countryconfig-template/Tiltfile
+
+          sed -i.bak -E 's#(core_images_tag = os\.getenv\("OPENCRVS_CORE_IMAGE_TAG", ")[^"]*(")#\1v'"$VERSION"'\2#' "$file"
+          sed -i.bak -E 's#(core_ref = os\.getenv\("OPENCRVS_CORE_REF", ")[^"]*(")#\1'"$LINE_BRANCH"'\2#' "$file"
+          rm "$file.bak"
+
+          # Read both defaults back, as for the charts.
+          tag=$(sed -n -E 's/^core_images_tag = os\.getenv\("OPENCRVS_CORE_IMAGE_TAG", "([^"]*)"\).*/\1/p' "$file")
+          ref=$(sed -n -E 's/^core_ref = os\.getenv\("OPENCRVS_CORE_REF", "([^"]*)"\).*/\1/p' "$file")
+          if [ "$tag" != "v$VERSION" ] || [ "$ref" != "$LINE_BRANCH" ]; then
+            echo "::error::$file: the defaults are '$tag' and '$ref', expected v$VERSION and $LINE_BRANCH"
+            exit 1
+          fi
+          git add -- "$file"
+          git diff --cached --quiet || git commit -m "chore: update the defaults in the countryconfig-template Tiltfile to $VERSION"
+
+      # Pushes the commits of the steps above in one go, so a step that fails
+      # leaves the line branch as it was. Refuses to push anything beyond the
+      # files those steps update.
+      - name: Push the release commits
+        env:
+          LINE_BRANCH: ${{ steps.line.outputs.branch }}
+        run: |
+          allowed='(^|/)package\.json$|^CHANGELOG\.md$|^charts/[^/]+/Chart\.yaml$|^charts/(dependencies|opencrvs-services)/values\.yaml$|^packages/countryconfig-template/Tiltfile$'
+          unexpected=$(git diff --name-only "origin/$LINE_BRANCH" HEAD | grep -Ev "$allowed" || true)
           extra=$(git diff -U0 "origin/$LINE_BRANCH" HEAD -- '*package.json' | grep -E '^[-+] ' | grep -v '"version": ' || true)
           if [ -n "$unexpected" ] || [ -n "$extra" ]; then
-            echo "::error::The release bump changed more than the version fields and the CHANGELOG:"
+            echo "::error::The release start changed more than the version fields, the CHANGELOG, the charts and the Tiltfile defaults:"
             echo "$unexpected"
             echo "$extra"
             exit 1
