@@ -49,7 +49,7 @@ postgres:
 
 platform:
   imagePullSecrets:
-    # Default value for credentials created while yarn environment:init
+    # Default value for credentials created while pnpm environment:init
     - name: registry-credentials
 
 auth:
