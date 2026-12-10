@@ -50,7 +50,7 @@ transfer_to_backup_host() {
   local ssh_key_path="${5:-/ssh/ssh_key}"
   local known_hosts_path="${6:-/ssh/known_hosts}"
 
-  [ ! -s /ssh/known_hosts ] || { backup_log '[ERROR] SSH host keys of the backup server not found: /ssh/known_hosts is missing or empty' >&2; exit 1; }
+  [ -s "$known_hosts_path" ] || { backup_log '[ERROR] SSH host keys of the backup server not found: $known_hosts_path is missing or empty' >&2; exit 1; }
 
   backup_log "Transferring backup to $backup_host:$remote_dir"
   if rsync -avz \
