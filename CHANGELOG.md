@@ -9,6 +9,7 @@
 - Without `--docker-swarm`, `npx @opencrvs/toolkit upgrade` now deletes what is left in `infrastructure/` once you confirm, as it said it would. Pass `--remove-infrastructure` to delete without asking. Files git does not track are never deleted [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - Tilt now forwards the ports of PostgreSQL (5432), Elasticsearch (9200), Redis (6379) and MinIO (3535 and 3536) to `localhost` while it runs, so a database client can connect without `kubectl port-forward`. Run `npx @opencrvs/toolkit upgrade` to get the new `tilt/common.tilt` in an existing country configuration. [#14687](https://github.com/opencrvs/opencrvs-core/pull/14687)
+- A time field, such as time of birth or time of death, no longer fills in a time when the user leaves it empty. Before, leaving the empty hour box set it to `01` (or `00` in 24-hour format), and the form saved `01:00` or `00:00` with no error. Now the empty box stays empty, and a required time field shows the "Required" error. [#14690](https://github.com/opencrvs/opencrvs-core/issues/14690)
 
 ## 2.1.4
 

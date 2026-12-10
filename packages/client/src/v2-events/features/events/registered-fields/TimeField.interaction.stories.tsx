@@ -334,6 +334,162 @@ export const TimeFieldEdgeCases: Story = {
   }
 }
 
+function EmptyTimeFieldForm({
+  args,
+  use12HourFormat
+}: {
+  args: FormFieldGeneratorPropsWithoutRef
+  use12HourFormat: boolean
+}) {
+  const [formData, setFormData] = React.useState<FormData>({})
+
+  return (
+    <Container>
+      <StyledFormFieldGenerator
+        {...args}
+        fields={[
+          {
+            id: 'storybook.time',
+            type: FieldType.TIME,
+            configuration: { use12HourFormat },
+            label: {
+              id: 'storybook.time.label',
+              defaultMessage: 'Time input',
+              description: 'The title for the time input'
+            },
+            required: true
+          }
+        ]}
+        formTouched={{ 'storybook.time': true }}
+        formValues={formData}
+        id="my-form-empty"
+        onFormChange={(data) => setFormData(data)}
+      />
+      <OutputDisplay data-testid="time-output-empty">
+        {'Output: '}
+        {formData['storybook.time'] || 'No value'}
+      </OutputDisplay>
+    </Container>
+  )
+}
+
+async function expectEmptyTimeAndRequiredError(
+  canvas: ReturnType<typeof within>,
+  hourInput: HTMLInputElement,
+  minuteInput: HTMLInputElement
+) {
+  await expect(hourInput.value).toBe('')
+  await expect(minuteInput.value).toBe('')
+  await expect(await canvas.findByTestId('time-output-empty')).toHaveTextContent(
+    'Output: No value'
+  )
+  await expect(await canvas.findByText('Required')).toBeInTheDocument()
+}
+
+export const TimeInput12HourEmptyOnBlur: Story = {
+  decorators: [IntlDecorator(messages12Hour)],
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    layout: 'centered'
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const hourInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-hh-twelve'
+    )
+    const minuteInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-mm-twelve'
+    )
+
+    await step('Focus and leave both boxes without typing', async () => {
+      await userEvent.click(hourInput)
+      await userEvent.click(minuteInput)
+      await userEvent.click(await canvas.findByText('Time input (12-hour)'))
+    })
+
+    await step(
+      'Boxes stay empty, no time is saved and the required error shows',
+      async () => {
+        await expectEmptyTimeAndRequiredError(canvas, hourInput, minuteInput)
+      }
+    )
+  },
+  render: function Component(args) {
+    return <EmptyTimeFieldForm args={args} use12HourFormat={true} />
+  }
+}
+
+export const TimeInput24HourEmptyOnBlur: Story = {
+  decorators: [IntlDecorator(messages24Hour)],
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    layout: 'centered'
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const hourInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-hh-twentyfour'
+    )
+    const minuteInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-mm-twentyfour'
+    )
+
+    await step('Focus and leave both boxes without typing', async () => {
+      await userEvent.click(hourInput)
+      await userEvent.click(minuteInput)
+      await userEvent.click(await canvas.findByText('Time input (24-hour)'))
+    })
+
+    await step(
+      'Boxes stay empty, no time is saved and the required error shows',
+      async () => {
+        await expectEmptyTimeAndRequiredError(canvas, hourInput, minuteInput)
+      }
+    )
+  },
+  render: function Component(args) {
+    return <EmptyTimeFieldForm args={args} use12HourFormat={false} />
+  }
+}
+
+export const TimeInput12HourZeroHourOnBlur: Story = {
+  decorators: [IntlDecorator(messages12Hour)],
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    layout: 'centered'
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const hourInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-hh-twelve'
+    )
+    const minuteInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-mm-twelve'
+    )
+
+    await step('Type 0 in the hour box and leave both boxes', async () => {
+      await userEvent.type(hourInput, '0')
+      await userEvent.click(minuteInput)
+      await userEvent.click(await canvas.findByText('Time input (12-hour)'))
+    })
+
+    await step(
+      'Hour box keeps 0, no time is saved and the required error shows',
+      async () => {
+        await expect(hourInput.value).toBe('0')
+        await expect(minuteInput.value).toBe('')
+        await expect(
+          await canvas.findByTestId('time-output-empty')
+        ).toHaveTextContent('Output: No value')
+        await expect(await canvas.findByText('Required')).toBeInTheDocument()
+      }
+    )
+  },
+  render: function Component(args) {
+    return <EmptyTimeFieldForm args={args} use12HourFormat={true} />
+  }
+}
+
 // Original TimeInput story with 24-hour format
 export const TimeInput: Story = {
   decorators: [IntlDecorator(messages24Hour)],
