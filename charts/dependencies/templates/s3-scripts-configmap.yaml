@@ -1,4 +1,5 @@
-{{- if or .Values.backup.enabled .Values.restore.enabled }}
+{{- /* Also when only rustfs.backup or rustfs.restore is enabled: the rclone sidecar mounts the scripts */}}
+{{- if or (eq (include "rustfs.backup_enabled" .) "true") (eq (include "rustfs.restore_enabled" .) "true") }}
 apiVersion: v1
 data:
     backup-functions.sh: |

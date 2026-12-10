@@ -487,7 +487,8 @@ rustfs:
 
     # Backup type:
     # "dump" - creates a full filesystem dump;
-    # "differential" - rsync the filesystem to a remote backup server.
+    # "differential" - copy the filesystem to a remote backup server with rclone.
+    #                  The files are encrypted with the backup encryption key (rclone crypt).
     type: dump
 
     # Name of the Kubernetes secret containing backup server SSH credentials.
@@ -509,7 +510,8 @@ rustfs:
 
     # Restore type:
     # "dump" - restore from encrypted archive;
-    # "differential" - rsync filesystem from remote backup server.
+    # "differential" - copy the filesystem from a remote backup server with rclone.
+    #                  Reads the encrypted files of the differential backup.
     type: dump
 
     # Name of the Kubernetes secret containing backup server SSH credentials.
@@ -600,7 +602,7 @@ priority_class:
   enabled: false
 
 # Shared utilities image used by helper jobs and init containers.
-# This image is expected to include common tools such as curl, jq, rsync and kubectl.
+# This image is expected to include common tools such as curl, jq, rsync, rclone and kubectl.
 # Override repository or tag if you mirror OpenCRVS images into a private registry.
 utilities:
   image:

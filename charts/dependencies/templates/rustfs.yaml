@@ -1,8 +1,8 @@
 {{ if .Values.rustfs.enabled }}
 {{- $id := .Values.rustfs.run_as_id }}
 {{- $storageType := default .Values.storage_type .Values.rustfs.storage_type | default "pvc" }}
-{{- $use_rsync := eq (include "rustfs.use_rsync" .) "true" }}
-{{- /* Restore enabled -> the rsync sidecar uses the values and the key for restore, backup otherwise */}}
+{{- $use_rclone := eq (include "rustfs.use_rclone" .) "true" }}
+{{- /* Restore enabled -> the rclone sidecar uses the values and the key for restore, backup otherwise */}}
 {{- $mode := ternary "restore" "backup" (eq (include "rustfs.restore_enabled" .) "true") }}
 {{- $global := index .Values $mode }}
 {{- $local := index .Values.rustfs $mode }}
@@ -198,13 +198,15 @@ spec:
           volumeMounts:
             - mountPath: /data
               name: rustfs
-      {{- if $use_rsync }}
-        # The sidecar that the differential backup and restore jobs run rsync in with kubectl exec.
+      {{- if $use_rclone }}
+        # The sidecar that the differential backup and restore jobs run rclone in with kubectl exec
+        # (/scripts/differential.sh). It copies the data directory to the backup server and encrypts
+        # it with the backup encryption key on the way.
         # It runs as root, where the pod runs as another user. The kubelet adds the group of the pod
         # (fsGroup) to the mode of the files of a secret, so the key is copied before ssh sees it:
         # ssh refuses a private key that the group can read.
         - image: {{ include "opencrvs.imageReference" .Values.utilities }}
-          name: rsync
+          name: rclone
           command:
             - sh
             - -c
@@ -221,12 +223,26 @@ spec:
               value: {{ default $global.host $local.host }}
             - name: BACKUP_REMOTE_DIR
               value: {{ default $global.backup_server_dir $local.server_dir }}
+            - name: BACKUP_DIR
+              value: {{ include "rustfs.backup_dir" . }}
+            - name: RUN_AS_ID
+              value: {{ $id | quote }}
+            # Optional, so that a missing secret fails the backup job with a message and does not
+            # keep the RustFS pod from starting
+            - name: ENCRYPT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $global.backup_encryption_secret }}
+                  key: backup_encryption_key
+                  optional: true
           volumeMounts:
             - mountPath: /data
               name: rustfs
             - name: backup-ssh-key
               mountPath: /ssh
               readOnly: true
+            - name: s3-scripts
+              mountPath: /scripts
       {{- end }}
       restartPolicy: Always
       volumes:
@@ -239,7 +255,7 @@ spec:
             path: {{ .Values.rustfs.host_data_path }}
             type: DirectoryOrCreate
       {{- end }}
-      {{- if $use_rsync }}
+      {{- if $use_rclone }}
         - name: backup-ssh-key
           secret:
             secretName: {{ default $global.backup_server_secret $local.server_secret }}
@@ -247,6 +263,10 @@ spec:
             items:
               - key: ssh_key
                 path: ssh_key
+        - name: s3-scripts
+          configMap:
+            name: s3-scripts
+            defaultMode: 0755
       {{- end }}
 
 {{ include "network-policy-rules" (dict "service_name" "rustfs"  "Values" .Values) }}
