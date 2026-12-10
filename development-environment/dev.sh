@@ -86,6 +86,30 @@ if [ ! -f "$PROJECT_ROOT/.secrets/core-request-signing-key.pem" ]; then
   pnpm dev:secrets:gen:request-signing
 fi
 
+# These are the credentials of the integrations for `pnpm dev`. Testland and
+# mosip-api read them from the environment, and events gets the hashes of the
+# secrets.
+#
+# A country config outside of core does not run this script. It uses the same
+# values as dev defaults: see packages/countryconfig-template/src/environment.ts
+# and packages/toolkit/src/migrations/add-country-config-client.ts.
+export COUNTRY_CONFIG_CLIENT_ID="${COUNTRY_CONFIG_CLIENT_ID:-3c726498-2b2f-47ae-8e53-f6e406a0de13}"
+export COUNTRY_CONFIG_CLIENT_SECRET="${COUNTRY_CONFIG_CLIENT_SECRET:-0fe62f63-657a-40fb-a406-cec6657dc0cc}"
+export MOSIP_INTEGRATION_CLIENT_ID="${MOSIP_INTEGRATION_CLIENT_ID:-23953953-51aa-42ca-b443-2426a7d21c61}"
+MOSIP_INTEGRATION_CLIENT_SECRET="${MOSIP_INTEGRATION_CLIENT_SECRET:-7ce63d9f-5014-4f68-a0e3-8f681d23d508}"
+# mosip-api logs in to core as the MOSIP integration
+export OPENCRVS_CLIENT_ID="$MOSIP_INTEGRATION_CLIENT_ID"
+export OPENCRVS_CLIENT_SECRET="$MOSIP_INTEGRATION_CLIENT_SECRET"
+
+if [ -z "${INTEGRATION_SECRET_HASHES_PATH:-}" ]; then
+  sha256() { printf '%s' "$1" | openssl dgst -sha256 -r | cut -d' ' -f1; }
+  export INTEGRATION_SECRET_HASHES_PATH="$PROJECT_ROOT/.secrets/integration-secret-hashes.json"
+  printf '{"%s":"%s","%s":"%s"}\n' \
+    "$MOSIP_INTEGRATION_CLIENT_ID" "$(sha256 "$MOSIP_INTEGRATION_CLIENT_SECRET")" \
+    "$COUNTRY_CONFIG_CLIENT_ID" "$(sha256 "$COUNTRY_CONFIG_CLIENT_SECRET")" \
+    > "$INTEGRATION_SECRET_HASHES_PATH"
+fi
+
 if $dependencies; then
   concurrently "pnpm run compose:deps"
   exit 0

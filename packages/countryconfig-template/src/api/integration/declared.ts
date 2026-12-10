@@ -8,16 +8,36 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { encodeScope } from '@opencrvs/toolkit/scopes'
-import { INTEGRATIONS } from './handler'
+import { encodeScope, Scope } from '@opencrvs/toolkit/scopes'
+import { COUNTRY_CONFIG_CLIENT_ID } from '@countryconfig/constants'
+
+interface IntegrationConfig {
+  name: string
+  scopes: Scope[]
+  /** Events finds the integration by this id. An empty id leaves it out. */
+  clientId: string
+}
 
 /**
- * Returns the integrations that this country configuration declares. Events
- * makes or updates a system client for each one, with the secret hash that the
- * deployment gives to events. This route never returns a secret.
- *
- * An integration without a client id is left out, because events finds the
- * system client by its client id. Events checks the shape of each item.
+ * The integrations that this country configuration declares. The deployment
+ * makes the client id and the secret of each one, and gives events only the
+ * hash of the secret. So no secret is here. Read each client id from the
+ * environment, for example MOSIP_INTEGRATION_CLIENT_ID for the integration
+ * that the chart's `integrations` list names MOSIP.
+ */
+export const INTEGRATIONS: IntegrationConfig[] = [
+  // Country config's own client, for its calls to core: core's requests to
+  // country config are signed and carry no token it could reuse.
+  {
+    name: 'Country config',
+    scopes: [{ type: 'organisation.read-locations' }],
+    clientId: COUNTRY_CONFIG_CLIENT_ID
+  }
+]
+
+/**
+ * Returns the integrations for `GET /config/integrations`. Events makes or
+ * updates a system client for each one, and checks the shape of each item.
  */
 export function declaredIntegrationsHandler() {
   return INTEGRATIONS.flatMap(({ name, scopes, clientId }) =>

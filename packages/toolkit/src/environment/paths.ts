@@ -24,6 +24,10 @@ export function getEnvironmentInventoryPath(environment: string) {
   return join('environments', environment, INVENTORY_FILE_NAME)
 }
 
+export function getEnvironmentServicesValuesPath(environment: string) {
+  return join('environments', environment, 'opencrvs-services', 'values.yaml')
+}
+
 export function findOldInventoryFiles() {
   return glob.sync(join(OLD_INVENTORY_DIR, '*.yml')).sort()
 }
@@ -40,7 +44,7 @@ export function assertNoOldInventoryLayout() {
   throw new Error(
     [
       `Old inventory layout detected at ${OLD_INVENTORY_DIR}.`,
-      'Please run `yarn environment:upgrade` before running `yarn environment:init`.'
+      'Please run `pnpm environment:upgrade` before running `pnpm environment:init`.'
     ].join(' ')
   )
 }

@@ -87,7 +87,10 @@ export function extractWorkerNodes(data: any): string[] {
  */
 export function copyChartsValues(
   env: string,
-  values: Record<string, string | boolean>
+  values: Record<
+    string,
+    string | boolean | Array<{ name: string; secretName: string }>
+  >
 ) {
   const srcDir = path.resolve(__dirname, 'templates', 'charts-values')
   const destDir = path.resolve(process.cwd(), 'environments', env)

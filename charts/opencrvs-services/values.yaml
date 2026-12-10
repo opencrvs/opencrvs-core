@@ -381,26 +381,22 @@ client:
     # FIXME: Do we need define this variable?
     DECLARED_DECLARATION_SEARCH_QUERY_COUNT: 100
 
+# The integrations other than country config, for example:
+#   - name: MOSIP
+#     secretName: mosip-integration-client
+#     clientId: ''      # generated when empty
+#     clientSecret: ''  # generated when empty
+integrations: []
+
 # Countryconfig service configuration, including the image tag and port number.
 countryconfig:
   image:
     name: opencrvs/ocrvs-countryconfig
     tag: v2.1.0
   port: 3040
-  # The credentials of the system client that country config calls core with.
-  # Country config registers the client in events on startup, with the id and the
-  # secret from this Secret.
-  # - If the Secret exists, the chart does not render it. The chart never changes
-  #   or replaces credentials that are in use.
-  # - If the Secret does not exist, the chart creates it. It takes the id from
-  #   countryconfig.integration_client_id and the secret from
-  #   countryconfig.integration_client_secret. If a value is empty, the chart
-  #   generates one.
-  # IMPORTANT: To replace the credentials, delete the Secret and upgrade the chart
+  # The system client that country config calls core with. Generated when empty.
   integration_client_secret_name: countryconfig-integration-client
-  # Valid UUIDv4 string, for example "f47ac10b-58cc-4372-a567-0e02b2c3d479"
   integration_client_id: ''
-  # Random string, for example "2Lv5uUcjidAjcr7fvUFT"
   integration_client_secret: ''
   network_policy:
     # countryconfig needs public-internet egress regardless of the global
@@ -446,7 +442,6 @@ gateway:
   env:
     CHECK_INVALID_TOKEN: 'true'
     CONFIG_SMS_CODE_EXPIRY_SECONDS: '600'
-    CONFIG_TOKEN_EXPIRY_SECONDS: '604800'
     COUNTRY: FAR
     DISABLE_RATE_LIMIT: 'false'
     LANGUAGES: 'en,fr'
@@ -495,6 +490,7 @@ events:
   env:
     ES_INDEX_PREFIX: events
     TWO_FA_ENABLED: true
+  integration_hashes_secret: integration-secret-hashes
   probes:
     liveness:
       path: /health/ready
