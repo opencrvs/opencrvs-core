@@ -114,9 +114,7 @@ spec:
                 - /bin/sh
                 - -c
                 - |
-                  kubectl exec rustfs-0 -c rsync -- \
-                    /bin/sh -c "[ -s /ssh/known_hosts ] || { echo '[ERROR] SSH host keys of the backup server not found: /ssh/known_hosts is missing or empty' >&2; exit 1; }
-                    rsync -avz --exclude='.minio.sys/config/iam/' --exclude='.rustfs.sys/config/iam/' -e 'ssh -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=yes' /data/ \$BACKUP_USER@\$BACKUP_HOST:\$BACKUP_REMOTE_DIR/{{ include "rustfs.backup_dir" . }}"
+                  kubectl exec rustfs-0 -c rclone -- /scripts/differential.sh backup
           restartPolicy: OnFailure
 {{- end }}
 {{- end }}

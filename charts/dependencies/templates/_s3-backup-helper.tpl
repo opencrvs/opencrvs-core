@@ -27,13 +27,13 @@ Check restore is enabled or not
 {{- end }}
 
 {{/*
-rustfs.use_rsync
+rustfs.use_rclone
 ---
 CAUTION: This helper returns string value (not boolean)
 
 Render differential backup properties
 */}}
-{{- define "rustfs.use_rsync" -}}
+{{- define "rustfs.use_rclone" -}}
   {{- if and
       (or
         (eq .Values.rustfs.backup.type "differential")

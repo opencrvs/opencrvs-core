@@ -1,4 +1,4 @@
-{{- if or .Values.backup.enabled .Values.restore.enabled }}
+{{- if or (eq (include "rustfs.backup_enabled" .) "true") (eq (include "rustfs.restore_enabled" .) "true") }}
 apiVersion: v1
 data:
     backup-functions.sh: |
