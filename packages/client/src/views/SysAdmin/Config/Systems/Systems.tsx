@@ -163,6 +163,11 @@ export function SystemList() {
   const { getUsers } = useUsers()
   const users = getUsers.getAllCached()
 
+  const isClientNameUsed = integrations.some(
+    ({ name }) =>
+      name.trim().toLowerCase() === newClientName.trim().toLowerCase()
+  )
+
   const onChangeClientName = (event: React.ChangeEvent<HTMLInputElement>) => {
     setNewClientName(String(event.target.value))
   }
@@ -172,12 +177,12 @@ export function SystemList() {
     setNewSystemType(SystemRole.enum.HEALTH)
   }
 
-  const handleRegisterSystem = async () => {
+  const handleRegisterSystem = () => {
     const type = newSystemType
     if (type !== 'HEALTH' && type !== 'RECORD_SEARCH') {
       return
     }
-    await createIntegration({ name: newClientName, type })
+    createIntegration({ name: newClientName, type })
   }
 
   const handleToggleActivation = async () => {
@@ -675,7 +680,12 @@ export function SystemList() {
                 <Button
                   key="submit-client-form"
                   id="submitClientForm"
-                  disabled={!newSystemType || newClientName === EMPTY_STRING}
+                  disabled={
+                    !newSystemType ||
+                    newClientName === EMPTY_STRING ||
+                    isClientNameUsed ||
+                    isCreating
+                  }
                   onClick={() => {
                     handleRegisterSystem()
                   }}
@@ -711,7 +721,12 @@ export function SystemList() {
             <Field>
               <InputField
                 id="name_of_client"
-                touched={false}
+                touched={isClientNameUsed}
+                error={
+                  isClientNameUsed
+                    ? intl.formatMessage(integrationMessages.nameAlreadyUsed)
+                    : undefined
+                }
                 required={true}
                 label={intl.formatMessage(integrationMessages.name)}
               >
@@ -720,7 +735,7 @@ export function SystemList() {
                   type="text"
                   value={newClientName}
                   onChange={onChangeClientName}
-                  error={false}
+                  error={isClientNameUsed}
                 />
               </InputField>
             </Field>

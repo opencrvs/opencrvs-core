@@ -75,6 +75,11 @@ const messagesToDefine = {
     defaultMessage: 'Name',
     description: 'Label for name input'
   },
+  nameAlreadyUsed: {
+    id: 'integrations.nameAlreadyUsed',
+    defaultMessage: 'Client name already being used',
+    description: 'Error shown when another client already has the name'
+  },
   nationalIDName: {
     id: 'integrations.nationalIDName',
     defaultMessage: 'Name',
