@@ -60,6 +60,14 @@ events:
   env:
     TWO_FA_ENABLED: {{two_fa_enabled}}
 
+{{#if integrations.length}}
+integrations:
+{{#each integrations}}
+  - name: {{name}}
+    secretName: {{secretName}}
+{{/each}}
+
+{{/if}}
 countryconfig:
   secrets:
     smtp-config:

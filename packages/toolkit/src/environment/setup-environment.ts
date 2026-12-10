@@ -9,7 +9,6 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { randomUUID } from 'crypto'
 import { Octokit } from '@octokit/core'
 import kleur from 'kleur'
 import prompts, { PromptObject } from 'prompts'
@@ -53,6 +52,11 @@ import {
   findExistingValue,
   getInfrastructureTag
 } from './utils'
+import {
+  getIntegrationSecretName,
+  parseIntegrationNames,
+  readIntegrationNames
+} from './integrations'
 
 import { error, log, warn, separator } from './logger'
 import { generateInventory, copyChartsValues } from './templates'
@@ -91,7 +95,10 @@ import { askQuestionWithEditor } from './editor-questions'
 import { selectWithCustom, getIndexFromChoices } from './questions-helper'
 import { validateRegistryCredentials } from './registry'
 import { manageUsers } from './manage-users'
-import { getEnvironmentInventoryPath } from './paths'
+import {
+  getEnvironmentInventoryPath,
+  getEnvironmentServicesValuesPath
+} from './paths'
 
 function questionToPrompt<T extends string>({
   valueType,
@@ -953,6 +960,20 @@ export async function runSetupEnvironment() {
   log('\n', kleur.bold().underline('SMTP'))
   await promptAndStoreAnswer(emailQuestions, existingValues)
 
+  log('\n', kleur.bold().underline('INTEGRATIONS'))
+  const integrationNames =
+    parseIntegrationNames(
+      await input({
+        message: `${kleur.cyan('Integrations')}: Which integrations other than country config does the country configuration declare in GET /config/integrations? Write the names with commas between them, for example MOSIP,DHIS2. Leave it empty if there are none. The chart makes the client id and the secret of each one.`,
+        default: readIntegrationNames(
+          getEnvironmentServicesValuesPath(environment)
+        ).join(','),
+        validate: (value: string) =>
+          parseIntegrationNames(value) !== null ||
+          'Use only capital letters, digits and underscores in each name, for example MOSIP or DHIS2.'
+      })
+    ) ?? []
+
   const allAnswers = ALL_ANSWERS.reduce((acc, answer) => {
     return { ...acc, ...answer }
   })
@@ -1162,40 +1183,6 @@ export async function runSetupEnvironment() {
       ),
       value: findExistingOrDefine(
         'POSTGRES_PASSWORD',
-        'SECRET',
-        'ENVIRONMENT',
-        generateLongPassword()
-      ),
-      scope: 'ENVIRONMENT' as const
-    },
-    {
-      name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
-      type: 'SECRET' as const,
-      didExist: findExistingValue(
-        'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
-        'SECRET',
-        'ENVIRONMENT',
-        existingValues
-      ),
-      value: findExistingOrDefine(
-        'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
-        'SECRET',
-        'ENVIRONMENT',
-        randomUUID()
-      ),
-      scope: 'ENVIRONMENT' as const
-    },
-    {
-      name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
-      type: 'SECRET' as const,
-      didExist: findExistingValue(
-        'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
-        'SECRET',
-        'ENVIRONMENT',
-        existingValues
-      ),
-      value: findExistingOrDefine(
-        'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
         'SECRET',
         'ENVIRONMENT',
         generateLongPassword()
@@ -1695,7 +1682,11 @@ export async function runSetupEnvironment() {
     restore_host: restoreHost || '',
     backup_enabled: configureBackup ? true : false,
     backup_type: backupType,
-    backup_host: backupHost || ''
+    backup_host: backupHost || '',
+    integrations: integrationNames.map((name) => ({
+      name,
+      secretName: getIntegrationSecretName(name)
+    }))
   })
 
   log('\n', kleur.bold().underline('Updating workflow files'))
