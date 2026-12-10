@@ -552,6 +552,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 ### Improvements
 
 - Add an alert when a server needs a restart
+- A time field, such as time of birth or time of death, no longer fills in a time when the user leaves it empty. Before, leaving the empty hour box set it to `01` (or `00` in 24-hour format), and the form saved `01:00` or `00:00` with no error. Now the empty box stays empty, and a required time field shows the "Required" error. [#14690](https://github.com/opencrvs/opencrvs-core/issues/14690)
 
 ## 2.1.4
 
