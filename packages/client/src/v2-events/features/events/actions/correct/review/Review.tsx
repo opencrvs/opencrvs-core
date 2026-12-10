@@ -19,9 +19,9 @@ import {
   ActionDocument,
   getAcceptedActions,
   getCurrentEventState,
-  findPendingCorrectionAction,
-  eventAttachmentPath
+  findPendingCorrectionAction
 } from '@opencrvs/commons/client'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { Review as ReviewComponent } from '@client/v2-events/features/events/components/Review'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
@@ -37,6 +37,7 @@ export function Review() {
   const events = useEvents()
 
   const event = events.getEvent.useGetEventFromCache(eventId)
+  const onUpload = useEventFileUpload(eventId)
 
   const { eventConfiguration: configuration } =
     useEventConfigurationForRecord(event)
@@ -80,7 +81,6 @@ export function Review() {
     <FormLayout route={ROUTES.V2.EVENTS.REVIEW_CORRECTION}>
       <ReviewComponent.Body
         anchor={recordAnchorDate(eventIndex)}
-        attachmentPath={eventAttachmentPath(eventId)}
         banner={
           <ReviewCorrection
             conditionalContext={conditionalContext}
@@ -104,6 +104,7 @@ export function Review() {
          */
         /* eslint-disable-next-line @typescript-eslint/no-empty-function */
         onEdit={() => {}}
+        onUpload={onUpload}
       />
     </FormLayout>
   )

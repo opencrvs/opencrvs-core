@@ -240,7 +240,6 @@ function NameInput({
     <>
       <FormFieldGenerator
         annotates={annotates}
-        attachmentPath={null}
         conditionalContext={conditionalContext}
         eventConfig={eventConfig}
         fields={fields}
@@ -259,6 +258,7 @@ function NameInput({
         onTouchedChange={(newTouched) =>
           onBlur(name, { ...touched, ...newTouched })
         }
+        onUpload={null}
       />
       <FocusNameInputsOnHash id={id} value={value} />
     </>

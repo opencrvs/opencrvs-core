@@ -14,19 +14,14 @@ import { expect, waitFor, within } from 'storybook/test'
 import React from 'react'
 import styled from 'styled-components'
 import { userEvent } from 'storybook/test'
-import {
-  eventAttachmentPath,
-  FieldType,
-  MimeType,
-  TestUserRole
-} from '@opencrvs/commons/client'
+import { FieldType, MimeType, TestUserRole } from '@opencrvs/commons/client'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { TRPCProvider } from '@client/v2-events/trpc'
 import { createImageFile } from '@client/tests/image-file'
 import {
   TestPdf,
   passiveFileRoute,
-  storybookEventId
+  storybookUpload
 } from '@client/v2-events/features/events/fixtures'
 import { getTestValidatorContext } from '../../../../.storybook/decorators'
 import { handlers as defaultHandlers } from '../../../../.storybook/default-request-handlers'
@@ -72,7 +67,6 @@ export const FileInputWithOptionTest: Story = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR
             )}
@@ -135,6 +129,7 @@ export const FileInputWithOptionTest: Story = {
             ]}
             id="my-form"
             siblingValues={null}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -235,7 +230,6 @@ export const FileInputButton: Story = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR
             )}
@@ -261,6 +255,7 @@ export const FileInputButton: Story = {
             ]}
             id="my-form"
             siblingValues={null}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -355,7 +350,6 @@ export const FileInputPdfWithPreview: Story = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR
             )}
@@ -381,6 +375,7 @@ export const FileInputPdfWithPreview: Story = {
             ]}
             id="my-form"
             siblingValues={null}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -472,7 +467,6 @@ function maxImageSizeParameters(targetSize: { width: number; height: number }) {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext(
               TestUserRole.enum.LOCAL_REGISTRAR
             )}
@@ -499,6 +493,7 @@ function maxImageSizeParameters(targetSize: { width: number; height: number }) {
             ]}
             id="my-form"
             siblingValues={null}
+            onUpload={storybookUpload}
           />
         )
       },

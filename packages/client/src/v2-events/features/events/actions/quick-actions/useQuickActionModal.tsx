@@ -34,9 +34,9 @@ import {
   omitHiddenFields,
   EventIndex,
   isValidIcon,
-  flattenFormState,
-  eventAttachmentPath
+  flattenFormState
 } from '@opencrvs/commons/client'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { buttonMessages } from '@client/i18n/messages'
 import { ROUTES } from '@client/v2-events/routes'
@@ -121,6 +121,7 @@ function QuickActionModal({
   const dialogForm = useDialogFormState()
   const modalValues = dialogForm.formValues
   const eventDocument = getEvent.useGetOrDownloadEvent(eventId)
+  const onUpload = useEventFileUpload(eventId)
   const event = getCurrentEventState(eventDocument, eventConfiguration)
   /*
    * Pass the record itself, as every other form renderer does. Configured
@@ -212,12 +213,12 @@ function QuickActionModal({
         <FormFieldGenerator
           {...dialogForm}
           annotates={event.declaration}
-          attachmentPath={eventAttachmentPath(eventId)}
           conditionalContext={conditionalContext}
           eventConfig={eventConfiguration}
           fields={config.fields ?? []}
           id={'quick-action-modal-form'}
           siblingValues={null}
+          onUpload={onUpload}
         />
       </Stack>
     </Dialog>

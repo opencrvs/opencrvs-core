@@ -16,11 +16,11 @@ import {
 } from 'react-router-typesafe-routes/dom'
 import {
   ActionType,
-  eventAttachmentPath,
   getActionForm,
   getActionReview,
   getCurrentEventState
 } from '@opencrvs/commons/client'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { Pages as PagesComponent } from '@client/v2-events/features/events/components/Pages'
 import { Review as ReviewComponent } from '@client/v2-events/features/events/components/Review'
 import { getFormBackAction } from '@client/v2-events/layouts/form/FormBackAction'
@@ -71,6 +71,7 @@ export function ActionFlowPages({
   const { getFormValues, setFormValues } = useEventFormData()
   const formValues = getFormValues()
   const event = events.getEvent.useGetEventFromCache(eventId)
+  const onUpload = useEventFileUpload(event.id)
 
   const { eventConfiguration: configuration } =
     useEventConfigurationForRecord(event)
@@ -153,7 +154,6 @@ export function ActionFlowPages({
       {modal}
       <PagesComponent
         annotates={null}
-        attachmentPath={eventAttachmentPath(event.id)}
         conditionalContext={conditionalContext}
         eventConfig={configuration}
         formData={formValues}
@@ -166,6 +166,7 @@ export function ActionFlowPages({
             route.REVIEW.buildPath({ eventId }, { backTo: searchParams.backTo })
           )
         }
+        onUpload={onUpload}
       />
       {saveAndExitModal}
     </FormLayout>
@@ -185,6 +186,7 @@ export function ActionFlowReview({
   const navigate = useNavigate()
   const { formatMessage } = useIntlFormatMessageWithFlattenedParams()
   const event = events.getEvent.useGetEventFromCache(eventId)
+  const onUpload = useEventFileUpload(eventId)
   const { eventConfiguration: config } = useEventConfigurationForRecord(event)
   const conditionalContext = useActionFormConditionalContext(event, config)
   const formConfig = getActionForm(config, actionType)
@@ -232,7 +234,6 @@ export function ActionFlowReview({
       <ReviewComponent.Body
         anchor={anchor}
         annotation={annotation}
-        attachmentPath={eventAttachmentPath(eventId)}
         conditionalContext={conditionalContext}
         form={form}
         formConfig={formConfig}
@@ -240,6 +241,7 @@ export function ActionFlowReview({
         title={formatMessage(reviewConfig.title, form)}
         onAnnotationChange={(values) => setAnnotation(values)}
         onEdit={handleEdit}
+        onUpload={onUpload}
       />
     </FormLayout>
   )

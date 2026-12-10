@@ -26,7 +26,6 @@ import {
   generateTranslationConfig,
   tennisClubMembershipEvent,
   ActionStatus,
-  eventAttachmentPath,
   withDeclaration,
   getDeclaration,
   INITIAL_EVENT_CONFIG_VERSION_ID
@@ -40,7 +39,7 @@ import {
 } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { TRPCProvider } from '@client/v2-events/trpc'
 import { FormWizard } from '@client/v2-events/features/events/components/FormWizard'
-import { storybookEventId } from '@client/v2-events/features/events/fixtures'
+import { storybookUpload } from '@client/v2-events/features/events/fixtures'
 import {
   getTestValidatorContext,
   withValidatorContext
@@ -863,7 +862,6 @@ export const NullsHiddenFieldUsingServerState: Story = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             eventConfig={nixEventConfig}
             fields={nixConditionalFields}
@@ -871,6 +869,7 @@ export const NullsHiddenFieldUsingServerState: Story = {
             id="nid-oauth-form"
             siblingValues={null}
             onFormChange={onFormChangeSpy}
+            onUpload={storybookUpload}
           />
         )
       },

@@ -81,10 +81,10 @@ import {
   isAutocompleteFieldType,
   isUserRoleFieldType,
   todayISO,
-  AttachmentPath,
   EventDocument,
   FormValues
 } from '@opencrvs/commons/client'
+import { OnUpload } from '@client/v2-events/features/files/upload'
 import { InputField } from '@client/components/form/InputField'
 import { countries } from '@client/utils/countries'
 import {
@@ -187,25 +187,18 @@ interface GeneratedInputFieldProps<T extends FieldConfig>
   searchMode?: boolean
   allKnownFields: FieldConfig[]
   conditionalContext: FormConditionalContext
-  attachmentPath: AttachmentPath | null
+  onUpload: OnUpload | null
 }
 
-/**
- * A file field has to know which prefix its uploads belong to. Rendering one
- * without an attachment path meant uploading to the bucket root, where the file
- * belongs to no record and no deletion or sweep can reach it.
- */
-function requireAttachmentPath(
-  attachmentPath: AttachmentPath | null,
-  fieldId: string
-): AttachmentPath {
-  if (attachmentPath === null) {
+/** A file field has to know where its uploads are stored, i.e. the record or the user that owns them. */
+function requireOnUpload(onUpload: OnUpload | null, fieldId: string): OnUpload {
+  if (onUpload === null) {
     throw new Error(
-      `Field ${fieldId} uploads files, but the form around it was rendered without an attachmentPath`
+      `Field ${fieldId} uploads files, but the form around it was rendered without onUpload`
     )
   }
 
-  return attachmentPath
+  return onUpload
 }
 
 /**
@@ -273,7 +266,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
     annotates,
     siblingValues,
     disabled,
-    attachmentPath,
+    onUpload,
     readonlyMode,
     searchMode
   } = props
@@ -700,12 +693,12 @@ export const GeneratedInputField = <T extends FieldConfig>(
           acceptedFileTypes={field.config.configuration.acceptedFileTypes}
           disabled={disabled}
           error={inputFieldProps.error}
-          filePath={requireAttachmentPath(attachmentPath, name)}
           label={uploadedFileNameLabel}
           maxFileSize={field.config.configuration.maxFileSize}
           maxImageSize={field.config.configuration.maxImageSize}
           value={field.value}
           width={field.config.configuration.style?.width}
+          onUpload={requireOnUpload(onUpload, name)}
         />
       </InputField>
     )
@@ -818,13 +811,13 @@ export const GeneratedInputField = <T extends FieldConfig>(
         <SignatureField.Input
           {...field.config}
           disabled={disabled}
-          filePath={requireAttachmentPath(attachmentPath, name)}
           maxFileSize={field.config.configuration.maxFileSize}
           modalTitle={intl.formatMessage(field.config.signaturePromptLabel)}
           name={name}
           required={inputFieldProps.required}
           value={field.value}
           onChange={(val) => onFieldValueChange(name, val)}
+          onUpload={requireOnUpload(onUpload, name)}
         />
       </InputField>
     )
@@ -919,12 +912,12 @@ export const GeneratedInputField = <T extends FieldConfig>(
           {...inputProps}
           acceptedFileTypes={field.config.configuration.acceptedFileTypes}
           error={inputFieldProps.error}
-          filePath={requireAttachmentPath(attachmentPath, name)}
           maxFileSize={field.config.configuration.maxFileSize}
           maxImageSize={field.config.configuration.maxImageSize}
           options={resolvedOptions}
           value={field.value}
           onChange={(val) => onFieldValueChange(name, val)}
+          onUpload={requireOnUpload(onUpload, name)}
         />
       </InputField>
     )

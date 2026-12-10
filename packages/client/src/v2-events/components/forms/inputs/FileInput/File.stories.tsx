@@ -12,10 +12,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import styled from 'styled-components'
-import { eventAttachmentPath, FieldType } from '@opencrvs/commons/client'
+import { FieldType } from '@opencrvs/commons/client'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { TRPCProvider } from '@client/v2-events/trpc'
-import { storybookEventId } from '@client/v2-events/features/events/fixtures'
+import { storybookUpload } from '@client/v2-events/features/events/fixtures'
 import { getTestValidatorContext } from '../../../../../../.storybook/decorators'
 
 const StyledFormFieldGenerator = styled(FormFieldGenerator)`
@@ -45,7 +45,6 @@ export const FileInputWithOption: StoryObj<typeof FormFieldGenerator> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={[
               {
@@ -106,6 +105,7 @@ export const FileInputWithOption: StoryObj<typeof FormFieldGenerator> = {
             ]}
             id="my-form"
             siblingValues={null}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -125,7 +125,6 @@ export const FileInputWithoutOption: StoryObj<typeof StyledFormFieldGenerator> =
           element: (
             <StyledFormFieldGenerator
               annotates={null}
-              attachmentPath={eventAttachmentPath(storybookEventId)}
               conditionalContext={getTestValidatorContext()}
               fields={[
                 {
@@ -148,6 +147,7 @@ export const FileInputWithoutOption: StoryObj<typeof StyledFormFieldGenerator> =
               ]}
               id="my-form"
               siblingValues={null}
+              onUpload={storybookUpload}
             />
           )
         },

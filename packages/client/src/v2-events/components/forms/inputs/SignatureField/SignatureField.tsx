@@ -24,12 +24,11 @@ import {
 import {
   DocumentPath,
   FileFieldValue,
-  MimeType,
-  AttachmentPath
+  MimeType
 } from '@opencrvs/commons/client'
 import { messages } from '@client/i18n/messages/views/review'
 import { buttonMessages } from '@client/i18n/messages'
-import { useFileUpload } from '@client/v2-events/features/files/useFileUpload'
+import { OnUpload } from '@client/v2-events/features/files/upload'
 import {
   cacheFile,
   toFileUrl,
@@ -78,7 +77,7 @@ interface SignatureFieldProps {
   onChange: (value: FileFieldValue | null) => void
   required?: boolean
   maxFileSize: number
-  filePath: AttachmentPath
+  onUpload: OnUpload
   acceptedFileTypes?: MimeType[]
   modalTitle: string
   disabled?: boolean
@@ -103,7 +102,7 @@ function SignatureFieldInput({
   onChange,
   required,
   name,
-  filePath,
+  onUpload,
   modalTitle,
   maxFileSize,
   acceptedFileTypes = ['image/png'],
@@ -119,28 +118,14 @@ function SignatureFieldInput({
     setSignature(value)
   }, [value])
 
-  const { uploadFile } = useFileUpload(filePath, name, {
-    onSuccess: ({ path, originalFilename, type }) => {
-      setSignature({
-        path,
-        originalFilename,
-        type
-      })
-
-      onChange({
-        path,
-        originalFilename,
-        type
-      })
-    }
-  })
-
-  const onComplete = (newFile: File | null) => {
+  const onComplete = async (newFile: File | null) => {
     if (!newFile) {
       return
     }
 
-    uploadFile(newFile)
+    const cachedSignature = await onUpload(newFile)
+    setSignature(cachedSignature)
+    onChange(cachedSignature)
   }
 
   const { error: onUploadError, handleFileChange } = useOnFileChange({

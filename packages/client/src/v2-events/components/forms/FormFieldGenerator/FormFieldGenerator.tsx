@@ -23,9 +23,9 @@ import {
   flattenFormState,
   FormState,
   IndexMap,
-  mapFormState,
-  AttachmentPath
+  mapFormState
 } from '@opencrvs/commons/client'
+import { OnUpload } from '@client/v2-events/features/files/upload'
 import { getValidationErrorsForForm } from '@client/v2-events/components/forms/validation'
 import { useFormInitialValues } from '@client/v2-events/hooks/useFormInitialValues'
 import { FormContextValues } from '@client/v2-events/components/forms/formValues'
@@ -58,11 +58,10 @@ export interface FormFieldGeneratorPropsWithoutRef extends FormContextValues {
   searchMode?: boolean
   className?: string
   /**
-   * Where the files uploaded into this form are stored. `null` says the form
-   * cannot contain a file field; rendering one anyway throws rather than
-   * writing the file outside every prefix.
+   * Stores the files uploaded into this form. `null` says the form cannot
+   * contain a file field; rendering one anyway throws.
    */
-  attachmentPath: AttachmentPath | null
+  onUpload: OnUpload | null
   /** Which fields are generated */
   fields: FieldConfig[]
   eventConfig?: EventConfig
@@ -91,7 +90,7 @@ export const FormFieldGenerator = forwardRef<
       className,
       eventConfig,
       searchMode,
-      attachmentPath,
+      onUpload,
       readonlyMode,
       id,
       onValidSubmit,
@@ -227,7 +226,6 @@ export const FormFieldGenerator = forwardRef<
           return (
             <FormSectionComponent
               annotates={annotates}
-              attachmentPath={attachmentPath}
               className={className}
               conditionalContext={conditionalContext}
               eventConfig={eventConfig}
@@ -246,6 +244,7 @@ export const FormFieldGenerator = forwardRef<
               values={formikProps.values}
               onFormChange={(cb) => onFormChange?.(cb(formValues ?? {}))}
               onTouchedChange={(cb) => onTouchedChange?.(cb(formTouched ?? {}))}
+              onUpload={onUpload}
             />
           )
         }}

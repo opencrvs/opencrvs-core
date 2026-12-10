@@ -96,7 +96,6 @@ function SearchSectionForm({
     >
       <FormFieldGenerator
         annotates={null}
-        attachmentPath={null}
         conditionalContext={conditionalContext}
         eventConfig={eventConfig}
         fields={section.fields}
@@ -109,6 +108,7 @@ function SearchSectionForm({
             handleFieldChange(fieldId, value)
           )
         }}
+        onUpload={null}
       />
     </Accordion>
   )

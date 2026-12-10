@@ -15,7 +15,6 @@ import { noop } from 'lodash'
 import {
   ConditionalType,
   DocumentPath,
-  eventAttachmentPath,
   field,
   FieldConfig,
   FieldType,
@@ -25,10 +24,8 @@ import {
   tennisClubMembershipEvent
 } from '@opencrvs/commons/client'
 import { TRPCProvider } from '@client/v2-events/trpc'
-import {
-  storybookEventId,
-  tennisClubMembershipEventDocument
-} from '@client/v2-events/features/events/fixtures'
+import { storybookUpload } from '@client/v2-events/features/events/fixtures'
+import { tennisClubMembershipEventDocument } from '@client/v2-events/features/events/fixtures'
 import { withValidatorContext } from '../../../../../.storybook/decorators'
 import { AcceptActionModalResult, Review } from './Review'
 
@@ -285,7 +282,6 @@ export const AcceptModalKeepsDeclarationConditionalValue: Story = {
     return (
       <Review.ActionModal.Accept
         action="Declare"
-        attachmentPath={eventAttachmentPath(storybookEventId)}
         close={acceptModalDeclarationConditionalClose}
         copy={{
           title: generateTranslationConfig('Declare this event?'),
@@ -296,6 +292,7 @@ export const AcceptModalKeepsDeclarationConditionalValue: Story = {
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[acceptModalAgeEvidenceField]}
+        onUpload={storybookUpload}
       />
     )
   },
@@ -327,7 +324,6 @@ export const AcceptModalHiddenDeclarationValueDoesNotShowField: Story = {
     return (
       <Review.ActionModal.Accept
         action="Declare"
-        attachmentPath={eventAttachmentPath(storybookEventId)}
         close={fn()}
         copy={{
           title: generateTranslationConfig('Declare this event?'),
@@ -338,6 +334,7 @@ export const AcceptModalHiddenDeclarationValueDoesNotShowField: Story = {
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[acceptModalAgeEvidenceField]}
+        onUpload={storybookUpload}
       />
     )
   },

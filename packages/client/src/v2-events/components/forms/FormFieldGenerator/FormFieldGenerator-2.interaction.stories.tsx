@@ -24,13 +24,12 @@ import {
   EventState,
   generateTranslationConfig,
   DocumentPath,
-  PlainDate,
-  eventAttachmentPath
+  PlainDate
 } from '@opencrvs/commons/client'
 
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { TRPCProvider } from '@client/v2-events/trpc'
-import { storybookEventId } from '@client/v2-events/features/events/fixtures'
+import { storybookUpload } from '@client/v2-events/features/events/fixtures'
 import { getTestValidatorContext } from '../../../../../.storybook/decorators'
 
 const meta: Meta<typeof FormFieldGenerator> = {
@@ -476,7 +475,6 @@ export const DisabledFormFields: StoryObj<typeof FormFieldGenerator> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={fields.map((f) => ({
               ...f,
@@ -491,6 +489,7 @@ export const DisabledFormFields: StoryObj<typeof FormFieldGenerator> = {
             formValues={declaration}
             id="my-form"
             siblingValues={null}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -537,7 +536,6 @@ export const EnabledFormFields: StoryObj<typeof FormFieldGenerator> = {
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={fields}
             // Setting 'membership.duration' to a single date value allows us to demonstrate the enabled field
@@ -549,6 +547,7 @@ export const EnabledFormFields: StoryObj<typeof FormFieldGenerator> = {
             }}
             id="my-form"
             siblingValues={null}
+            onUpload={storybookUpload}
           />
         )
       },
@@ -593,7 +592,6 @@ export const EnabledFormFieldsByEnableCondition: StoryObj<
         element: (
           <StyledFormFieldGenerator
             annotates={null}
-            attachmentPath={eventAttachmentPath(storybookEventId)}
             conditionalContext={getTestValidatorContext()}
             fields={fields
               .map((f) => {
@@ -618,6 +616,7 @@ export const EnabledFormFieldsByEnableCondition: StoryObj<
             }}
             id="my-form"
             siblingValues={null}
+            onUpload={storybookUpload}
           />
         )
       },

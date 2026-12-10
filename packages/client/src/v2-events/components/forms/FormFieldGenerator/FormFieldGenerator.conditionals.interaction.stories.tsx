@@ -50,13 +50,13 @@ function FormWithState({
   return (
     <FormFieldGenerator
       annotates={null}
-      attachmentPath={null}
       conditionalContext={conditionalContext}
       fields={fields}
       formValues={formValues}
       id="form-with-state"
       siblingValues={null}
       onFormChange={setFormValues}
+      onUpload={null}
     />
   )
 }

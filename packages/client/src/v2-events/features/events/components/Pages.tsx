@@ -19,10 +19,10 @@ import {
   isPageVisible,
   isNonInteractiveFieldType,
   PageTypes,
-  PageConfig,
-  AttachmentPath
+  PageConfig
 } from '@opencrvs/commons/client'
 import { MAIN_CONTENT_ANCHOR_ID, Button } from '@opencrvs/components'
+import { OnUpload } from '@client/v2-events/features/files/upload'
 import {
   FormFieldGenerator,
   FormFieldGeneratorHandle
@@ -57,7 +57,7 @@ interface PagesProps {
   conditionalContext: FormConditionalContext
   continueButtonText?: string
   eventConfig?: EventConfig
-  attachmentPath: AttachmentPath
+  onUpload: OnUpload
   isCorrection?: boolean
 }
 
@@ -68,7 +68,7 @@ interface PagesProps {
 export function Pages({
   formData,
   hideBackToReview = false,
-  attachmentPath,
+  onUpload,
   formPages,
   onPageChange,
   onSubmit,
@@ -198,7 +198,6 @@ export function Pages({
     <FormFieldGenerator
       ref={formRef}
       annotates={annotates}
-      attachmentPath={attachmentPath}
       conditionalContext={conditionalContext}
       eventConfig={eventConfig}
       fields={page.fields}
@@ -209,6 +208,7 @@ export function Pages({
       siblingValues={null}
       onFormChange={setFormData}
       onTouchedChange={setFormTouched}
+      onUpload={onUpload}
     />
   )
 

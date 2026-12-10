@@ -27,10 +27,10 @@ import {
   EventState,
   getDeclaration,
   getCurrentEventState,
-  UUID,
-  eventAttachmentPath
+  UUID
 } from '@opencrvs/commons/client'
 import { Content, ContentSize } from '@opencrvs/components'
+import { useEventFileUpload } from '@client/v2-events/features/files/useEventFileUpload'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { ROUTES } from '@client/v2-events/routes'
@@ -67,6 +67,7 @@ const OfflineMessageWrapper = styled.div`
 function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
   const events = useEvents()
   const event = events.getEvent.useGetOrDownloadEvent(eventId)
+  const onUpload = useEventFileUpload(eventId)
 
   const { useRemoteDraftByEventId } = useDrafts()
   const draft = useRemoteDraftByEventId(event.id)
@@ -114,13 +115,13 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
       readonlyMode
       anchor={recordAnchorDate(eventStateWithDraft)}
       annotation={annotation}
-      attachmentPath={eventAttachmentPath(eventId)}
       conditionalContext={conditionalContext}
       form={eventStateWithDraft.declaration}
       formConfig={formConfig}
       reviewFields={fields}
       title={formatMessage(title, eventStateWithDraft.declaration)}
       onEdit={noop}
+      onUpload={onUpload}
     />
   )
 }
