@@ -17,6 +17,12 @@ import { DeclarationReviewConfig } from './ActionConfig'
 type DeclarationReviewConfigInput = z.input<typeof DeclarationReviewConfig>
 type DeclarationReviewConfigOutput = z.infer<typeof DeclarationReviewConfig>
 
+/** A NAME field, before or after the config is parsed. */
+type NameFieldConfig = Extract<
+  FieldConfig | FieldConfigInput,
+  { type: typeof FieldType.NAME }
+>
+
 /**
  * Name parts of a NAME field without `configuration.name`. Parsing the config makes these parts required.
  */
@@ -26,26 +32,21 @@ const DEFAULT_NAME_PARTS = { firstname: {}, surname: {} }
  * Makes a NAME field and each of its name parts optional.
  * The `required` of a name part has priority over the `required` of the field.
  */
-function toOptionalNameField<F extends FieldConfig | FieldConfigInput>(
-  field: F
-): F {
-  const { configuration } = field as {
-    configuration?: { name?: Record<string, object | undefined> }
-  }
-  const nameParts = configuration?.name ?? DEFAULT_NAME_PARTS
+function toOptionalNameField(field: NameFieldConfig): NameFieldConfig {
+  const nameParts = field.configuration?.name ?? DEFAULT_NAME_PARTS
 
   return {
     ...field,
     required: false,
     configuration: {
-      ...configuration,
+      ...field.configuration,
       name: Object.fromEntries(
         Object.entries(nameParts)
           .filter(([, part]) => part !== undefined)
           .map(([id, part]) => [id, { ...part, required: false }])
       )
     }
-  } as F
+  }
 }
 
 /**
@@ -76,7 +77,7 @@ function toOptionalField<F extends FieldConfig | FieldConfigInput>(
   }
 
   if (field.type === FieldType.NAME) {
-    return toOptionalNameField(field)
+    return toOptionalNameField(field) as F
   }
 
   return { ...field, required: false } as F

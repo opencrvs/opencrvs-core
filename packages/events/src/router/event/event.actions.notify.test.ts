@@ -430,6 +430,45 @@ describe('event.actions.notify', () => {
     )
   })
 
+  describe('with a name that has only the first name', () => {
+    async function notifyName(name: { firstname: string; surname?: string }) {
+      const { user, generator } = await setupTestCase()
+      const client = createTestClient(user)
+      const event = await client.event.create(generator.event.create())
+
+      return client.event.actions.notify.request({
+        type: ActionType.NOTIFY,
+        eventId: event.id,
+        transactionId: getUUID(),
+        // The declaration form requires the first name and the surname
+        declaration: { 'applicant.name': name }
+      })
+    }
+
+    test('accepts an empty surname', async () => {
+      const fetchedEvent = await notifyName({ firstname: 'John', surname: '' })
+
+      expect(fetchedEvent.actions).toContainEqual(
+        expect.objectContaining({
+          type: ActionType.NOTIFY,
+          status: ActionStatus.Accepted
+        })
+      )
+    })
+
+    // The NAME field rejects a name without the surname key. See https://github.com/opencrvs/opencrvs-core/issues/14689
+    test.skip('accepts a name without the surname', async () => {
+      const fetchedEvent = await notifyName({ firstname: 'John' })
+
+      expect(fetchedEvent.actions).toContainEqual(
+        expect.objectContaining({
+          type: ActionType.NOTIFY,
+          status: ActionStatus.Accepted
+        })
+      )
+    })
+  })
+
   test(`${ActionType.NOTIFY} is idempotent`, async () => {
     const { user, generator } = await setupTestCase()
     const client = createTestClient(user, [
