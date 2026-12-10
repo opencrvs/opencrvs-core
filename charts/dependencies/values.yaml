@@ -320,6 +320,11 @@ kibana:
   network_policy:
     ingress_mode: private
   users_secret: kibana-users-secret
+  # Solution view of the Default space in Kibana. The setup job sets it after each deploy,
+  # but only if the space has no solution view yet. A choice made in Kibana is not changed.
+  # `oblt` (Observability) turns on context-aware Discover for logs, which replaces Logs Explorer.
+  # Other values: `es`, `security`. Use `classic` to leave the space as it is.
+  default_space_solution: oblt
   # Configmap for custom configuration file
   # custom_config_configmap: kibana-custom-config
   # Fixed NodePort to expose port 5601 on, only used when `service_type` is `NodePort`.

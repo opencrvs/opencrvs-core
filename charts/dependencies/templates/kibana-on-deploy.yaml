@@ -23,6 +23,8 @@ spec:
           env:
             - name: KIBANA_URL
               value: http://kibana.{{ .Release.Namespace }}.svc.cluster.local:5601
+            - name: KIBANA_DEFAULT_SPACE_SOLUTION
+              value: {{ .Values.kibana.default_space_solution | quote }}
             - name: ELASTICSEARCH_HOST
               {{- $elastic_host := default (printf "elasticsearch-0.elasticsearch.%s.svc.cluster.local" $.Release.Namespace) $.Values.elasticsearch.host }}
               value: http://{{ $elastic_host }}:9200
