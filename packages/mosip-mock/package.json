@@ -3,7 +3,7 @@
   "version": "2.2.0",
   "license": "MPL-2.0",
   "engines": {
-    "node": "22.x.x"
+    "node": "26.x.x"
   },
   "scripts": {
     "start": "NODE_ENV=development tsx watch src/index.ts",
@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@fastify/formbody": "^8.0.1",
-    "@types/node": "^22.4.1",
+    "@types/node": "^26.6.11",
     "@types/nodemailer": "^6.4.17",
     "canonicalize": "^2.1.0",
     "envalid": "^8.0.0",

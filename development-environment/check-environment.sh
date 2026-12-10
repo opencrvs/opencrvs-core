@@ -135,12 +135,13 @@ nvmVersion=$(cat .nvmrc | tr -d '[:space:]')
 # Reads the pinned pnpm version from the "packageManager" field in package.json
 pnpmVersion=$(grep '"packageManager"' package.json | sed -E 's/.*pnpm@([0-9.]+).*/\1/')
 
-# Corepack (bundled with Node) provisions the exact pnpm version pinned in the
-# "packageManager" field. Enable it up front so the pnpm checks below resolve to
-# the correct version instead of whatever pnpm the developer happens to have.
-# Best-effort: if corepack isn't available yet (Node not installed) or the shim
-# can't be written (e.g. a system Node install that needs sudo), fall through to
-# the manual guidance in the dependency checks below.
+# Corepack provisions the exact pnpm version pinned in the "packageManager"
+# field. Enable it up front so the pnpm checks below resolve to the correct
+# version instead of whatever pnpm the developer happens to have.
+# Node 25 and later do not ship Corepack, so it must be installed with npm.
+# Best-effort: if corepack isn't installed or the shim can't be written (e.g. a
+# system Node install that needs sudo), fall through to the manual guidance in
+# the dependency checks below.
 if which corepack >/dev/null 2>&1; then
     if corepack enable pnpm >/dev/null 2>&1; then
         echo -e "✅ corepack \033[32menabled — pnpm will use the pinned $pnpmVersion inside this repo\033[0m"
@@ -148,6 +149,10 @@ if which corepack >/dev/null 2>&1; then
         echo -e "\033[33m⚠️  Could not run 'corepack enable pnpm' automatically (you may need sudo, or a globally-installed pnpm may be shadowing it).\033[0m"
         echo "If the pnpm version check below fails, enable it manually with: corepack enable pnpm"
     fi
+    echo
+elif which node >/dev/null 2>&1; then
+    echo -e "\033[33m⚠️  corepack is not installed. Node 25 and later do not ship Corepack.\033[0m"
+    echo "Install it and let it provide the pinned pnpm $pnpmVersion with: npm install -g corepack && corepack enable pnpm"
     echo
 fi
 
@@ -165,9 +170,9 @@ do
             if [ "$installedPnpm" != "$pnpmVersion" ] ; then
                 echo -e "\033[33m⚠️  pnpm $installedPnpm is installed, but this project is pinned to pnpm $pnpmVersion (see the \"packageManager\" field in package.json).\033[0m"
                 echo "Running a different pnpm version can rewrite pnpm-lock.yaml in an incompatible format."
-                echo "The recommended fix is to let Corepack (bundled with Node) manage the version for you:"
+                echo "The recommended fix is to let Corepack manage the version for you. Node 25 and later do not ship Corepack, so install it first:"
                 echo
-                echo "  corepack enable pnpm"
+                echo "  npm install -g corepack && corepack enable pnpm"
                 echo
                 echo "Corepack will then automatically run the pinned pnpm version inside this repo."
                 echo "If a globally-installed pnpm still shadows it afterwards, remove that global install (or ensure the Corepack shim comes first on your PATH)."
@@ -215,9 +220,9 @@ do
         if [ $i == "pnpm" ] ; then
            echo "OpenCRVS uses the pnpm package manager for Node."
            echo "This project pins pnpm $pnpmVersion via the \"packageManager\" field in package.json."
-           echo "The easiest way to install it is with Corepack, which ships with Node:"
+           echo "The easiest way to install it is with Corepack. Node 25 and later do not ship Corepack, so install it first:"
            echo
-           echo "  corepack enable pnpm"
+           echo "  npm install -g corepack && corepack enable pnpm"
            echo
            echo "This will automatically provide the pinned pnpm version inside this repo."
            echo "Alternatively, install pnpm manually following the documentation here: https://pnpm.io/installation"

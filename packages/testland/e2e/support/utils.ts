@@ -295,10 +295,12 @@ export async function waitForPersistedEvent(page: Page) {
 
     return queries.some(({ queryKey, state }) => {
       const [path, options] = queryKey as [
-        string[],
+        unknown,
         { input?: { eventId?: string } } | undefined
       ]
+      // Only tRPC keys start with a path array. Skip the other keys.
       return (
+        Array.isArray(path) &&
         path.join('.') === 'event.get' &&
         options?.input?.eventId === eventId &&
         state.status === 'success'

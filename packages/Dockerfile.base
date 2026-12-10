@@ -1,4 +1,4 @@
-FROM node:22.23.4-slim
+FROM node:26.14.0-slim
 
 # Do not remove APT_CACHE_DATE. No command reads it, but its value
 # changes the cache key of the commands that follow it.
@@ -16,13 +16,12 @@ RUN apt-get update && apt-get upgrade -y && \
     rm -rf /var/cache/apt/archives /var/lib/apt/lists/*
 
 # testland and mosip use npm and npx. The npm that comes with the node image
-# bundles vulnerable packages (tar, pacote, sigstore and others).
-# The undici that npm 11.21.1 bundles is ignored in .trivyignore.yaml.
-RUN npm install -g npm@11.21.1 && \
-    npm cache clean --force
-
+# can bundle vulnerable packages (tar, pacote, sigstore and others).
+# Node.js 25 and later do not ship Corepack, so install it with npm.
 # The pnpm version is pinned by the packageManager field in package.json
-RUN corepack enable pnpm
+RUN npm install -g npm@11.21.3 corepack@0.37.0 && \
+    corepack enable pnpm && \
+    npm cache clean --force
 
 # Lets pnpm replace a production node_modules with a dev install without prompting
 ENV CI=true

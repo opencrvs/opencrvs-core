@@ -56,7 +56,7 @@
     "@testcontainers/postgresql": "^11.0.3",
     "@trpc/client": "11.4.3",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^20.12.7",
+    "@types/node": "^26.6.11",
     "@typescript-eslint/eslint-plugin": "8.63.0",
     "@typescript-eslint/parser": "8.63.0",
     "@vitest/coverage-v8": "^4.1.10",
