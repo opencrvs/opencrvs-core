@@ -32,6 +32,17 @@ describe('updateToolkitDependency', () => {
 `)
   })
 
+  it('sets the MOSIP client to the version too', () => {
+    expect(
+      updateToolkitDependency(
+        '{ "dependencies": { "@opencrvs/mosip": "2.0.0-rc.6", "@opencrvs/toolkit": "2.1.4" } }',
+        '2.2.0-beta'
+      )
+    ).toBe(
+      '{ "dependencies": { "@opencrvs/mosip": "2.2.0-beta", "@opencrvs/toolkit": "2.2.0-beta" } }'
+    )
+  })
+
   it('keeps the range in front of the version', () => {
     expect(
       updateToolkitDependency(

@@ -7,7 +7,8 @@ with. For example, toolkit 2.2.0 upgrades a 2.1 country config to 2.2.
 Only the steps for that upgrade live here: when work on the next version starts,
 remove the previous version's steps. `persistent/` holds what every upgrade runs
 and is kept from version to version: `add-translations` (see below),
-`update-toolkit-dependency` and `check-upgrade-path`.
+`format-changed-files`, `manual-steps`, `update-toolkit-dependency` and
+`check-upgrade-path`.
 
 Run from inside a country config checkout, with the toolkit of the version to
 upgrade to, before changing the country config's `@opencrvs/toolkit`
