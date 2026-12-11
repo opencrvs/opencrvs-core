@@ -192,6 +192,11 @@ export function updateLocalEventIndex(id: string, updatedEvent: EventDocument) {
   })
 }
 
+/** The cache key of a record that the user views but has not downloaded. */
+export function getViewEventQueryKey(id: string) {
+  return [['view-event', id]]
+}
+
 export function findLocalEventDocument(eventId: string) {
   return getQueryData(trpcOptionsProxy.event.get, { eventId })
 }
@@ -296,7 +301,10 @@ function setLocalEventIndexAssignment(id: string, assignedTo: string | null) {
   })
 }
 
-async function deleteEventData(updatedEvent: EventDocument) {
+async function deleteEventData(
+  updatedEvent: EventDocument,
+  { keepFiles = false }: { keepFiles?: boolean } = {}
+) {
   const { id } = updatedEvent
   setDraftData((drafts) => drafts.filter(({ eventId }) => eventId !== id))
 
@@ -332,7 +340,7 @@ async function deleteEventData(updatedEvent: EventDocument) {
    */
   await Promise.all([
     refetchSearchQueryById(id),
-    removeCachedFiles(updatedEvent)
+    keepFiles ? undefined : removeCachedFiles(updatedEvent)
   ])
 }
 
@@ -384,7 +392,26 @@ export async function refetchDraftsList() {
 export async function cleanUpOnUnassign(
   updatedEvent: EventDocumentOnlyLastAction
 ) {
+  const { id } = updatedEvent
+  const localEvent = findLocalEventDocument(id)
+  const isViewed =
+    (queryClient
+      .getQueryCache()
+      .find({ queryKey: getViewEventQueryKey(id), exact: true })
+      ?.getObserversCount() ?? 0) > 0
+
+  // An open record stays on the screen without a new fetch. Leaving the record removes its files.
+  if (isViewed && localEvent) {
+    queryClient.setQueryData(getViewEventQueryKey(id), {
+      ...localEvent,
+      actions: localEvent.actions.concat(updatedEvent.actions)
+    })
+  }
+
   // If unassign is performed when it's assigned someone else, user does not necessarily have the event.get cached.
   // NOTE: local event cannot be used to recreate EventIndex cache. Record might be sealed, which causes inconsistencies in UI.
-  await deleteLocalEvent(updatedEvent)
+  await Promise.all([
+    deleteEventData(updatedEvent, { keepFiles: isViewed }),
+    invalidateWorkqueueSearchQueries()
+  ])
 }

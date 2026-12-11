@@ -13,8 +13,9 @@ import { faker } from '@faker-js/faker'
 import { getToken, login } from '@e2e/support/helpers'
 import { CREDENTIALS } from '@e2e/support/constants'
 import { createDeclaration } from '@e2e/support/test-data/birth-declaration-with-mother-father'
+import { revokeViaApi } from '@e2e/support/test-data/api-actions'
 
-test("BRN search on deceased's details finds and fills from a registered birth record", async ({
+test("BRN search on deceased's details finds a registered birth record but not a revoked one", async ({
   page
 }) => {
   const birthChildName = {
@@ -22,6 +23,7 @@ test("BRN search on deceased's details finds and fills from a registered birth r
     surname: faker.person.lastName()
   }
   let registrationNumber = ''
+  let birthEventId = ''
 
   await test.step('Create and register a birth record via API', async () => {
     const token = await getToken(CREDENTIALS.REGISTRAR)
@@ -29,6 +31,7 @@ test("BRN search on deceased's details finds and fills from a registered birth r
       'child.name': birthChildName
     })
     registrationNumber = res.registrationNumber ?? ''
+    birthEventId = res.eventId
     expect(registrationNumber).toMatch(/^[A-Za-z0-9]{12}$/)
   })
 
@@ -59,5 +62,24 @@ test("BRN search on deceased's details finds and fills from a registered birth r
       birthChildName.firstname
     )
     await expect(page.locator('#surname')).toHaveValue(birthChildName.surname)
+  })
+
+  await test.step('Revoke the birth registration via API', async () => {
+    await revokeViaApi(
+      await getToken(CREDENTIALS.REGISTRAR_GENERAL),
+      birthEventId
+    )
+  })
+
+  await test.step('Searching the revoked BRN again finds no birth record', async () => {
+    await page.getByRole('button', { name: 'Clear', exact: true }).click()
+    await page.locator('#confirm_clear').click()
+    await page.locator('#search').fill(registrationNumber)
+    await page.locator('#search').press('Enter')
+
+    await expect(page.getByTestId('search-input-error')).toHaveText(
+      'No record found'
+    )
+    await expect(page.locator('#firstname')).toHaveValue('')
   })
 })

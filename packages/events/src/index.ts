@@ -11,19 +11,19 @@
 
 // Must stay first: the pino instrumentation only patches loggers created after the SDK starts.
 import '@opencrvs/commons/monitoring'
-import { logger, TokenWithBearer } from '@opencrvs/commons'
+import { logger } from '@opencrvs/commons'
 import { env } from './environment'
 import { server } from './server'
-import { getServiceToken } from './service/auth'
 import {
   getInMemoryRoles,
   getInMemoryVersionedEventConfigurations
 } from './service/config/config'
-import { triggerSystemReady } from './service/config/systemReady'
 import { ensureIndexExists } from './service/indexing/indexing'
 import { ensureConnection } from './storage/postgres/events'
 import { startAnnouncementWorker } from './workers/announcementWorker'
+import { startIntegrationSyncWorker } from './workers/integrationSyncWorker'
 import { startTelemetryWorker } from './workers/telemetryWorker'
+import { getCoreSigningKey } from './request-signing'
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const path = require('path')
@@ -33,14 +33,14 @@ const appModulePath = require('app-module-path')
 appModulePath.addPath(path.join(__dirname, '../'))
 
 export async function main() {
+  // Fail at startup rather than on the first request to country config.
+  getCoreSigningKey()
   try {
     await ensureConnection()
-    const serviceToken = await getServiceToken()
-    const token: TokenWithBearer = `Bearer ${serviceToken}`
-    const configurations = await getInMemoryVersionedEventConfigurations(token)
+    const configurations = await getInMemoryVersionedEventConfigurations()
 
     // Fetch roles here to validate them early on
-    await getInMemoryRoles(token)
+    await getInMemoryRoles()
 
     for (const configuration of configurations) {
       logger.info(`Loaded event configuration: ${configuration.id}`)
@@ -59,8 +59,8 @@ export async function main() {
   }
   startAnnouncementWorker()
   startTelemetryWorker()
+  startIntegrationSyncWorker()
   server().listen(5555)
-  void triggerSystemReady()
 }
 
 // Execute when the file is run directly e.g. (ts-node -r tsconfig-paths/register src/index.ts)

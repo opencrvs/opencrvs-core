@@ -10,8 +10,13 @@
  */
 
 import { TRPCError } from '@trpc/server'
-import { getUUID } from '@opencrvs/commons'
-import { createInternalTestClient, setupTestCase } from '@events/tests/utils'
+import { encodeScope, getUUID, UUID } from '@opencrvs/commons'
+import {
+  createInternalTestClient,
+  createTestClient,
+  setupTestCase
+} from '@events/tests/utils'
+import { generateSaltedHash } from '@events/service/auth/hash'
 import { createSystemClient } from '@events/storage/postgres/events/system-clients'
 
 const caller = createInternalTestClient()
@@ -38,7 +43,89 @@ test('returns role and status for an existing user', async () => {
   expect(result).toEqual({
     id: userId,
     role: 'REGISTRATION_AGENT',
-    status: 'active'
+    status: 'active',
+    credentialsUpdatedAt: null
+  })
+})
+
+describe('credentialsUpdatedAt', () => {
+  async function getCredentialsUpdatedAt(userId: UUID) {
+    const { credentialsUpdatedAt } = await caller.user.getById(userId)
+    return credentialsUpdatedAt
+  }
+
+  test('is set when the password is reset through account recovery', async () => {
+    const { eventsDb, user } = await setupTestCase()
+    // The recovery hashes the new password with the stored salt, so it must be a real one.
+    const { hash, salt } = await generateSaltedHash('oldpassword')
+    await eventsDb
+      .updateTable('userCredentials')
+      .set({ passwordHash: hash, salt })
+      .where('userId', '=', user.id)
+      .execute()
+    expect(await getCredentialsUpdatedAt(user.id)).toBeNull()
+
+    await caller.user.changePassword({
+      userId: user.id,
+      password: '1new2Password'
+    })
+
+    expect(await getCredentialsUpdatedAt(user.id)).not.toBeNull()
+  })
+
+  test('is set when the user changes the password', async () => {
+    const { eventsDb, user } = await setupTestCase()
+    const { hash, salt } = await generateSaltedHash('oldpassword')
+    await eventsDb
+      .updateTable('userCredentials')
+      .set({ passwordHash: hash, salt })
+      .where('userId', '=', user.id)
+      .execute()
+    expect(await getCredentialsUpdatedAt(user.id)).toBeNull()
+
+    await createTestClient(user).user.changePassword({
+      existingPassword: 'oldpassword',
+      password: '1new2Password'
+    })
+
+    expect(await getCredentialsUpdatedAt(user.id)).not.toBeNull()
+  })
+
+  test('is set when an admin resets the password', async () => {
+    const { user: admin, users } = await setupTestCase()
+    const target = users.find((u) => u.id !== admin.id)
+    if (!target) {
+      throw new Error('setupTestCase must create more than one user')
+    }
+    expect(await getCredentialsUpdatedAt(target.id)).toBeNull()
+
+    await createTestClient(admin, [
+      encodeScope({ type: 'user.edit' })
+    ]).user.sendResetPasswordInvite(target.id)
+
+    expect(await getCredentialsUpdatedAt(target.id)).not.toBeNull()
+  })
+
+  test('stays null when a pending user activates the account', async () => {
+    const { eventsDb, user } = await setupTestCase()
+    await eventsDb
+      .updateTable('users')
+      .set({ status: 'pending' })
+      .where('id', '=', user.id)
+      .execute()
+    const before = await getCredentialsUpdatedAt(user.id)
+
+    await createTestClient(user).user.activate({
+      userId: user.id,
+      password: '1new2Password',
+      securityQNAs: [
+        { questionKey: 'HOME_TOWN', answer: 'test' },
+        { questionKey: 'FIRST_SCHOOL', answer: 'test' },
+        { questionKey: 'FAVORITE_COLOR', answer: 'test' }
+      ]
+    })
+
+    expect(await getCredentialsUpdatedAt(user.id)).toBe(before)
   })
 })
 

@@ -8,6 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+/* eslint-disable max-lines */
 import { defineConfig } from './defineConfig'
 import {
   INITIAL_EVENT_CONFIG_VERSION_ID,
@@ -16,7 +17,10 @@ import {
   VersionedEventConfig
 } from './EventConfig'
 import { ActionType } from './ActionType'
+import { FieldType } from './FieldType'
+import { field } from './field'
 import { getActionConfig, getDeclaration } from './utils'
+import { withDeclarationField } from './test.utils'
 import { tennisClubMembershipEvent } from '../fixtures'
 
 const declaration = getDeclaration(tennisClubMembershipEvent)
@@ -267,6 +271,53 @@ describe('defineConfig()', () => {
       )
     })
 
+    it('should reject a version id with characters other than a-z, 0-9 and underscores, naming the id', () => {
+      expect(() =>
+        defineConfig({
+          id: eventId,
+          label,
+          advancedSearch,
+          versions: [v1, { ...v2, id: 'Birth-V2' }]
+        })
+      ).toThrow(
+        `Version id 'Birth-V2' must contain only lower-case letters (a-z), digits (0-9) and underscores (_).`
+      )
+    })
+
+    it('should accept a version id of lower-case letters, digits and underscores', () => {
+      expect(() =>
+        defineConfig({
+          id: eventId,
+          label,
+          advancedSearch,
+          versions: [v1, { ...v2, id: 'birth_v2_2027' }]
+        })
+      ).not.toThrow()
+    })
+
+    it('should reject a version id longer than 64 characters, naming the id', () => {
+      const id = 'v'.repeat(65)
+      expect(() =>
+        defineConfig({
+          id: eventId,
+          label,
+          advancedSearch,
+          versions: [v1, { ...v2, id }]
+        })
+      ).toThrow(`Version id '${id}' must have at most 64 characters.`)
+    })
+
+    it('should accept a version id of 64 characters', () => {
+      expect(() =>
+        defineConfig({
+          id: eventId,
+          label,
+          advancedSearch,
+          versions: [v1, { ...v2, id: 'v'.repeat(64) }]
+        })
+      ).not.toThrow()
+    })
+
     it('should reject two versions with the same `effectiveFrom`, naming the event and the date', () => {
       expect(() =>
         defineConfig({
@@ -400,6 +451,159 @@ describe('defineConfig()', () => {
 
       expect(resolveEventConfig(config).label).toEqual(label)
       expect(resolveEventConfig(refetched).label).toEqual(refetched.label)
+    })
+
+    describe('advanced search', () => {
+      const NICKNAME_FIELD_ID = 'applicant.nickname'
+
+      function nicknameField(
+        type: typeof FieldType.TEXT | typeof FieldType.NUMBER
+      ) {
+        return {
+          id: NICKNAME_FIELD_ID,
+          type,
+          label: {
+            id: 'nickname.label',
+            defaultMessage: 'Nickname',
+            description: 'Field that the fixture does not have'
+          }
+        }
+      }
+
+      const v2WithExtraField = withDeclarationField(
+        v2,
+        nicknameField(FieldType.TEXT)
+      )
+
+      function searchingNickname(defaultValue?: string) {
+        return [
+          ...advancedSearch,
+          {
+            title: advancedSearch[1].title,
+            fields: [{ ...field(NICKNAME_FIELD_ID).exact(), defaultValue }]
+          }
+        ]
+      }
+
+      const advancedSearchWithExtraField = searchingNickname()
+
+      it('should accept a search field that only one version has', () => {
+        expect(() =>
+          defineConfig({
+            id: eventId,
+            label,
+            advancedSearch: advancedSearchWithExtraField,
+            versions: [v1, v2WithExtraField]
+          })
+        ).not.toThrow()
+      })
+
+      it('should reject a search field that no version has, naming the field', () => {
+        expect(() =>
+          defineConfig({
+            id: eventId,
+            label,
+            advancedSearch: advancedSearchWithExtraField,
+            versions: [v1, v2]
+          })
+        ).toThrow(
+          `Invalid AdvancedSearch field IDs for event ${eventId}: ${NICKNAME_FIELD_ID}`
+        )
+      })
+
+      it('should check a defaultValue against the field of the version that has it', () => {
+        const numberInV2 = withDeclarationField(
+          v2,
+          nicknameField(FieldType.NUMBER)
+        )
+
+        expect(() =>
+          defineConfig({
+            id: eventId,
+            label,
+            advancedSearch: searchingNickname('Ace'),
+            versions: [v1, v2WithExtraField]
+          })
+        ).not.toThrow()
+
+        expect(() =>
+          defineConfig({
+            id: eventId,
+            label,
+            advancedSearch: searchingNickname('Ace'),
+            versions: [v1, numberInV2]
+          })
+        ).toThrow('which is not a valid NUMBER value.')
+      })
+
+      it('should reject a field whose type differs between versions when search uses it, naming both versions', () => {
+        expect(() =>
+          defineConfig({
+            id: eventId,
+            label,
+            advancedSearch: searchingNickname(),
+            versions: [
+              withDeclarationField(v1, nicknameField(FieldType.TEXT)),
+              withDeclarationField(v2, nicknameField(FieldType.NUMBER))
+            ]
+          })
+        ).toThrow(
+          `Field ${NICKNAME_FIELD_ID} is a TEXT field in version ${v1.id} and a NUMBER field in version ${v2.id}.`
+        )
+      })
+
+      /** Adds a deduplication rule to the DECLARE action of `version` that matches on `fieldId`. */
+      function withDeduplicationOn(version: typeof v1, fieldId: string) {
+        return {
+          ...version,
+          actions: version.actions.map((action) =>
+            action.type === ActionType.DECLARE
+              ? {
+                  ...action,
+                  deduplication: {
+                    id: 'test',
+                    label: {
+                      id: 'deduplication.test',
+                      defaultMessage: 'Test deduplication',
+                      description: 'Deduplication of the test'
+                    },
+                    query: { type: 'strict' as const, fieldId }
+                  }
+                }
+              : action
+          )
+        }
+      }
+
+      it('should reject a field whose type differs between versions when deduplication uses it', () => {
+        expect(() =>
+          defineConfig({
+            id: eventId,
+            label,
+            advancedSearch,
+            versions: [
+              withDeclarationField(v1, nicknameField(FieldType.TEXT)),
+              withDeduplicationOn(
+                withDeclarationField(v2, nicknameField(FieldType.NUMBER)),
+                NICKNAME_FIELD_ID
+              )
+            ]
+          })
+        ).toThrow(
+          `Field ${NICKNAME_FIELD_ID} is a TEXT field in version ${v1.id} and a NUMBER field in version ${v2.id}.`
+        )
+      })
+
+      it('should reject a deduplication field that no version has', () => {
+        expect(() =>
+          defineConfig({
+            id: eventId,
+            label,
+            advancedSearch,
+            versions: [v1, withDeduplicationOn(v2, 'applicant.nicknme')]
+          })
+        ).toThrow('applicant.nicknme')
+      })
     })
 
     it('should reject a version field (e.g. actions) at the top level of an event with versions', () => {

@@ -11,7 +11,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import { http, HttpResponse } from 'msw'
-import superjson from 'superjson'
 import {
   ActionType,
   generateEventDocument,
@@ -80,8 +79,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const draft = generateEventDraftDocument({
@@ -366,11 +364,6 @@ export const ReviewShowsFilesFromDraft: Story = {
           })
         ],
         files: [
-          tRPCMsw.event.file.getPresignedUrl.query(({ filePath }) => {
-            return {
-              presignedURL: `http://localhost:3535/ocrvs/${filePath}`
-            }
-          }),
           http.get('/:id', () => {
             return new HttpResponse(TestImage.Fish, {
               headers: {

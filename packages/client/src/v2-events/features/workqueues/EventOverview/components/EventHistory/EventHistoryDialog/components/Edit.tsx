@@ -14,7 +14,7 @@ import styled from 'styled-components'
 import {
   EditAction,
   EventDocument,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { Text } from '@opencrvs/components'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
@@ -30,11 +30,11 @@ const ReasonParagraph = styled(Text)`
 function EditComponent({
   action,
   fullEvent,
-  validatorContext
+  conditionalContext
 }: {
   action: EditAction
   fullEvent: EventDocument
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
 }) {
   const { eventConfiguration } = useEventConfigurationForRecord(fullEvent)
   // content.comment is a deprecated field that was used on 2.0
@@ -54,10 +54,10 @@ function EditComponent({
       )}
       <DeclarationComparisonTable
         action={action}
+        conditionalContext={conditionalContext}
         eventConfig={eventConfiguration}
         fullEvent={fullEvent}
         id={'declaration-edit'}
-        validatorContext={validatorContext}
       />
     </>
   )

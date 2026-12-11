@@ -62,7 +62,7 @@ import { rolesHandler } from './api/roles/handler'
 import { usersHandler } from './data-seeding/employees/handler'
 import { applicationConfigHandler } from './api/application/handler'
 import { handlebarsHandler } from './certificate/handlebars/handler'
-import { systemReadyHandler } from './api/integration/handler'
+import { declaredIntegrationsHandler } from './api/integration/declared'
 import { fontsHandler } from './api/fonts/handler'
 import {
   getEventsHandler,
@@ -84,7 +84,8 @@ import {
   onMosipDeathRegisterHandler,
   onRegisterHandler
 } from './api/registration'
-import { isServiceToken } from '@opencrvs/toolkit/authentication'
+import { coreRequestAuth } from '@opencrvs/toolkit/request-signing'
+import { getCoreApiToken } from '@countryconfig/api/core-api-token'
 import { env } from './environment'
 
 import { workqueueconfigHandler } from './api/workqueue/handler'
@@ -100,7 +101,6 @@ import {
 } from './analytics/analytics'
 import { getClient } from './analytics/postgres'
 import { createClient } from '@opencrvs/toolkit/api'
-import { getBearerToken } from '@countryconfig/utils'
 import { getLocationsQaRoutes } from './qa-tools/locations.routes'
 import { getAdministrativeAreasQaRoutes } from './qa-tools/administrative-areas.routes'
 import { Event } from './events/utils/types'
@@ -206,6 +206,10 @@ export async function createServer() {
   server.listener.requestTimeout = THIRTY_MINUTES_IN_MILLISECONDS
 
   await server.register(getPlugins())
+  await server.register({
+    plugin: coreRequestAuth,
+    options: { jwksUrl: new URL('/.well-known/jwks.json', AUTH_URL).toString() }
+  })
 
   let publicKey = await getPublicKey()
   let publicKeyUpdatedAt = Date.now()
@@ -268,6 +272,7 @@ export async function createServer() {
     path: '/certificates',
     handler: certificateHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'certificates'],
       description: 'Returns certificate metadata'
     }
@@ -431,7 +436,7 @@ export async function createServer() {
     path: '/config/application',
     handler: applicationConfigHandler,
     options: {
-      auth: false,
+      auth: 'core',
       tags: ['api', 'application-config'],
       description: 'Returns default application configuration'
     }
@@ -442,7 +447,7 @@ export async function createServer() {
     path: '/config/workqueues',
     handler: workqueueconfigHandler,
     options: {
-      auth: false,
+      auth: 'core',
       tags: ['api', 'workqueue'],
       description: 'Returns workqueue configurations'
     }
@@ -453,7 +458,7 @@ export async function createServer() {
     path: '/config/locations',
     handler: locationsHandler,
     options: {
-      auth: false,
+      auth: 'core',
       tags: ['api', 'locations'],
       description: 'Returns the locations metadata'
     }
@@ -464,7 +469,7 @@ export async function createServer() {
     path: '/config/roles',
     handler: rolesHandler,
     options: {
-      auth: false,
+      auth: 'core',
       tags: ['api', 'user-roles'],
       description: 'Returns user roles metadata'
     }
@@ -475,6 +480,7 @@ export async function createServer() {
     path: '/config/users',
     handler: usersHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'users'],
       description: 'Returns users metadata'
     }
@@ -535,11 +541,7 @@ export async function createServer() {
     method: 'POST',
     path: '/reindex',
     options: {
-      /*
-       * In deployed environments, the reindex path is blocked by Traefik.
-       * See docker-compose.deploy.yml for more details.
-       */
-      auth: false
+      auth: 'core'
     },
     handler: async (req, h) => {
       if (!env.ANALYTICS_DATABASE_URL) {
@@ -557,7 +559,7 @@ export async function createServer() {
           await importEvents(batch, trx)
         })
 
-        await syncLocations(req)
+        await syncLocations()
 
         logger.info(`Reindexed batch of ${batch.length} events into analytics.`)
 
@@ -575,9 +577,21 @@ export async function createServer() {
     path: '/config/events',
     handler: getEventsHandler,
     options: {
-      auth: false,
+      auth: 'core',
       tags: ['api', 'events'],
       description: 'Serves custom events'
+    }
+  })
+
+  server.route({
+    method: 'GET',
+    path: '/config/integrations',
+    handler: declaredIntegrationsHandler,
+    options: {
+      auth: 'core',
+      tags: ['api', 'integration'],
+      description:
+        'Returns the integrations that this country configuration declares. Events makes a system client for each one.'
     }
   })
 
@@ -597,6 +611,7 @@ export async function createServer() {
     path: `/trigger/events/{event}/actions/${ActionType.CUSTOM}`,
     handler: onCustomActionHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'events'],
       description: 'Receives notifications on event custom action'
     }
@@ -607,6 +622,7 @@ export async function createServer() {
     path: '/trigger/events/{event}/actions/{action}',
     handler: onAnyActionHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'events'],
       description: 'Receives notifications on event actions'
     }
@@ -617,6 +633,7 @@ export async function createServer() {
     path: `/trigger/events/birth/actions/${ActionType.APPROVE_CORRECTION}`,
     handler: onBirthCorrectionActionHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'events'],
       description: 'Receives notifications on birth correction approval actions'
     }
@@ -627,6 +644,7 @@ export async function createServer() {
     path: '/trigger/events/birth/actions/{action}',
     handler: onBirthActionHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'events'],
       description: 'Receives notifications on event actions'
     }
@@ -637,6 +655,7 @@ export async function createServer() {
     path: '/trigger/events/death/actions/{action}',
     handler: onDeathActionHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'events'],
       description: 'Receives notifications on event actions'
     }
@@ -647,6 +666,7 @@ export async function createServer() {
     path: `/trigger/events/${Event.TENNIS_CLUB_MEMBERSHIP}/actions/${ActionType.REGISTER}`,
     handler: onRegisterHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'events'],
       description: 'Receives notifications on event actions'
     }
@@ -657,6 +677,7 @@ export async function createServer() {
     path: `/trigger/events/${Event.Birth}/actions/${ActionType.REGISTER}`,
     handler: onMosipBirthRegisterHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'events'],
       description: 'Receives notifications on event actions'
     }
@@ -667,6 +688,7 @@ export async function createServer() {
     path: `/trigger/events/${Event.Death}/actions/${ActionType.REGISTER}`,
     handler: onMosipDeathRegisterHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'events'],
       description: 'Receives notifications on event actions'
     }
@@ -677,6 +699,7 @@ export async function createServer() {
     path: `/trigger/events/${Event.Adoption}/actions/${ActionType.REGISTER}`,
     handler: onAdoptionRegisterHandler,
     options: {
+      auth: 'core',
       tags: ['api', 'events'],
       description:
         'Seals the original birth record matching the adopted child once the adoption is registered'
@@ -691,8 +714,7 @@ export async function createServer() {
     path: '/trigger/telemetry',
     handler: telemetryHandler,
     options: {
-      // Authenticated with the default JWT strategy; the handler additionally
-      // requires an OpenCRVS system token (see the handler).
+      auth: 'core',
       tags: ['api', 'triggers'],
       validate: {
         payload: telemetrySchema
@@ -702,45 +724,10 @@ export async function createServer() {
     }
   })
 
-  server.route({
-    method: 'GET',
-    path: '/trigger/system/ready',
-    handler: systemReadyHandler,
-    options: {
-      tags: ['api', 'integration'],
-      description:
-        'Called by events on startup. Registers integrations in the events service using the provided bootstrap token.'
-    }
-  })
-
-  /*
-   * Core uses a special 'service token' to prove the request originated from core.
-   * The token is only a proof of origin and carries no scopes.
-   *
-   * Action confirmation requests check here that the token is present.
-   */
-  server.ext('onPostAuth', (request, h) => {
-    const isActionConfirmationRequest =
-      request.method === 'post' &&
-      /^\/trigger\/events\/[^/]+\/actions\/[^/]+$/.test(request.route.path)
-
-    if (
-      isActionConfirmationRequest &&
-      !isServiceToken(request.auth.credentials)
-    ) {
-      logger.warn(
-        'Action confirmation: rejected a request that is not from the core service token'
-      )
-      return h.response({ error: 'forbidden' }).code(403).takeover()
-    }
-
-    return h.continue
-  })
-
   server.ext('onPostHandler', async (request, h) => {
     if (!env.ANALYTICS_DATABASE_URL) {
       logger.warn(
-        'Skipping reindex, no ANALYTICS_DATABASE_URL environment variable set.'
+        'Skipping analytics import, no ANALYTICS_DATABASE_URL environment variable set.'
       )
       return h.continue
     }
@@ -838,22 +825,44 @@ export async function createServer() {
         console.error(error)
         throw error
       }
+
+      // The dashboards need the locations, also before any reindex. The action
+      // does not wait for the sync. A failed sync does not fail the action, and
+      // the next action tries again.
+      startLocationSync()
     }
     return h.continue
   })
 
   let lastLocationSyncAt = 0
   const ONE_HOUR_MS = 60 * 60 * 1000
+  let runningLocationSync: Promise<void> | undefined
 
-  async function syncLocations(req: Hapi.Request<Hapi.ReqRefDefaults>) {
+  function startLocationSync() {
+    runningLocationSync ??= syncLocations()
+      .finally(() => {
+        runningLocationSync = undefined
+      })
+      .catch((error) => {
+        logger.error(error, 'Locations were not synced into analytics.')
+      })
+  }
+
+  async function syncLocations() {
     const now = Date.now()
     // Sync locations at most once per hour rather than every call
     if (now - lastLocationSyncAt > ONE_HOUR_MS) {
+      let token: string
+      try {
+        token = await getCoreApiToken()
+      } catch (error) {
+        logger.warn(
+          `Locations were not synced into analytics. ${String(error)}`
+        )
+        return
+      }
       const url = new URL('events', GATEWAY_URL).toString()
-      const apiClient = createClient(
-        url,
-        getBearerToken(req.headers.authorization)
-      )
+      const apiClient = createClient(url, `Bearer ${token}`)
       const locations = await apiClient.locations.list.query()
       const administrativeAreas =
         await apiClient.administrativeAreas.list.query()
@@ -861,7 +870,7 @@ export async function createServer() {
       await importAdministrativeAreas(administrativeAreas)
       await importLocations(locations)
       lastLocationSyncAt = now
-      logger.info('Reindex: locations synced into analytics.')
+      logger.info('Locations synced into analytics.')
     }
   }
 

@@ -17,6 +17,7 @@ import { get, omit } from 'lodash'
 import styled, { keyframes } from 'styled-components'
 import { useField, useFormikContext } from 'formik'
 import {
+  FormConditionalContext,
   EventState,
   FieldConfig,
   FieldValue,
@@ -58,7 +59,6 @@ import {
   isLinkButtonFieldType,
   isVerificationStatusType,
   isQueryParamReaderFieldType,
-  ValidatorContext,
   isIdReaderFieldType,
   isQrReaderFieldType,
   isLoaderFieldType,
@@ -82,7 +82,8 @@ import {
   isUserRoleFieldType,
   todayISO,
   AttachmentPath,
-  EventDocument
+  EventDocument,
+  FormValues
 } from '@opencrvs/commons/client'
 import { InputField } from '@client/components/form/InputField'
 import { countries } from '@client/utils/countries'
@@ -130,6 +131,11 @@ import { TextArea } from '@client/v2-events/features/events/registered-fields/Te
 import { Autocomplete } from '@client/v2-events/features/events/registered-fields/Autocomplete'
 import { liveAnchorDate } from '@client/v2-events/utils'
 import {
+  FormContextValues,
+  formForConditionals,
+  mergeFormValues
+} from '@client/v2-events/components/forms/formValues'
+import {
   makeFormFieldIdFormikCompatible,
   makeFormikFieldIdOpenCRVSCompatible
 } from '../utils'
@@ -149,7 +155,8 @@ export const FormItem = styled.div<{
     ignoreBottomMargin ? '0px' : '22px'};
 `
 
-interface GeneratedInputFieldProps<T extends FieldConfig> {
+interface GeneratedInputFieldProps<T extends FieldConfig>
+  extends FormContextValues {
   /**
    * a formik compatible name where '.' means a nested object
    */
@@ -179,7 +186,7 @@ interface GeneratedInputFieldProps<T extends FieldConfig> {
   readonlyMode?: boolean
   searchMode?: boolean
   allKnownFields: FieldConfig[]
-  validatorContext: ValidatorContext
+  conditionalContext: FormConditionalContext
   attachmentPath: AttachmentPath | null
 }
 
@@ -207,7 +214,7 @@ function requireAttachmentPath(
  * rather than merely empty.
  */
 function requireEvent(
-  event: EventDocument | undefined,
+  event: EventDocument | null,
   fieldId: string
 ): EventDocument {
   if (!event) {
@@ -221,8 +228,8 @@ function requireEvent(
 
 function resolveOptions(
   options: SelectOption[],
-  form: EventState,
-  validatorContext: ValidatorContext
+  form: FormValues,
+  conditionalContext: FormConditionalContext
 ) {
   return options
     .filter((option) => {
@@ -233,7 +240,7 @@ function resolveOptions(
         return true
       }
       return showConditionals.some((c) =>
-        isConditionMet(c.conditional, form, validatorContext)
+        isConditionMet(c.conditional, form, conditionalContext)
       )
     })
     .map(({ conditionals, ...option }) => {
@@ -244,7 +251,7 @@ function resolveOptions(
         return option
       }
       const isEnabled = enableConditionals.some((c) =>
-        isConditionMet(c.conditional, form, validatorContext)
+        isConditionMet(c.conditional, form, conditionalContext)
       )
       return { ...option, disabled: !isEnabled }
     })
@@ -257,17 +264,22 @@ export const GeneratedInputField = <T extends FieldConfig>(
     fieldDefinition,
     eventConfig,
     name,
-    validatorContext,
+    conditionalContext,
     onFieldValueChange,
     onBatchFieldValueChange,
     onBlur,
     allKnownFields,
     ocrvsFullForm,
+    annotates,
+    siblingValues,
     disabled,
     attachmentPath,
     readonlyMode,
     searchMode
   } = props
+  const form = formForConditionals(ocrvsFullForm, annotates, siblingValues)
+  // The inner form of a field, e.g. a name or an address, reads the values around the field.
+  const innerFormSiblingValues = { ...siblingValues, ...ocrvsFullForm }
   const intl = useIntl()
   const [input, meta] = useField<FieldValue>(name)
   const { touched: allTouched } = useFormikContext<EventState>()
@@ -313,8 +325,8 @@ export const GeneratedInputField = <T extends FieldConfig>(
 
     return liveAnchorDate({
       dateOfEvent: eventConfig?.dateOfEvent,
-      form: { ...validatorContext.baseFormState, ...ocrvsFullForm },
-      createdAt: validatorContext.event?.document.createdAt ?? todayISO()
+      form: mergeFormValues(form),
+      createdAt: conditionalContext.eventDocument?.createdAt ?? todayISO()
     })
   }
 
@@ -377,7 +389,13 @@ export const GeneratedInputField = <T extends FieldConfig>(
     return (
       <InputField {...parentInputFieldProps}>
         {field.config.fields.map((subfield) => {
-          if (!isFieldVisible(subfield, groupScope, validatorContext)) {
+          if (
+            !isFieldVisible(
+              subfield,
+              formForConditionals(groupScope, annotates, siblingValues),
+              conditionalContext
+            )
+          ) {
             return null
           }
           const subfieldName = makeFormFieldIdFormikCompatible(subfield.id)
@@ -425,14 +443,16 @@ export const GeneratedInputField = <T extends FieldConfig>(
       // We are showing errors to underlying text input, so we need to ignore them here
       <InputField {...nameInputFieldProps}>
         <Name.Input
+          annotates={annotates}
+          conditionalContext={conditionalContext}
           configuration={field.config.configuration}
           disabled={disabled}
           eventConfig={eventConfig}
           id={fieldDefinition.id}
           name={name}
+          siblingValues={innerFormSiblingValues}
           touched={groupTouched}
           validation={validation}
-          validatorContext={validatorContext}
           value={field.value}
           onBlur={onBlur}
           onChange={(val) => onFieldValueChange(name, val)}
@@ -630,8 +650,8 @@ export const GeneratedInputField = <T extends FieldConfig>(
   if (isNumberWithUnitFieldType(field)) {
     const resolvedOptions = resolveOptions(
       field.config.options,
-      ocrvsFullForm,
-      validatorContext
+      form,
+      conditionalContext
     )
     return (
       <InputField {...inputFieldProps}>
@@ -704,20 +724,15 @@ export const GeneratedInputField = <T extends FieldConfig>(
       // We are showing errors to underlying inputs, so we need to ignore them here
       <InputField {...omit(field.inputFieldProps, 'error')}>
         <Address.Input
+          annotates={annotates}
+          conditionalContext={conditionalContext}
           config={field.config}
           disabled={disabled}
           eventConfig={eventConfig}
           id={field.config.id}
           name={name}
+          siblingValues={innerFormSiblingValues}
           touched={groupTouched}
-          // The main form is context (non-editable) for the inner address form
-          validatorContext={{
-            ...validatorContext,
-            baseFormState: {
-              ...validatorContext.baseFormState,
-              ...ocrvsFullForm
-            }
-          }}
           value={field.value}
           onBlur={onBlur}
           onChange={(val) => onFieldValueChange(name, val)}
@@ -728,8 +743,8 @@ export const GeneratedInputField = <T extends FieldConfig>(
   if (isSelectFieldType(field)) {
     const resolvedOptions = resolveOptions(
       field.config.options,
-      ocrvsFullForm,
-      validatorContext
+      form,
+      conditionalContext
     )
 
     return (
@@ -753,8 +768,8 @@ export const GeneratedInputField = <T extends FieldConfig>(
               ? { ...country, conditionals: override.conditionals }
               : country
           }),
-          ocrvsFullForm,
-          validatorContext
+          form,
+          conditionalContext
         )
       : undefined
 
@@ -781,8 +796,8 @@ export const GeneratedInputField = <T extends FieldConfig>(
   if (isRadioGroupFieldType(field)) {
     const resolvedOptions = resolveOptions(
       field.config.options,
-      ocrvsFullForm,
-      validatorContext
+      form,
+      conditionalContext
     )
     return (
       <InputField {...inputFieldProps}>
@@ -895,8 +910,8 @@ export const GeneratedInputField = <T extends FieldConfig>(
   if (isFileFieldWithOptionType(field)) {
     const resolvedOptions = resolveOptions(
       field.config.options,
-      ocrvsFullForm,
-      validatorContext
+      form,
+      conditionalContext
     )
     return (
       <InputField {...inputFieldProps}>
@@ -920,7 +935,8 @@ export const GeneratedInputField = <T extends FieldConfig>(
       <Data.Input
         {...field.config}
         allKnownFields={allKnownFields}
-        formData={{ ...validatorContext.baseFormState, ...ocrvsFullForm }}
+        conditionalContext={conditionalContext}
+        formData={mergeFormValues(form)}
         onChange={(val) => onFieldValueChange(name, val)}
       />
     )
@@ -931,7 +947,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
       <AlphaPrintButton.Input
         buttonLabel={field.config.configuration.buttonLabel}
         disabled={disabled}
-        event={requireEvent(validatorContext.event?.document, name)}
+        event={requireEvent(conditionalContext.eventDocument, name)}
         id={name}
         template={field.config.configuration.template}
         onChange={(val) => onFieldValueChange(name, val)}
@@ -1070,8 +1086,11 @@ export const GeneratedInputField = <T extends FieldConfig>(
     return (
       <InputField variant="highlighted" {...inputFieldProps}>
         <IdReader.Input
+          annotates={annotates}
+          conditionalContext={conditionalContext}
           id={field.config.id}
           methods={field.config.methods}
+          siblingValues={innerFormSiblingValues}
           onChange={(val) => onFieldValueChange(name, val)}
         />
       </InputField>

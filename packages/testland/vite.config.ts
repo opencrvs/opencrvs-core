@@ -8,9 +8,16 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import tsconfigPaths from 'vite-tsconfig-paths'
 
 export default defineConfig({
-  plugins: [tsconfigPaths()]
+  plugins: [tsconfigPaths()],
+  test: {
+    // src/environment.ts has no defaults for these
+    env: {
+      COUNTRY_CONFIG_CLIENT_ID: '6f1d3c2e-8a4b-4e7f-9c1a-2b3d4e5f6a7b',
+      COUNTRY_CONFIG_CLIENT_SECRET: 'test-country-config-client-secret'
+    }
+  }
 })

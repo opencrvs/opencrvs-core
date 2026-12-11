@@ -12,7 +12,8 @@ import { AuthServer, createServer } from '@auth/server'
 import {
   RetrievalSteps,
   storeRetrievalStepInformation,
-  getRetrievalStepInformation
+  getRetrievalStepInformation,
+  setLatestRecoveryLink
 } from '@auth/features/retrievalSteps/verifyUser/service'
 import * as securityAnswerService from '@auth/features/retrievalSteps/verifySecurityAnswer/service'
 
@@ -25,10 +26,13 @@ describe('security question answer checking', () => {
 
   beforeEach(async () => {
     server = await createServer()
-    jest.spyOn(securityAnswerService, 'verifySecurityAnswer').mockResolvedValue({
-      matched: true,
-      questionKey: 'TEST_SECURITY_QUESTION_KEY'
-    })
+    jest
+      .spyOn(securityAnswerService, 'verifySecurityAnswer')
+      .mockResolvedValue({
+        matched: true,
+        questionKey: 'TEST_SECURITY_QUESTION_KEY'
+      })
+    await setLatestRecoveryLink('123', 'TEST_LINK')
     await storeRetrievalStepInformation(
       'TEST_NONCE',
       RetrievalSteps.NUMBER_VERIFIED,
@@ -38,7 +42,8 @@ describe('security question answer checking', () => {
         username: 'fake_user_name',
         mobile: '123123123',
         securityQuestionKey: 'TEST_SECURITY_QUESTION_KEY',
-        scope: []
+        scope: [],
+        linkId: 'TEST_LINK'
       }
     )
   })
@@ -79,7 +84,8 @@ describe('security question answer checking', () => {
             username: 'fake_user_name',
             mobile: '123123123',
             securityQuestionKey: 'TEST_SECURITY_QUESTION_KEY',
-            scope: []
+            scope: [],
+            linkId: 'TEST_LINK'
           }
         )
       )

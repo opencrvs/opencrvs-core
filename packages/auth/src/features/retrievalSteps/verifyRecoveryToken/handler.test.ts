@@ -12,6 +12,7 @@ import * as Hapi from '@hapi/hapi'
 import { AuthServer, createServer } from '@auth/server'
 import {
   storeRetrievalStepInformation,
+  setLatestRecoveryLink,
   RetrievalSteps,
   type RetrieveFlow
 } from '@auth/features/retrievalSteps/verifyUser/service'
@@ -32,10 +33,11 @@ async function seedWaitingForVerification(
   token: string,
   overrides: Partial<typeof seedRecord> = {}
 ) {
+  await setLatestRecoveryLink(seedRecord.userId, token)
   await storeRetrievalStepInformation(
     token,
     RetrievalSteps.WAITING_FOR_VERIFICATION,
-    { ...seedRecord, ...overrides }
+    { ...seedRecord, linkId: token, ...overrides }
   )
 }
 
@@ -47,10 +49,11 @@ async function seedWaitingForVerification(
  */
 async function seedLegacyRecordMissingRetrieveFlow(token: string) {
   const { retrieveFlow, ...legacyRecord } = seedRecord
+  await setLatestRecoveryLink(seedRecord.userId, token)
   await storeRetrievalStepInformation(
     token,
     RetrievalSteps.WAITING_FOR_VERIFICATION,
-    legacyRecord
+    { ...legacyRecord, linkId: token }
   )
 }
 

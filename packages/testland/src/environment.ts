@@ -26,6 +26,9 @@ const uuidOrEmpty = makeValidator<string>((value) =>
   value === '' ? value : z.uuid().parse(value)
 )
 
+/** A UUID. Checked as strictly as `uuidOrEmpty`. */
+const uuid = makeValidator<string>((value) => z.uuid().parse(value))
+
 export const env = cleanEnv(process.env, {
   DOMAIN: str({ devDefault: '*' }),
   GATEWAY_URL: url({ devDefault: 'http://localhost:7070' }),
@@ -43,7 +46,6 @@ export const env = cleanEnv(process.env, {
   MOSIP_API_USERINFO_URL: url({
     devDefault: 'http://localhost:2024/esignet/get-oidp-user-info'
   }),
-  EVENTS_URL: url({ devDefault: 'http://localhost:5555/' }),
   ANALYTICS_DATABASE_URL: url({
     default: undefined,
     devDefault:
@@ -55,15 +57,17 @@ export const env = cleanEnv(process.env, {
     devDefault: 'http://localhost:2024',
     desc: 'URL for MOSIP interoperability API'
   }),
+  // For `pnpm dev`, development-environment/dev.sh sets the client ids and
+  // secrets of the integrations
   MOSIP_INTEGRATION_CLIENT_ID: uuidOrEmpty({
     default: '',
-    devDefault: '23953953-51aa-42ca-b443-2426a7d21c61',
-    desc: "OpenCRVS system client ID to seed for the MOSIP integration on startup. Must be a UUID and match the mosip-api's OPENCRVS_CLIENT_ID. Leave empty to have events generate credentials instead (NSA reveals them via the Integrations page)."
+    desc: "Client id of the MOSIP integration that GET /config/integrations declares. Must match the mosip-api's OPENCRVS_CLIENT_ID. Leave empty to declare no MOSIP integration."
   }),
-  MOSIP_INTEGRATION_CLIENT_SECRET: str({
-    default: '',
-    devDefault: '7ce63d9f-5014-4f68-a0e3-8f681d23d508',
-    desc: "OpenCRVS system client secret to seed for the MOSIP integration on startup. Must match the mosip-api's OPENCRVS_CLIENT_SECRET. Leave empty to have events generate the secret instead."
+  COUNTRY_CONFIG_CLIENT_ID: uuid({
+    desc: "OpenCRVS system client ID that country config calls core with, e.g. to read locations after an action confirmation. Core's requests to country config carry no token."
+  }),
+  COUNTRY_CONFIG_CLIENT_SECRET: str({
+    desc: 'OpenCRVS system client secret for COUNTRY_CONFIG_CLIENT_ID.'
   }),
   FORWARD_ACTIONS_TO: str({
     default: '',

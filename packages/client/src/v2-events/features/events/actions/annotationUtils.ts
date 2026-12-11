@@ -10,9 +10,9 @@
  */
 import * as _ from 'lodash'
 import {
+  FormConditionalContext,
   FieldConfig,
   EventState,
-  ValidatorContext,
   deepMerge,
   EventConfig,
   ActionDocument
@@ -40,7 +40,7 @@ export function getAnnotationComparisonForField(
   field: FieldConfig,
   acceptedActions: ActionDocument[],
   currentActionIndex: number,
-  context: ValidatorContext
+  context: FormConditionalContext
 ) {
   if (currentActionIndex < 0) {
     return {

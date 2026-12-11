@@ -25,7 +25,7 @@ import {
   isActionEnabled,
   isActionVisible,
   RequestedCorrectionAction,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import {
   Dialog,
@@ -257,11 +257,11 @@ const StyledContent = styled(Content)`
 export function ReviewCorrection({
   form,
   correctionRequestAction,
-  validatorContext
+  conditionalContext
 }: {
   form: EventState
   correctionRequestAction: RequestedCorrectionAction
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
   const { getAnnotation } = useActionAnnotation()
@@ -275,6 +275,8 @@ export function ReviewCorrection({
   const event = events.getEvent.useGetEventFromCache(eventId)
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const eventIndex = getCurrentEventState(event, eventConfiguration)
+
+  const actionForm = { declaration: eventIndex.declaration }
   const { isActionAllowed } = useUserAllowedActions(eventIndex)
   const [modal, openModal] = useModal()
   const navigate = useNavigate()
@@ -289,16 +291,16 @@ export function ReviewCorrection({
   })
 
   const approveVisible = approveActionConfig
-    ? isActionVisible(approveActionConfig, eventIndex, validatorContext)
+    ? isActionVisible(approveActionConfig, actionForm, conditionalContext)
     : true
   const approveEnabled = approveActionConfig
-    ? isActionEnabled(approveActionConfig, eventIndex, validatorContext)
+    ? isActionEnabled(approveActionConfig, actionForm, conditionalContext)
     : true
   const rejectVisible = rejectActionConfig
-    ? isActionVisible(rejectActionConfig, eventIndex, validatorContext)
+    ? isActionVisible(rejectActionConfig, actionForm, conditionalContext)
     : true
   const rejectEnabled = rejectActionConfig
-    ? isActionEnabled(rejectActionConfig, eventIndex, validatorContext)
+    ? isActionEnabled(rejectActionConfig, actionForm, conditionalContext)
     : true
 
   // Configured labels/icons only affect the action menu; this core-owned
@@ -397,11 +399,11 @@ export function ReviewCorrection({
     >
       <CorrectionDetails
         annotation={annotation}
+        conditionalContext={conditionalContext}
         correctionRequestAction={correctionRequestAction}
         event={event}
         form={form}
         requesting={!isActionAllowed(ActionType.APPROVE_CORRECTION)}
-        validatorContext={validatorContext}
       />
       <Row background="white" position="left">
         {rejectButton}
