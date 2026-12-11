@@ -21,8 +21,7 @@ const OFFICE = 'Ibombo District Office'
 async function readCreatedUserId(response: Response): Promise<string> {
   const body = await response.json()
   const [first] = Array.isArray(body) ? body : [body]
-  const data = first.result.data
-  return (data.json ?? data).id
+  return first.result.data.id
 }
 
 test('A signature attached while creating a user is shown to other sessions', async ({
@@ -88,10 +87,8 @@ test('A signature attached while creating a user is shown to other sessions', as
     expect.soft(signature).not.toContain('tmp-')
     expect.soft(signature).toMatch(new RegExp(`^users/${userId}/`))
 
-    const { presignedURL } = await client.event.file.getPresignedUrl.query({
-      filePath: signature!
-    })
-    const file = await fetch(presignedURL)
+    const urls = await client.user.files.presign.query({ userIds: [userId] })
+    const file = await fetch(urls[signature!])
 
     expect.soft(file.status).toBe(200)
   })

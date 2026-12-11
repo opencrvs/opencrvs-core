@@ -23,7 +23,7 @@ import {
   getDeclaration,
   getDeclarationFields,
   isFieldDisplayedOnReview,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { Table } from '@opencrvs/components'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
@@ -48,7 +48,7 @@ const TableHeader = styled.th`
 interface BaseDeclarationComparisonTableProps {
   fullEvent: EventDocument
   eventConfig: EventConfig
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
   id: string
 }
 
@@ -105,7 +105,7 @@ function DeclarationComparisonTableComponent({
   fullEvent,
   eventConfig,
   id,
-  validatorContext
+  conditionalContext
 }: DeclarationComparisonTableProps) {
   const acceptedActions = getAcceptedActions(fullEvent)
   const index = acceptedActions.findIndex((a) => a.id === action?.id)
@@ -145,7 +145,7 @@ function DeclarationComparisonTableComponent({
           form,
           previousDeclaration,
           eventConfiguration,
-          validatorContext
+          conditionalContext
         )
       }
     : applyDeclarationToEventIndex(
@@ -161,7 +161,7 @@ function DeclarationComparisonTableComponent({
         f,
         acceptedActions,
         index,
-        validatorContext
+        conditionalContext
       )
 
       const { currentAnnotations, previousAnnotations, valueHasChanged } =
@@ -207,14 +207,18 @@ function DeclarationComparisonTableComponent({
               )
           )
           .filter((field) =>
-            isFieldDisplayedOnReview(field, latestDeclaration, validatorContext)
+            isFieldDisplayedOnReview(
+              field,
+              { declaration: latestDeclaration },
+              conditionalContext
+            )
           )
           .filter((f) =>
             hasFieldChanged(
               f,
               latestDeclaration,
               previousDeclaration,
-              validatorContext
+              conditionalContext
             )
           )
           .map((f) => {

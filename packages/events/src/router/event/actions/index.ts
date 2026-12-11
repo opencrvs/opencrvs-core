@@ -14,7 +14,7 @@ import { MutationProcedure } from '@trpc/server/unstable-core-do-not-import'
 import * as z from 'zod/v4'
 import { OpenApiMeta } from 'trpc-to-openapi'
 import { fromZodError } from 'zod-validation-error'
-import { logger, UUID } from '@opencrvs/commons'
+import { DistributiveOmit, logger, UUID } from '@opencrvs/commons'
 import {
   ActionType,
   ActionStatus,
@@ -37,13 +37,13 @@ import {
   ActionInputWithType,
   EventConfig,
   BaseActionInput,
+  BaseDeclarationActionInput,
   CustomActionInput,
   EditActionInput
 } from '@opencrvs/commons/events'
 import { EventActionAuditLog } from '@opencrvs/commons/events'
 import { TokenWithBearer } from '@opencrvs/commons/authentication'
 import * as middleware from '@events/router/middleware'
-import { setBearerForToken } from '@events/router/middleware'
 import {
   systemOnlyProcedure,
   userAndSystemProcedure,
@@ -55,11 +55,14 @@ import {
   addAction,
   addAsyncRejectAction,
   throwConflictIfActionNotAllowed,
+  withoutOwnRequestedAction,
   processAction
 } from '@events/service/events/events'
-import { getEventConfigurationForRecord } from '@events/service/config/config'
+import {
+  getEventConfigurationForRecord,
+  getVersionedEventConfigurationById
+} from '@events/service/config/config'
 import { TrpcUserContext } from '@events/context'
-import { getServiceToken } from '@events/service/auth'
 import { writeAuditLog } from '@events/storage/postgres/events/auditLog'
 import { validateActionPayloadStructure } from '@events/router/middleware/validate/utils'
 import {
@@ -207,8 +210,6 @@ const AUDIT_LOG_OPERATION_MAP: Partial<
   [ActionType.REJECT_CORRECTION]: 'event.actions.correction.reject.request'
 }
 
-type DistributiveOmit<T, K extends keyof T> = T extends T ? Omit<T, K> : never
-
 const AsyncActionInput = BaseActionInput.pick({
   eventId: true,
   transactionId: true,
@@ -220,7 +221,7 @@ const AsyncActionInput = BaseActionInput.pick({
 
 type AsyncActionInput = z.infer<typeof AsyncActionInput>
 
-const SyncActionConfirmationSchema = BaseActionInput.pick({
+const SyncActionConfirmationSchema = BaseDeclarationActionInput.pick({
   declaration: true,
   annotation: true
 })
@@ -263,15 +264,16 @@ export async function defaultRequestHandler(
     input.keepAssignmentIfRejected
   ].some((i) => !!i)
 
+  // A request sent again with the same transaction id (for example after a country config
+  // failure) is not refused because of its own requested action. The insert keeps the stored
+  // action, and it is sent to country config again.
   await throwConflictIfActionNotAllowed(
     input.eventId,
     input.type,
     token,
     'customActionType' in input ? input.customActionType : undefined,
-    event
+    withoutOwnRequestedAction(event, input)
   )
-
-  const eventActionToken = await getServiceToken()
 
   const eventWithRequestedAction = await addAction(input, {
     eventId: event.id,
@@ -286,8 +288,7 @@ export async function defaultRequestHandler(
   const { responseStatus, responseBody } = await requestActionConfirmation(
     input.type,
     input.transactionId,
-    eventWithRequestedAction,
-    setBearerForToken(eventActionToken)
+    eventWithRequestedAction
   )
 
   // If we get an unexpected failure response, we just return HTTP 500. Event stays in 'requested' / pending.
@@ -458,11 +459,15 @@ export function getDefaultActionProcedures(
         const event = ctx.event
 
         const eventConfiguration = await getEventConfigurationForRecord({
-          event: event,
-          token
+          event: event
         })
 
-        if (existingAction) {
+        // An action with an outcome has been handled already. A requested action without one
+        // goes on, so a retry is sent to country config again (as in declare and custom).
+        if (
+          existingAction &&
+          existingAction.status !== ActionStatus.Requested
+        ) {
           return ctx.event
         }
 
@@ -515,8 +520,7 @@ export function getDefaultActionProcedures(
         const { token, user, event, confirmationAction } = ctx
         const { actionId } = input
         const configuration = await getEventConfigurationForRecord({
-          event: event,
-          token
+          event: event
         })
 
         if (confirmationAction) {
@@ -586,9 +590,8 @@ export function getDefaultActionProcedures(
           return getEventById(input.eventId)
         }
 
-        const configuration = await getEventConfigurationForRecord({
-          event: event,
-          token: ctx.token
+        const configuration = await getVersionedEventConfigurationById({
+          eventType: event.type
         })
 
         return addAsyncRejectAction(

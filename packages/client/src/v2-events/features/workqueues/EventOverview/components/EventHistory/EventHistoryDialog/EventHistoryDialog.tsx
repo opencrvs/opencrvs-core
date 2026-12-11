@@ -20,7 +20,7 @@ import {
   EventDocument,
   getAcceptedActions,
   UUID,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { ActionTypeSpecificContent } from './components'
 import { SystemUpdatedFields } from './components/SystemUpdatedFields'
@@ -141,7 +141,7 @@ export function EventHistoryDialog({
   userName,
   close,
   fullEvent,
-  validatorContext,
+  conditionalContext,
   title,
   isAwaitingConfirmation,
   systemUpdates
@@ -150,7 +150,7 @@ export function EventHistoryDialog({
   userName: string
   close: () => void
   fullEvent: EventDocument
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
   title: string
   isAwaitingConfirmation: boolean
   systemUpdates?: ActionUpdate
@@ -221,14 +221,14 @@ export function EventHistoryDialog({
       )}
       <ActionTypeSpecificContent
         action={action}
+        conditionalContext={conditionalContext}
         fullEvent={fullEvent}
-        validatorContext={validatorContext}
       />
       {systemUpdates && (
         <SystemUpdatedFields
+          conditionalContext={conditionalContext}
           declaration={systemUpdates}
           fullEvent={fullEvent}
-          validatorContext={validatorContext}
         />
       )}
     </Dialog>

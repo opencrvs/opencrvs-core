@@ -133,7 +133,7 @@ export async function editAndDeclareViaApi(
   const client = getClient(token)
   const annotation = {
     'review.comment': faker.lorem.sentence(),
-    'review.signature': await uploadFile(getSignatureFile(), token)
+    'review.signature': await uploadFile(getSignatureFile(), token, eventId)
   }
 
   await client.event.actions.edit.request.mutate({
@@ -148,6 +148,17 @@ export async function editAndDeclareViaApi(
     transactionId: uuidv4(),
     declaration,
     annotation
+  })
+}
+
+/** Assigns the event to the token's user and revokes its registration. */
+export async function revokeViaApi(token: string, eventId: string) {
+  await assignToSelf(token, eventId)
+  await getClient(token).event.actions.revocation.revoke.request.mutate({
+    eventId,
+    transactionId: uuidv4(),
+    declaration: {},
+    annotation: { reason: faker.lorem.sentence() }
   })
 }
 
@@ -366,7 +377,7 @@ export async function createCompleteBirthDraftViaApi(token: string) {
     token,
     partialDeclaration: { 'child.name': { firstname, surname } }
   })
-  const signature = await uploadFile(getSignatureFile(), token)
+  const signature = await uploadFile(getSignatureFile(), token, event.id)
 
   await client.event.draft.create.mutate({
     eventId: event.id,

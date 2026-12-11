@@ -191,7 +191,6 @@ processors:
         - kubernetes.namespace_uid
         - kubernetes.namespace_labels
         - kubernetes.node.labels
-        - kubernetes.pod.uid
         - container.id
         - stream
         - event.timezone

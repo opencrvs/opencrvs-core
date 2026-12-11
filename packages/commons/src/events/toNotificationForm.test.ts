@@ -38,32 +38,102 @@ const fieldGroup = {
   type: FieldType.FIELD_GROUP,
   label,
   required: true,
+  validation: requiredField.validation,
   fields: [{ ...requiredField, id: 'applicant.group.nickname' }]
+} satisfies FieldConfig
+
+const addressField = {
+  id: 'applicant.address',
+  type: FieldType.ADDRESS,
+  label,
+  required: true,
+  validation: [
+    {
+      validator: field('applicant.address').isValidAdministrativeLeafLevel(),
+      message: label
+    }
+  ]
 } satisfies FieldConfig
 
 const declaration = {
   label,
   pages: [
-    { id: 'applicant', title: label, fields: [requiredField, fieldGroup] }
+    {
+      id: 'applicant',
+      title: label,
+      fields: [requiredField, fieldGroup, addressField]
+    }
   ]
 } as DeclarationFormConfig
 
 describe('toNotificationForm()', () => {
-  it('should make fields and field group subfields optional, without validations', () => {
+  it('should make fields and field group subfields optional, and keep their validations', () => {
     const [nickname, group] = toNotificationForm(declaration).pages[0].fields
 
     expect(nickname).toMatchObject({
       id: 'applicant.nickname',
-      required: false
+      required: false,
+      validation: [{ message: label }]
     })
-    expect(nickname).not.toHaveProperty('validation')
     expect(group).toMatchObject({
       required: false,
-      fields: [{ id: 'applicant.group.nickname', required: false }]
+      fields: [
+        {
+          id: 'applicant.group.nickname',
+          required: false,
+          validation: [{ message: label }]
+        }
+      ]
     })
-    expect(
-      group.type === FieldType.FIELD_GROUP && group.fields[0]
-    ).not.toHaveProperty('validation')
+  })
+
+  it('should make the name parts of a NAME field optional', () => {
+    const nameField = {
+      id: 'applicant.name',
+      type: FieldType.NAME,
+      label,
+      required: true
+    } satisfies FieldConfig
+
+    const fields = toNotificationForm({
+      label,
+      pages: [
+        {
+          id: 'applicant',
+          title: label,
+          fields: [
+            {
+              ...nameField,
+              configuration: {
+                name: {
+                  firstname: { required: true },
+                  surname: { required: true }
+                }
+              }
+            },
+            // Without configuration, parsing makes firstname and surname required
+            { ...nameField, id: 'applicant.otherName' }
+          ]
+        }
+      ]
+    } as DeclarationFormConfig).pages[0].fields
+
+    for (const notificationField of fields) {
+      expect(notificationField).toMatchObject({
+        required: false,
+        configuration: {
+          name: { firstname: { required: false }, surname: { required: false } }
+        }
+      })
+    }
+  })
+
+  it('should remove field group and address validations', () => {
+    const [, group, address] = toNotificationForm(declaration).pages[0].fields
+
+    expect(group).not.toHaveProperty('validation')
+    expect(address).toMatchObject({ required: false })
+    expect(address).not.toHaveProperty('validation')
   })
 
   it('should not change the declaration', () => {
@@ -77,14 +147,16 @@ describe('toNotificationForm()', () => {
 })
 
 describe('toNotificationReview()', () => {
-  it('should make review fields optional, without validations', () => {
+  it('should make review fields optional, and keep their validations', () => {
     const review = toNotificationReview({
       title: label,
       fields: [requiredField]
     })
 
     expect(review.title).toEqual(label)
-    expect(review.fields[0]).toMatchObject({ required: false })
-    expect(review.fields[0]).not.toHaveProperty('validation')
+    expect(review.fields[0]).toMatchObject({
+      required: false,
+      validation: [{ message: label }]
+    })
   })
 })

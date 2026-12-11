@@ -6,12 +6,13 @@ Read this page when a change touches a backend service. [Coding standards](READM
 
 A **public API** is a procedure with an OpenAPI `.meta({ openapi })` block. The block makes the procedure a REST endpoint, and external systems use it. All other procedures are **internal APIs**: the tRPC procedures that only the client calls, and the routes in `internalRouter`.
 
-| Rule                         | Public API                                                                     | Internal API                                      |
-| ---------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------- |
-| A change of format           | Deprecate first. See [countries.md](countries.md#deprecate-before-you-remove). | Change it, and update all callers in the same PR. |
-| CHANGELOG entry              | Always                                                                         | Only when a country can see the effect            |
-| Caller type                  | The procedure type that matches the external caller                            | `userOnlyProcedure` when only the client calls it |
-| Validation and authorization | Always                                                                         | Always                                            |
+| Rule                         | Public API                                                                                              | Internal API                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| A change of format           | Keep it backwards compatible. See [countries.md](countries.md#keep-external-apis-backwards-compatible). | Change it, and update all callers in the same PR. |
+| CHANGELOG entry              | Always                                                                                                  | Only when a country can see the effect            |
+| Documentation                | Always. See [countries.md](countries.md#document-every-change-to-an-external-api).                      | Not needed                                        |
+| Caller type                  | The procedure type that matches the external caller                                                     | `userOnlyProcedure` when only the client calls it |
+| Validation and authorization | Always                                                                                                  | Always                                            |
 
 - Add a REST endpoint as a tRPC procedure with the `.meta` block. A new endpoint needs no URL rewrite, no gateway code and no change to the tRPC context.
 - An internal API stays internal. Keep internal routes out of the gateway.

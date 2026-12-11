@@ -12,6 +12,7 @@
 import { TRPCError } from '@trpc/server'
 import { vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
+import { sql } from 'kysely'
 import { encodeScope, getUUID, TestUserRole } from '@opencrvs/commons'
 import { createTestClient, setupTestCase } from '@events/tests/utils'
 import { updateUserById } from '@events/storage/postgres/events/users'
@@ -449,6 +450,27 @@ test('toggling user status keeps other fields intact', async () => {
   expect(reactivatedUser).toMatchObject(userToTestWith)
 })
 
+test('records deactivation and reactivation as their own audit operations', async () => {
+  const { eventsDb, user, users } = await setupTestCase()
+  const client = createTestClient(user, [USER_EDIT_SCOPE])
+  const targetUser = users[1]
+
+  await client.user.update({ status: 'deactivated', id: targetUser.id })
+  await client.user.update({ status: 'active', id: targetUser.id })
+
+  const auditEntries = await eventsDb
+    .selectFrom('auditLog')
+    .select('operation')
+    .where(sql`request_data->>'subjectId'`, '=', targetUser.id)
+    .orderBy('createdAt')
+    .execute()
+
+  expect(auditEntries.map(({ operation }) => operation)).toEqual([
+    'user.deactivate',
+    'user.reactivate'
+  ])
+})
+
 test('Updates user when mobile matches PHONE_NUMBER_PATTERN', async () => {
   const { user } = await setupTestCase()
   const client = createTestClient(user, [USER_EDIT_SCOPE])
@@ -751,7 +773,7 @@ test('Persists all update-endpoint fields to database', async () => {
     data: { updatedKey: 'updatedValue' },
     signature: {
       originalFilename: 'updated-sig.png',
-      path: 'signatures/updated-sig.png',
+      path: `users/${user.id}/updated-sig.png`,
       type: 'image/png'
     }
   })
@@ -766,7 +788,7 @@ test('Persists all update-endpoint fields to database', async () => {
     fullHonorificName: 'Prof. Updated User',
     device: 'Samsung Galaxy S24',
     data: { updatedKey: 'updatedValue' },
-    signature: 'signatures/updated-sig.png'
+    signature: `users/${user.id}/updated-sig.png`
   })
 
   const dbUser = await eventsDb
@@ -785,7 +807,7 @@ test('Persists all update-endpoint fields to database', async () => {
     fullHonorificName: 'Prof. Updated User',
     device: 'Samsung Galaxy S24',
     data: { updatedKey: 'updatedValue' },
-    signaturePath: 'signatures/updated-sig.png'
+    signaturePath: `users/${user.id}/updated-sig.png`
   })
 })
 
@@ -853,4 +875,71 @@ test('preserves drafts when neither primaryOfficeId nor role changes via user.up
   await adminClient.user.update(generateUpdateInput(user))
 
   expect(await draftClient.event.draft.list()).toHaveLength(1)
+})
+
+describe('Signature path', () => {
+  async function updateSignature(makePath: (userId: string) => string) {
+    const { user } = await setupTestCase()
+    const client = createTestClient(user, [USER_EDIT_SCOPE])
+    const path = makePath(user.id)
+
+    return {
+      path,
+      result: client.user.update({
+        id: user.id,
+        signature: { originalFilename: 'sig.png', path, type: 'image/png' }
+      })
+    }
+  }
+
+  test("accepts a file under the user's own path", async () => {
+    const { path, result } = await updateSignature(
+      (id) => `users/${id}/${getUUID()}.png`
+    )
+
+    await expect(result).resolves.toMatchObject({ signature: path })
+  })
+
+  test.each([
+    ['a pre-2.0 key', () => `${getUUID()}.png`],
+    [
+      'a temporary-id upload from user creation',
+      () => `users/tmp-${getUUID()}/${getUUID()}.png`
+    ]
+  ])('accepts the signature the user already has: %s', async (_, makePath) => {
+    const { user } = await setupTestCase()
+    const current = makePath()
+    await updateUserById(user.id, { signaturePath: current })
+    const client = createTestClient(user, [USER_EDIT_SCOPE])
+
+    await expect(
+      client.user.update({
+        id: user.id,
+        signature: {
+          originalFilename: 'sig.png',
+          path: current,
+          type: 'image/png'
+        }
+      })
+    ).resolves.toMatchObject({ signature: current })
+  })
+
+  test.each([
+    ['a record attachment', () => `events/${getUUID()}/${getUUID()}.png`],
+    ["another user's file", () => `users/${getUUID()}/${getUUID()}.png`],
+    ['a bare key', () => `${getUUID()}.png`],
+    [
+      'a different temporary-id upload',
+      () => `users/tmp-${getUUID()}/${getUUID()}.png`
+    ]
+  ])('rejects %s', async (_, makePath) => {
+    const { result } = await updateSignature(makePath)
+
+    await expect(result).rejects.toMatchObject(
+      new TRPCError({
+        code: 'BAD_REQUEST',
+        message: "Signature must be a file under the user's own users/ path"
+      })
+    )
+  })
 })

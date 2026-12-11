@@ -25,10 +25,15 @@ import {
   AdministrativeAreaField,
   withDeclaration,
   getDeclaration,
-  getDeclarationPages
+  getDeclarationPages,
+  getAllUniqueFields,
+  toVersionedEventConfig,
+  withDeclarationField
 } from '@opencrvs/commons/client'
+import { getFieldsOfAllVersions } from '@client/v2-events/features/events/useEventConfiguration'
 import { toVersionedLocation } from '@client/v2-events/VersionedLocation'
 import { AdminStructureItem } from '@client/utils/referenceApi'
+import { generateTestEventlessConditionalContext } from '@client/tests/conditional-context'
 import {
   getMetadataFieldConfigs,
   buildSearchQuery,
@@ -38,7 +43,8 @@ import {
   resolveAdvancedSearchConfig,
   getAdvancedSearchFieldErrors,
   toAdvancedSearchQueryType,
-  withSearchLocationBehaviour
+  withSearchLocationBehaviour,
+  splitSearchParamsByFit
 } from './utils'
 
 /** Farajaland's default admin levels, as the offline config supplies them. */
@@ -60,7 +66,11 @@ describe('getAdvancedSearchFieldErrors', () => {
       tennisClubMembershipEvent,
       ADMIN_STRUCTURE
     )
-    const errors = getAdvancedSearchFieldErrors(sections, mockFormValues, {})
+    const errors = getAdvancedSearchFieldErrors(
+      sections,
+      mockFormValues,
+      generateTestEventlessConditionalContext()
+    )
     expect(errors).toEqual({
       'applicant.name': [],
       'recommender.name': [],
@@ -105,12 +115,12 @@ describe('buildDataCondition', () => {
   )
   it('should return anyOf condition for status=ALL', () => {
     const state = { 'event.status': 'ALL' }
-    const result = buildSearchQuery(
-      state,
-      fields,
-      searchConfigs,
-      tennisClubMembershipEvent
-    )
+    const result = buildSearchQuery({
+      formValues: state,
+      resolvedFieldConfigs: fields,
+      searchFieldConfigs: searchConfigs,
+      eventConfig: tennisClubMembershipEvent
+    })
     //@ts-ignore
     expect(result['event.status']).toEqual({
       type: 'anyOf',
@@ -129,12 +139,12 @@ describe('buildDataCondition', () => {
     const state = {
       'event.legalStatuses.REGISTERED.createdAtLocation': 'ABC123'
     }
-    const result = buildSearchQuery(
-      state,
-      fields,
-      searchConfigs,
-      tennisClubMembershipEvent
-    )
+    const result = buildSearchQuery({
+      formValues: state,
+      resolvedFieldConfigs: fields,
+      searchFieldConfigs: searchConfigs,
+      eventConfig: tennisClubMembershipEvent
+    })
     expect(
       //@ts-ignore
       result['event.legalStatuses.REGISTERED.createdAtLocation']
@@ -151,12 +161,12 @@ describe('buildDataCondition', () => {
         end: PlainDate.parse('1996-12-31')
       }
     }
-    const result = buildSearchQuery(
-      state,
-      fields,
-      searchConfigs,
-      tennisClubMembershipEvent
-    )
+    const result = buildSearchQuery({
+      formValues: state,
+      resolvedFieldConfigs: fields,
+      searchFieldConfigs: searchConfigs,
+      eventConfig: tennisClubMembershipEvent
+    })
     expect(
       //@ts-ignore
       result['applicant.dob']
@@ -171,12 +181,12 @@ describe('buildDataCondition', () => {
     const state = {
       'applicant.dob': '1996-01-01'
     }
-    const result = buildSearchQuery(
-      state,
-      fields,
-      searchConfigs,
-      tennisClubMembershipEvent
-    )
+    const result = buildSearchQuery({
+      formValues: state,
+      resolvedFieldConfigs: fields,
+      searchFieldConfigs: searchConfigs,
+      eventConfig: tennisClubMembershipEvent
+    })
     expect(
       //@ts-ignore
       result['applicant.dob']
@@ -245,9 +255,10 @@ describe('serializeSearchParams and deserializeSearchParams (full roundtrip)', (
 describe('buildQuickSearchQuery', () => {
   it('should build a quick search query', () => {
     const searchTerm = 'abcdefg'
-    const resultQuery = buildQuickSearchQuery(searchTerm, [
-      tennisClubMembershipEvent
-    ])
+    const resultQuery = buildQuickSearchQuery(
+      searchTerm,
+      getAllUniqueFields(tennisClubMembershipEvent)
+    )
 
     expect(resultQuery).toEqual({
       type: 'or',
@@ -294,9 +305,10 @@ describe('buildQuickSearchQuery', () => {
 
   it('emails are searched only in email fields', () => {
     const searchTerm = 'abc@gmail.com'
-    const resultQuery = buildQuickSearchQuery(searchTerm, [
-      tennisClubMembershipEvent
-    ])
+    const resultQuery = buildQuickSearchQuery(
+      searchTerm,
+      getAllUniqueFields(tennisClubMembershipEvent)
+    )
 
     expect(resultQuery).toEqual({
       type: 'or',
@@ -310,6 +322,162 @@ describe('buildQuickSearchQuery', () => {
           }
         }
       ]
+    })
+  })
+})
+
+describe('splitSearchParamsByFit', () => {
+  const label = {
+    id: 'label',
+    defaultMessage: 'Label',
+    description: 'Label of a test field'
+  }
+  const fields: FieldConfig[] = [
+    { id: 'applicant.nickname', type: FieldType.TEXT, label },
+    { id: 'applicant.height', type: FieldType.NUMBER, label },
+    { id: 'applicant.office', type: FieldType.LOCATION, label },
+    {
+      id: 'applicant.membership',
+      type: FieldType.RADIO_GROUP,
+      label,
+      options: [{ value: 'ACTIVE', label }]
+    },
+    {
+      id: 'applicant.address',
+      type: FieldType.FIELD_GROUP,
+      label,
+      fields: [{ id: 'country', type: FieldType.COUNTRY, label }]
+    }
+  ]
+  const OFFICE_ID = '028d2c85-ca31-426d-b5d1-2cef545a4902'
+  const locationIds = new Set([OFFICE_ID])
+
+  it('keeps a value that fits its field', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.nickname': 'Ace' },
+        locationIds
+      )
+    ).toEqual({ values: { 'applicant.nickname': 'Ace' }, unfitFieldIds: [] })
+  })
+
+  it('reads the text of a number back as a number', () => {
+    expect(
+      splitSearchParamsByFit(fields, { 'applicant.height': '180' }, locationIds)
+    ).toEqual({ values: { 'applicant.height': 180 }, unfitFieldIds: [] })
+  })
+
+  it('leaves out and reports a value that no longer fits its field', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.nickname': { firstname: 'Ace', surname: 'Smith' } },
+        locationIds
+      )
+    ).toEqual({ values: {}, unfitFieldIds: ['applicant.nickname'] })
+  })
+
+  it('leaves out, without reporting, a param that names no field', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { eventType: 'tennis-club-membership' },
+        locationIds
+      )
+    ).toEqual({ values: {}, unfitFieldIds: [] })
+  })
+
+  it('keeps a pinned location that exists', () => {
+    const pinned = `${OFFICE_ID}:9b2e4a8f-4c3d-4f5e-8a6b-1c2d3e4f5a6b`
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.office': pinned },
+        locationIds
+      )
+    ).toEqual({ values: { 'applicant.office': pinned }, unfitFieldIds: [] })
+  })
+
+  it('leaves out and reports a location that does not exist', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.office': '5f3c2b1a-0d9e-4c8b-a7f6-e5d4c3b2a190' },
+        locationIds
+      )
+    ).toEqual({ values: {}, unfitFieldIds: ['applicant.office'] })
+  })
+
+  it('leaves out and reports a group with a country that does not exist', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.address': { country: 'ABC' } },
+        locationIds
+      )
+    ).toEqual({ values: {}, unfitFieldIds: ['applicant.address'] })
+  })
+
+  it('keeps a radio value that is an option', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.membership': 'ACTIVE' },
+        locationIds
+      )
+    ).toEqual({
+      values: { 'applicant.membership': 'ACTIVE' },
+      unfitFieldIds: []
+    })
+  })
+
+  it('leaves out and reports a radio value that is not an option', () => {
+    expect(
+      splitSearchParamsByFit(
+        fields,
+        { 'applicant.membership': 'ABC' },
+        locationIds
+      )
+    ).toEqual({ values: {}, unfitFieldIds: ['applicant.membership'] })
+  })
+})
+
+describe('buildQuickSearchQuery with the fields of every version', () => {
+  const NICKNAME_FIELD_ID = 'applicant.nickname'
+  const { versions, ...eventLevel } = toVersionedEventConfig(
+    tennisClubMembershipEvent
+  )
+  const [base] = versions
+
+  // v1 has a NAME field that v2, in effect since 2020, does not have.
+  const config = {
+    ...eventLevel,
+    versions: [
+      withDeclarationField(
+        { ...base, id: 'v1' },
+        {
+          id: NICKNAME_FIELD_ID,
+          type: FieldType.NAME,
+          label: {
+            id: 'nickname.label',
+            defaultMessage: 'Nickname',
+            description: 'Field that only the older version has'
+          }
+        }
+      ),
+      { ...base, id: 'v2', effectiveFrom: '2020-01-01' }
+    ]
+  }
+
+  it('searches a field that only an older version has', () => {
+    const resultQuery = buildQuickSearchQuery(
+      'abcdefg',
+      getFieldsOfAllVersions(config, '2025-06-01' as PlainDate)
+    )
+
+    expect(resultQuery.clauses).toContainEqual({
+      data: { [NICKNAME_FIELD_ID]: { type: 'fuzzy', term: 'abcdefg' } }
     })
   })
 })
@@ -886,14 +1054,14 @@ describe('buildSearchQuery with version-pinned locations', () => {
   ] as unknown as AdvancedSearchField[]
 
   it('queries a pinned location by its id, never by the version', () => {
-    const result = buildSearchQuery(
-      {
+    const result = buildSearchQuery({
+      formValues: {
         'applicant.office': toVersionedLocation(OFFICE_ID, OFFICE_VERSION_ID)
       },
-      [locationField],
-      searchConfigs,
+      resolvedFieldConfigs: [locationField],
+      searchFieldConfigs: searchConfigs,
       eventConfig
-    )
+    })
 
     expect(result).toEqual({
       'applicant.office': { type: 'exact', term: OFFICE_ID }
@@ -906,18 +1074,18 @@ describe('buildSearchQuery with version-pinned locations', () => {
   const HOME_COUNTRY = window.config.COUNTRY
 
   it('folds a pinned address group into the leaf area id, never the versions', () => {
-    const result = buildSearchQuery(
-      {
+    const result = buildSearchQuery({
+      formValues: {
         'applicant.address': {
           country: HOME_COUNTRY,
           province: toVersionedLocation(PROVINCE_ID, PROVINCE_VERSION_ID),
           district: toVersionedLocation(DISTRICT_ID, DISTRICT_VERSION_ID)
         }
       },
-      [addressGroup],
-      searchConfigs,
+      resolvedFieldConfigs: [addressGroup],
+      searchFieldConfigs: searchConfigs,
       eventConfig
-    )
+    })
 
     expect(result).toEqual({
       'applicant.address': {
@@ -935,17 +1103,17 @@ describe('buildSearchQuery with version-pinned locations', () => {
   })
 
   it('takes the deepest level filled in as the leaf', () => {
-    const result = buildSearchQuery(
-      {
+    const result = buildSearchQuery({
+      formValues: {
         'applicant.address': {
           country: HOME_COUNTRY,
           province: toVersionedLocation(PROVINCE_ID, PROVINCE_VERSION_ID)
         }
       },
-      [addressGroup],
-      searchConfigs,
+      resolvedFieldConfigs: [addressGroup],
+      searchFieldConfigs: searchConfigs,
       eventConfig
-    )
+    })
 
     expect(result).toEqual({
       'applicant.address': {
@@ -961,18 +1129,18 @@ describe('buildSearchQuery with version-pinned locations', () => {
   })
 
   it('queries an unpinned address group exactly as a declaration address would', () => {
-    const result = buildSearchQuery(
-      {
+    const result = buildSearchQuery({
+      formValues: {
         'applicant.address': {
           country: HOME_COUNTRY,
           province: PROVINCE_ID,
           district: DISTRICT_ID
         }
       },
-      [addressGroup],
-      searchConfigs,
+      resolvedFieldConfigs: [addressGroup],
+      searchFieldConfigs: searchConfigs,
       eventConfig
-    )
+    })
 
     expect(result).toEqual({
       'applicant.address': {
@@ -988,8 +1156,8 @@ describe('buildSearchQuery with version-pinned locations', () => {
   })
 
   it('keeps a foreign address international, dropping admin levels but not street details', () => {
-    const result = buildSearchQuery(
-      {
+    const result = buildSearchQuery({
+      formValues: {
         'applicant.address': {
           country: 'NZL',
           // An admin level is meaningless abroad, a street detail is not.
@@ -997,10 +1165,10 @@ describe('buildSearchQuery with version-pinned locations', () => {
           addressLine1: '12 Cuba Street'
         }
       },
-      [addressGroup],
-      searchConfigs,
+      resolvedFieldConfigs: [addressGroup],
+      searchFieldConfigs: searchConfigs,
       eventConfig
-    )
+    })
 
     expect(result).toEqual({
       'applicant.address': {
