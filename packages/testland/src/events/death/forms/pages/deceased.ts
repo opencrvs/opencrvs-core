@@ -96,7 +96,8 @@ export const deceased = defineFormPage({
               }
             },
             {
-              eventType: 'birth'
+              eventType: 'birth',
+              status: { type: 'exact', term: 'REGISTERED' }
             }
           ]
         },

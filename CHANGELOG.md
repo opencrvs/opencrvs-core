@@ -171,6 +171,12 @@ See [Upgrade guidance](#core-signs-its-requests-to-country-config-migrate-your-c
 
 [#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
 
+#### Only users can make integrations
+
+`POST /integrations` (`integrations.create`) now rejects a system client with `403 FORBIDDEN`, even when the client has the `integration.create` scope. Before, a system client with this scope could make a new client with scopes that it does not have itself. A National System Admin makes integrations on the Integrations page, as before. The other integration endpoints do not change.
+
+[#14241](https://github.com/opencrvs/opencrvs-core/issues/14241)
+
 #### The Elasticsearch reindex runs as a job in the events image
 
 The reindex now runs in its own process with the same environment and secrets as the events service. It needs no token. It gets the event configurations from country config, and it sends each batch of records to `POST /reindex` on country config for the analytics database. Core signs both requests [#14242](https://github.com/opencrvs/opencrvs-core/issues/14242):
@@ -297,7 +303,7 @@ Unlike the flag, an archived notification no longer matches, since its status is
 - **`actions[NOTIFY].notificationForm`** is the notify form. Every field in it must also exist in the `DECLARE` declaration form with the same type, and its values pre-fill the declaration. A `NOTIFY` is rejected when a required `notificationForm` field is missing or invalid, or when its `declaration` contains a field that is not in the notification form.
 - **`actions[NOTIFY].review`** holds the notify review page fields. Notify-only data, such as a notifier's signature, is configured as `NOTIFY` `review` or `form` fields and stored in the `NOTIFY` action annotation. Required `review` and dialog `form` fields are enforced on `NOTIFY`. When the record is later declared, `review` fields that also exist on the `DECLARE` review page are pre-filled with the values captured at notify.
 
-`NOTIFY` is optional: an event without a `NOTIFY` action cannot be notified. A `NOTIFY` action must configure both `notificationForm` and `review`, and nothing is generated from the `DECLARE` action. The notification form is validated like any form, so a plain copy of the declaration form would reject incomplete records. To keep `NOTIFY` accepting them, use `toNotificationForm(<declaration form>)` and `toNotificationReview(<DECLARE review>)`, which copy the `DECLARE` form and review with every field optional and without validations. A role holding `record.notify` for an event type needs a `NOTIFY` action on that event.
+`NOTIFY` is optional: an event without a `NOTIFY` action cannot be notified. A `NOTIFY` action must configure both `notificationForm` and `review`, and nothing is generated from the `DECLARE` action. The notification form is validated like any form, so a plain copy of the declaration form would reject incomplete records. To keep `NOTIFY` accepting them, use `toNotificationForm(<declaration form>)` and `toNotificationReview(<DECLARE review>)`. They copy the `DECLARE` form and review with every field and every name part optional. They keep the field validations, so a value that is given must be valid. Core does not validate empty fields. They remove the validations of field groups and addresses, because these can reject an incomplete value. Core runs the validations of a field group also when the group is empty. An address always has a country and an address type, so it is never empty, and address validations such as `isValidAdministrativeLeafLevel()` require a complete address. A role holding `record.notify` for an event type needs a `NOTIFY` action on that event.
 
 `opencrvs upgrade` does it for you: the `add-notify-config` codemod adds `notificationForm: toNotificationForm(...)` and `review: toNotificationReview(...)`, copied from the `DECLARE` action, to every `NOTIFY` action under `src/` that lacks them, then lists every event without a `NOTIFY` action and every config it could not rewrite — a `DECLARE` form or review written inline, a `NOTIFY` action not written inline — for you to change by hand.
 
@@ -498,6 +504,8 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - Declaring and registering in one step now applies the register action's conditionals that read the record's history (`$event`), for example a rule that a declaration must be on display for 10 days before it can be registered. Before, such rules were ignored there and Register stayed enabled, although the same record declared first could not be registered. [#13953](https://github.com/opencrvs/opencrvs-core/issues/13953)
 - Access tokens now last 10 minutes, the default of the auth service. The services chart and `docker-compose.yml` set `CONFIG_TOKEN_EXPIRY_SECONDS` to one week, so the client did not refresh the token, and a deactivated user could keep working in an open session. A country can still set its own value in `auth.env`. When the client starts offline with an expired access token, it keeps the session and refreshes the token when it is online again. [#14647](https://github.com/opencrvs/opencrvs-core/issues/14647)
 - When a user requests a new password reset or username reminder link, all of their older recovery links stop working. Before, every link worked until it was used or expired. A recovery must now finish within `CONFIG_RECOVERY_LINK_EXPIRY_SECONDS` (default 1 hour) of when the link was sent. Links that were sent before the upgrade stop working, so users must request a new link. [#14670](https://github.com/opencrvs/opencrvs-core/issues/14670)
+- `npx @opencrvs/toolkit upgrade` now also sets `version` in your `package.json` to the toolkit version it runs from, so it matches `@opencrvs/toolkit` [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 
 ### Security
 
@@ -506,9 +514,12 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - Removed the unused `POST /upload` endpoint from the documents service, together with the `file-type` library it used. That library had a denial-of-service vulnerability, where a crafted file could stop the service from responding ([CVE-2026-31808](https://nvd.nist.gov/vuln/detail/CVE-2026-31808), Medium). The endpoint has had no consumer since the user-mgnt service was removed, and file uploads go through `POST /files`, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload` directly is affected, and it should send the file to `POST /files` instead. [#14326](https://github.com/opencrvs/opencrvs-core/pull/14326)
 - Removed the unused `POST /upload-vs-export` endpoint from the documents service. It accepted requests without authentication and stored the request body as a CSV file in the documents bucket. Its only caller was the nightly VS export job of the `scheduler` service, which was removed in 2.0.0, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload-vs-export` directly is affected. [#14549](https://github.com/opencrvs/opencrvs-core/pull/14549)
 
+## 2.1.5
+
 ### Bug fixes
 
 - The "Kubernetes Pods" view of the Kibana Infrastructure inventory shows the pods again. Dropped the `kubernetes.pod.uid` field from Filebeat and metricbeat `drop_fields` list, which this view needs. [#14620](https://github.com/opencrvs/opencrvs-core/pull/14620)
+- Tilt now forwards the ports of PostgreSQL (5432), Elasticsearch (9200), Redis (6379) and MinIO (3535 and 3536) to `localhost` while it runs, so a database client can connect without `kubectl port-forward`. Run `npx @opencrvs/toolkit upgrade` to get the new `tilt/common.tilt` in an existing country configuration. [#14687](https://github.com/opencrvs/opencrvs-core/pull/14687)
 
 ## 2.1.4
 

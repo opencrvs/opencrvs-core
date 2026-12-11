@@ -319,12 +319,12 @@ jobs:
       - name: Print link to E2E deploy workflow run
         id: print-links
         run: |
-          E2E_RUN_LINK="https://github.com/${E2E_REPO_OWNER}/${E2E_REPO_NAME}/actions/runs/${{ steps.dispatch_e2e_deploy.outputs.run_id }}"
+          E2E_RUN_LINK="https://github.com/${{ env.E2E_REPO_OWNER }}/${{ env.E2E_REPO_NAME }}/actions/runs/${{ steps.dispatch_e2e_deploy.outputs.run_id }}"
 
           echo """
           # E2E Environment summary
           Deploy workflow (pipeline): $E2E_RUN_LINK
-          All Deployments: https://github.com/${E2E_REPO_OWNER}/${E2E_REPO_NAME}/deployments/${{ env.stack }}
+          All Deployments: https://github.com/${{ env.E2E_REPO_OWNER }}/${{ env.E2E_REPO_NAME }}/deployments/${{ env.stack }}
 
           Web link: https://${{ env.domain }}
 
