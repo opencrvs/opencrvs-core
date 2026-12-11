@@ -307,6 +307,8 @@ Unlike the flag, an archived notification no longer matches, since its status is
 
 `opencrvs upgrade` does it for you: the `add-notify-config` codemod adds `notificationForm: toNotificationForm(...)` and `review: toNotificationReview(...)`, copied from the `DECLARE` action, to every `NOTIFY` action under `src/` that lacks them, then lists every event without a `NOTIFY` action and every config it could not rewrite — a `DECLARE` form or review written inline, a `NOTIFY` action not written inline — for you to change by hand.
 
+When a role holds `record.notify` for an event that has no `NOTIFY` action, the codemod adds one after the `DECLARE` action. Its `notificationForm` and `review` are empty, so the country config compiles, but a notifier sees no fields until you define them. A TODO comment above each one tells you to define a notification form of your own, or to use `toNotificationForm(...)` and `toNotificationReview(...)`.
+
 #### Notifiers get their own notify flow
 
 A user whose role holds `record.notify` for an event type now fills in the notification form in a separate notify flow, instead of the declaration form [#13975](https://github.com/opencrvs/opencrvs-core/issues/13975):
@@ -347,6 +349,8 @@ export default defineRoles(roles, eventConfigs)
 ```
 
 The data seeder checks the same rules, and reports each role that breaks them.
+
+`opencrvs upgrade` does not change the scopes, because which scope a role keeps is your decision. The `add-notify-config` codemod adds a TODO comment above each scope that breaks one of these rules: a `record.notify` for an event that the role also declares, and a `record.edit` that can match `DECLARED` records of an event that the role notifies.
 
 #### `event.hasAction` counts only accepted actions
 
