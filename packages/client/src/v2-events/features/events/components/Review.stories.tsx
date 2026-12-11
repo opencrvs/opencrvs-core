@@ -10,18 +10,11 @@
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import {
-  fireEvent,
-  within,
-  expect,
-  fn,
-  userEvent,
-  waitFor
-} from 'storybook/test'
+import { within, expect, fn, userEvent, waitFor } from 'storybook/test'
 import React from 'react'
-import superjson from 'superjson'
 import { noop } from 'lodash'
 import {
+  ActionType,
   AddressFieldValue,
   AddressType,
   ConditionalType,
@@ -30,7 +23,10 @@ import {
   FieldConfig,
   FieldType,
   DocumentPath,
+  generateEventConfig,
+  generateEventDocument,
   generateTranslationConfig,
+  never,
   TENNIS_CLUB_DECLARATION_FORM,
   tennisClubMembershipEvent,
   toPlainDate,
@@ -105,8 +101,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 export const ReviewWithoutChanges: Story = {
@@ -160,6 +155,7 @@ export const ReviewWithValidationErrors: Story = {
         <Review.ActionModal.Reject
           attachmentPath={eventAttachmentPath(storybookEventId)}
           close={close}
+          event={tennisClubMembershipEventDocument}
           eventConfiguration={tennisClubMembershipEvent}
         />
       ))
@@ -415,6 +411,107 @@ export const AccordionCollapsedWhenNoRequiredFieldsAndNoValues: Story = {
   }
 }
 
+/**
+ * Mirrors a household member page: nothing required, a checkbox kept off the
+ * review page and a field it reveals.
+ */
+const memberPageForm = defineDeclarationForm({
+  label: {
+    id: 'accordion.test.member.form.label',
+    defaultMessage: 'Accordion test form with a member page',
+    description: ''
+  },
+  pages: [
+    {
+      id: 'member',
+      title: {
+        id: 'accordion.test.member.title',
+        defaultMessage: 'Member',
+        description: ''
+      },
+      fields: [
+        {
+          id: 'member.name',
+          type: FieldType.NAME,
+          required: false,
+          label: {
+            id: 'accordion.test.member.name.label',
+            defaultMessage: 'Member name',
+            description: ''
+          }
+        },
+        {
+          id: 'member.exactDateUnknown',
+          type: FieldType.CHECKBOX,
+          required: false,
+          conditionals: [
+            {
+              type: ConditionalType.DISPLAY_ON_REVIEW,
+              conditional: never()
+            }
+          ],
+          label: {
+            id: 'accordion.test.member.exactDateUnknown.label',
+            defaultMessage: 'Exact date unknown',
+            description: ''
+          }
+        },
+        {
+          id: 'member.age',
+          type: FieldType.NUMBER,
+          required: false,
+          conditionals: [
+            {
+              type: ConditionalType.SHOW,
+              conditional: field('member.exactDateUnknown').isEqualTo(true)
+            }
+          ],
+          label: {
+            id: 'accordion.test.member.age.label',
+            defaultMessage: 'Age',
+            description: ''
+          }
+        }
+      ]
+    }
+  ]
+})
+
+export const AccordionCollapsedWhenPageWasCleared: Story = {
+  name: 'Accordion: collapsed when a cleared page leaves only empty or hidden values',
+  args: {
+    form: {
+      'member.name': { firstname: '', surname: '' },
+      'member.exactDateUnknown': false,
+      'member.age': 34
+    },
+    formConfig: memberPageForm,
+    title: 'Accordion collapse test - cleared page'
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Show')).toBeInTheDocument()
+    await expect(canvas.queryByText('Hide')).not.toBeInTheDocument()
+  }
+}
+
+export const AccordionExpandedWhenMemberHasAValue: Story = {
+  name: 'Accordion: expanded when a member field shown on review has a value',
+  args: {
+    form: {
+      'member.name': { firstname: '', surname: 'Lovelace' },
+      'member.exactDateUnknown': false
+    },
+    formConfig: memberPageForm,
+    title: 'Accordion expand test - member with a value'
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Hide')).toBeInTheDocument()
+    await expect(canvas.queryByText('Show')).not.toBeInTheDocument()
+  }
+}
+
 const annotationTextField: FieldConfig = {
   id: 'annotation.comment',
   type: FieldType.TEXT,
@@ -502,12 +599,12 @@ export const ReviewDuringCreateNoAnnotationFields: Story = {
             anchor={toPlainDate('2025-01-01')}
             annotation={{}}
             attachmentPath={eventAttachmentPath(storybookEventId)}
+            conditionalContext={getTestValidatorContext()}
             form={mockDeclaration}
             formConfig={TENNIS_CLUB_DECLARATION_FORM}
             readonlyMode={false}
             reviewFields={[reviewCommentField, reviewSignatureField]}
             title="Member declaration for John Doe"
-            validatorContext={getTestValidatorContext()}
             onAnnotationChange={noop}
             onEdit={noop}
           />
@@ -639,6 +736,7 @@ export const AcceptModalWithFormFields: Story = {
           onConfirm: generateTranslationConfig('Confirm')
         }}
         declaration={{}}
+        event={tennisClubMembershipEventDocument}
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[modalCommentsField, modalCategoryField]}
@@ -718,6 +816,7 @@ export const AcceptModalWithRequiredField: Story = {
           onConfirm: generateTranslationConfig('Confirm')
         }}
         declaration={{}}
+        event={tennisClubMembershipEventDocument}
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[acceptModalRequiredField]}
@@ -767,6 +866,7 @@ export const RejectModalWithFormFields: Story = {
       <Review.ActionModal.Reject
         attachmentPath={eventAttachmentPath(storybookEventId)}
         close={rejectModalWithFormFieldsClose}
+        event={tennisClubMembershipEventDocument}
         eventConfiguration={tennisClubMembershipEvent}
         fields={[modalCommentsField, modalCategoryField]}
       />
@@ -805,5 +905,118 @@ export const RejectModalWithFormFields: Story = {
         values: { comments: 'Please attach the certificate' }
       })
     )
+  }
+}
+
+const APPLICANT_DATE_OF_BIRTH = '2025-01-23'
+const OTHER_DATE_OF_BIRTH = '1999-01-01'
+const REJECT_REASON = 'Missing supporting documents'
+const MISSING_DOCUMENT = 'Birth certificate'
+
+const rejectFieldShownByDeclaration: FieldConfig = {
+  id: 'missing-document',
+  type: FieldType.TEXT,
+  required: true,
+  label: generateTranslationConfig('Missing document'),
+  conditionals: [
+    {
+      type: ConditionalType.SHOW,
+      conditional: field('applicant.dob').isEqualTo(APPLICANT_DATE_OF_BIRTH)
+    }
+  ]
+}
+
+const rejectFieldHiddenByDeclaration: FieldConfig = {
+  id: 'other-note',
+  type: FieldType.TEXT,
+  label: generateTranslationConfig('Other note'),
+  conditionals: [
+    {
+      type: ConditionalType.SHOW,
+      conditional: field('applicant.dob').isEqualTo(OTHER_DATE_OF_BIRTH)
+    }
+  ]
+}
+
+const rejectDialogEventConfig = generateEventConfig({
+  id: 'reject-dialog-test',
+  fields: [
+    {
+      id: 'applicant.dob',
+      type: FieldType.DATE,
+      label: generateTranslationConfig('Date of birth')
+    }
+  ]
+})
+
+const rejectDialogEvent = generateEventDocument({
+  configuration: rejectDialogEventConfig,
+  actions: [
+    { type: ActionType.CREATE },
+    {
+      type: ActionType.DECLARE,
+      declarationOverrides: { 'applicant.dob': APPLICANT_DATE_OF_BIRTH }
+    }
+  ]
+})
+
+const rejectModalReadsDeclarationClose =
+  fn<(result: RejectActionModalResult | null) => void>()
+
+/**
+ * The fields of the reject dialog annotate the declaration.
+ * Their conditionals and validations read the declaration values.
+ */
+export const RejectModalReadsDeclaration: Story = {
+  render: function Component() {
+    return (
+      <Review.ActionModal.Reject
+        attachmentPath={eventAttachmentPath(rejectDialogEvent.id)}
+        close={rejectModalReadsDeclarationClose}
+        event={rejectDialogEvent}
+        eventConfiguration={rejectDialogEventConfig}
+        fields={[rejectFieldShownByDeclaration, rejectFieldHiddenByDeclaration]}
+      />
+    )
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const confirmButton = await canvas.findByRole('button', {
+      name: 'Send For Update'
+    })
+
+    await step('The declaration decides which fields show', async () => {
+      await canvas.findByText('Missing document')
+      await expect(canvas.queryByText('Other note')).not.toBeInTheDocument()
+    })
+
+    await step(
+      'The visible required field blocks the confirm button',
+      async () => {
+        await userEvent.type(
+          await canvas.findByTestId('reject-reason'),
+          REJECT_REASON
+        )
+        await expect(confirmButton).toBeDisabled()
+      }
+    )
+
+    await step('The dialog sends the value of the visible field', async () => {
+      await userEvent.type(
+        await canvas.findByTestId('text__missing-document'),
+        MISSING_DOCUMENT
+      )
+      await userEvent.tab()
+      await expect(confirmButton).toBeEnabled()
+
+      await userEvent.click(confirmButton)
+
+      await waitFor(async () =>
+        expect(rejectModalReadsDeclarationClose).toHaveBeenCalledWith({
+          reason: REJECT_REASON,
+          values: { 'missing-document': MISSING_DOCUMENT }
+        })
+      )
+    })
   }
 }

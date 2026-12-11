@@ -86,6 +86,7 @@ export const child = defineFormPage({
           clauses: [
             {
               eventType: Event.Birth,
+              status: { type: 'exact', term: 'REGISTERED' },
               'legalStatuses.REGISTERED.registrationNumber': {
                 term: '{term}',
                 type: 'exact'

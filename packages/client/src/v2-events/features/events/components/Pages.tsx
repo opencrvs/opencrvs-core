@@ -13,16 +13,14 @@ import React, { useEffect, useRef } from 'react'
 import { defineMessages, useIntl } from 'react-intl'
 import { omit } from 'lodash'
 import {
+  FormConditionalContext,
   EventState,
   EventConfig,
   isPageVisible,
   isNonInteractiveFieldType,
   PageTypes,
   PageConfig,
-  AttachmentPath,
-  ValidatorContext,
-  isNameFieldType,
-  FieldConfig
+  AttachmentPath
 } from '@opencrvs/commons/client'
 import { MAIN_CONTENT_ANCHOR_ID, Button } from '@opencrvs/components'
 import {
@@ -31,6 +29,10 @@ import {
 } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { useClearFormModal } from '@client/v2-events/components/ClearFormModal'
 import { useDefaultValue } from '@client/v2-events/hooks/useDefaultValue'
+import {
+  FormContextValues,
+  formForConditionals
+} from '@client/v2-events/components/forms/formValues'
 import { useEventFormData } from '../useEventFormData'
 import { VerificationWizard } from './VerificationWizard'
 import { FormWizard } from './FormWizard'
@@ -45,13 +47,14 @@ const messages = defineMessages({
 
 interface PagesProps {
   formData: EventState
+  annotates: FormContextValues['annotates']
   setFormData: (form: EventState) => void
   pageId: string
   hideBackToReview?: boolean
   formPages: PageConfig[]
   onPageChange: (nextPageId: string) => void
   onSubmit: () => void
-  validatorContext: ValidatorContext
+  conditionalContext: FormConditionalContext
   continueButtonText?: string
   eventConfig?: EventConfig
   attachmentPath: AttachmentPath
@@ -75,11 +78,16 @@ export function Pages({
   eventConfig,
   // When isCorrection is true, we should disabled fields with 'uncorrectable' set to true, or skip pages where all fields have 'uncorrectable' set to true
   isCorrection = false,
-  validatorContext
+  annotates,
+  conditionalContext
 }: PagesProps) {
   const intl = useIntl()
   const visiblePages = formPages.filter((page) =>
-    isPageVisible(page, formData, validatorContext)
+    isPageVisible(
+      page,
+      formForConditionals(formData, annotates, null),
+      conditionalContext
+    )
   )
 
   const pageIdx = visiblePages.findIndex((p) => p.id === pageId)
@@ -100,7 +108,11 @@ export function Pages({
 
   function switchToNextPage(formValues: EventState = formData) {
     const currentVisiblePages = formPages.filter((p) =>
-      isPageVisible(p, formValues, validatorContext)
+      isPageVisible(
+        p,
+        formForConditionals(formValues, annotates, null),
+        conditionalContext
+      )
     )
     const currentPageIdx = currentVisiblePages.findIndex((p) => p.id === pageId)
     const nextPageIdx = currentPageIdx + 1
@@ -143,34 +155,11 @@ export function Pages({
       return
     }
 
-    /**
-     * A cleared field falls back to its configured default value. Fields with no
-     * default clear to `null`, except NAME fields: those hold an object, and
-     * `null` leaves the sub-inputs rendering the values that were just cleared,
-     * so they need an explicitly empty name instead.
-     */
-    function getClearedValue(field: FieldConfig) {
-      const defaultValue = getDefaultValue(field, {})
-
-      if (defaultValue !== undefined) {
-        return defaultValue
-      }
-
-      const candidate = { config: field, value: formData[field.id] }
-
-      if (!isNameFieldType(candidate)) {
-        return null
-      }
-
-      return candidate.config.configuration?.name?.middlename
-        ? { firstname: '', middlename: '', surname: '' }
-        : { firstname: '', surname: '' }
-    }
-
     const clearedPageValues = Object.fromEntries(
       page.fields
         .filter((field) => !isNonInteractiveFieldType(field))
-        .map((field) => [field.id, getClearedValue(field)])
+        // A cleared field falls back to its configured default value
+        .map((field) => [field.id, getDefaultValue(field, {}) ?? null])
     )
 
     setFormData({ ...formData, ...clearedPageValues })
@@ -208,14 +197,16 @@ export function Pages({
   const fields = (
     <FormFieldGenerator
       ref={formRef}
+      annotates={annotates}
       attachmentPath={attachmentPath}
+      conditionalContext={conditionalContext}
       eventConfig={eventConfig}
       fields={page.fields}
       formTouched={formTouched}
       formValues={formData}
       id="pagesSection"
       isCorrection={isCorrection}
-      validatorContext={validatorContext}
+      siblingValues={null}
       onFormChange={setFormData}
       onTouchedChange={setFormTouched}
     />

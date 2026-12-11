@@ -63,7 +63,6 @@ export type RecordScopeTypeV2 = z.infer<typeof RecordScopeTypeV2>
 const PlainScopeType = z.enum([
   // Misc. system scopes
   'bypassratelimit',
-  'record.reindex',
   'user.data-seeding',
   'integration.create',
   // Reading an integration's audit log. Deliberately separate from
@@ -472,6 +471,13 @@ export const decodeScope = (encodedScope: EncodedScope) => {
   decodedScopeCache.set(encodedScope, result)
   return result
 }
+
+/** An encoded scope that decodes to a valid `Scope`. */
+export const ValidEncodedScope = EncodedScope.superRefine((scope, ctx) => {
+  if (!decodeScope(scope)) {
+    ctx.addIssue({ code: 'custom', message: `Invalid scope: "${scope}"` })
+  }
+})
 
 /** If a certain scope option is not set, we use the default value. */
 const DEFAULT_SCOPE_OPTIONS: Partial<AllScopeOptions> = {

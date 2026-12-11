@@ -17,6 +17,10 @@ import { cleanEnv, str, url, bool, num } from 'envalid'
  */
 export const env = cleanEnv(process.env, {
   CERT_PUBLIC_KEY_PATH: str({ devDefault: '../../.secrets/public-key.pem' }),
+  CORE_REQUEST_SIGNING_KEY_PATH: str({
+    devDefault: '../../.secrets/core-request-signing-key.pem',
+    desc: 'Ed25519 private key that core signs its requests to country config with'
+  }),
   EVENTS_POSTGRES_URL: url({
     devDefault: 'postgres://events_app:app_password@localhost:5432/events'
   }),
@@ -32,6 +36,10 @@ export const env = cleanEnv(process.env, {
     desc: 'Enable two-factor authentication. When disabled, verification codes are set to 000000.'
   }),
   DEFAULT_USER_PASSWORD: str({ devDefault: 'test', default: undefined }),
+  INTEGRATION_SECRET_HASHES_PATH: str({
+    default: undefined,
+    desc: 'JSON file that the deployment writes. It maps the client id of each declared integration to the SHA-256 hash of its secret, in hex. A deployment from 2.1 does not set it. Then events makes no declared integration.'
+  }),
   EVENT_CONFIG_CACHE_TTL_MS: num({
     default: 60_000,
     desc: 'How long (ms) the events service caches event/workqueue configuration fetched from countryconfig before refetching. Bounds how stale served config can be after a countryconfig deploy that does not restart the events service.'

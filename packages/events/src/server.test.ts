@@ -12,7 +12,6 @@
 import { readFileSync } from 'fs'
 import { generateKeyPairSync } from 'crypto'
 import { join } from 'path'
-import superjson from 'superjson'
 import {
   createTRPCClient,
   httpBatchLink,
@@ -26,6 +25,7 @@ import {
   encodeScope,
   getTokenPayload,
   getUUID,
+  jsonTransformer,
   TENNIS_CLUB_MEMBERSHIP,
   TestUserRole,
   TokenUserType
@@ -92,7 +92,7 @@ beforeAll(() => {
       links: [
         httpBatchLink({
           url,
-          transformer: superjson,
+          transformer: jsonTransformer,
           headers({ opList }) {
             const ctxHeaders = opList[0].context.headers
             if (ctxHeaders && typeof ctxHeaders === 'object') {
@@ -107,7 +107,7 @@ beforeAll(() => {
       links: [
         httpLink({
           url: `${url}/internal`,
-          transformer: superjson,
+          transformer: jsonTransformer,
           headers({ op }) {
             const ctxHeaders = op.context.headers
             if (ctxHeaders && typeof ctxHeaders === 'object') {
@@ -307,7 +307,8 @@ test('API response is returned when internal request is made with valid token', 
   expect(response).toEqual({
     id: user.id,
     role: user.role,
-    status: user.status
+    status: user.status,
+    credentialsUpdatedAt: null
   })
 })
 
@@ -333,6 +334,38 @@ test('UNAUTHORIZED error is thrown when internal request is made with token is n
     })
   ).rejects.toMatchObject({ data: { code: 'UNAUTHORIZED' } })
 })
+// ─── configuration ───────────────────────────────────────────────────────────
+
+test('config.application rejects requests with no authorization header', async () => {
+  await expect(
+    appClient.config.application.query(undefined, { context: { headers: {} } })
+  ).rejects.toMatchObject({ data: { code: 'UNAUTHORIZED' } })
+})
+
+test('config.application answers requests with a valid token', async () => {
+  const { user } = await setupTestCase()
+  const token = createTestToken({
+    userId: user.id,
+    scopes: [],
+    userType: TokenUserType.enum.user,
+    role: user.role
+  })
+
+  await expect(
+    appClient.config.application.query(undefined, {
+      context: { headers: { authorization: token } }
+    })
+  ).resolves.toHaveProperty('APPLICATION_NAME')
+})
+
+test('config.publicApplication answers requests with no authorization header', async () => {
+  await expect(
+    appClient.config.publicApplication.query(undefined, {
+      context: { headers: {} }
+    })
+  ).resolves.toHaveProperty('APPLICATION_NAME')
+})
+
 // ─── upstream failures ───────────────────────────────────────────────────────
 
 describe('upstream error handling', () => {

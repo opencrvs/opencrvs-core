@@ -16,6 +16,8 @@ elasticsearch:
   host: elasticsearch.opencrvs-deps-dev.svc.cluster.local
   port: 9200
   reindex_enabled: true
+  # The reindex hook fails if it does not complete in this time. This includes the retries.
+  reindex_deadline_seconds: 10800
   cronjob:
     enabled: false
     schedule: '0 2 * * *'
@@ -141,6 +143,10 @@ certs:
   {}
   # cert_file: File with certificate
   # key_file: File with key
+  # request_signing_key_file: File with the Ed25519 key core signs requests
+  #   to country config with. Generated on install when not set.
+  # previous_request_signing_key_file: While the request-signing key changes,
+  #   the old key. Auth keeps publishing it so requests it signed still pass.
 
 ingress:
   # Access OpenCRVS services at https://<hostname>/
@@ -375,12 +381,23 @@ client:
     # FIXME: Do we need define this variable?
     DECLARED_DECLARATION_SEARCH_QUERY_COUNT: 100
 
+# The integrations other than country config, for example:
+#   - name: MOSIP
+#     secretName: mosip-integration-client
+#     clientId: ''      # generated when empty
+#     clientSecret: ''  # generated when empty
+integrations: []
+
 # Countryconfig service configuration, including the image tag and port number.
 countryconfig:
   image:
     name: opencrvs/ocrvs-countryconfig
     tag: v2.1.0
   port: 3040
+  # The system client that country config calls core with. Generated when empty.
+  integration_client_secret_name: countryconfig-integration-client
+  integration_client_id: ''
+  integration_client_secret: ''
   network_policy:
     # countryconfig needs public-internet egress regardless of the global
     # network_policy.egress_mode: it integrates with per-country SMTP
@@ -425,7 +442,6 @@ gateway:
   env:
     CHECK_INVALID_TOKEN: 'true'
     CONFIG_SMS_CODE_EXPIRY_SECONDS: '600'
-    CONFIG_TOKEN_EXPIRY_SECONDS: '604800'
     COUNTRY: FAR
     DISABLE_RATE_LIMIT: 'false'
     LANGUAGES: 'en,fr'
@@ -474,6 +490,7 @@ events:
   env:
     ES_INDEX_PREFIX: events
     TWO_FA_ENABLED: true
+  integration_hashes_secret: integration-secret-hashes
   probes:
     liveness:
       path: /health/ready

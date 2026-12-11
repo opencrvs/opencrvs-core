@@ -17,29 +17,76 @@ import { DeclarationReviewConfig } from './ActionConfig'
 type DeclarationReviewConfigInput = z.input<typeof DeclarationReviewConfig>
 type DeclarationReviewConfigOutput = z.infer<typeof DeclarationReviewConfig>
 
+/** A NAME field, before or after the config is parsed. */
+type NameFieldConfig = Extract<
+  FieldConfig | FieldConfigInput,
+  { type: typeof FieldType.NAME }
+>
+
 /**
- * Makes a field (and the fields of a field group) optional, and removes its validations.
+ * Name parts of a NAME field without `configuration.name`. Parsing the config makes these parts required.
+ */
+const DEFAULT_NAME_PARTS = { firstname: {}, surname: {} }
+
+/**
+ * Makes a NAME field and each of its name parts optional.
+ * The `required` of a name part has priority over the `required` of the field.
+ */
+function toOptionalNameField(field: NameFieldConfig): NameFieldConfig {
+  const nameParts = field.configuration?.name ?? DEFAULT_NAME_PARTS
+
+  return {
+    ...field,
+    required: false,
+    configuration: {
+      ...field.configuration,
+      name: Object.fromEntries(
+        Object.entries(nameParts)
+          .filter(([, part]) => part !== undefined)
+          .map(([id, part]) => [id, { ...part, required: false }])
+      )
+    }
+  }
+}
+
+/**
+ * Makes a field (and the fields of a field group) optional, and keeps its validations.
+ * Core does not run the validations of an empty optional field.
+ * Validations that can reject an incomplete value are removed:
+ * - Core runs the validations of a field group also when the group is empty.
+ * - An address is never empty, because it always has a country and an address type.
+ *   Address validations, such as `isValidAdministrativeLeafLevel()`, require a complete address.
  */
 function toOptionalField<F extends FieldConfig | FieldConfigInput>(
   field: F
 ): F {
-  const { validation: _validation, ...rest } = field
+  if (field.type === FieldType.ADDRESS) {
+    const { validation: _validation, ...address } = field
 
-  if (rest.type === FieldType.FIELD_GROUP && 'fields' in rest) {
+    return { ...address, required: false } as F
+  }
+
+  if (field.type === FieldType.FIELD_GROUP && 'fields' in field) {
+    const { validation: _validation, ...group } = field
+
     return {
-      ...rest,
+      ...group,
       required: false,
-      fields: (rest.fields as F[]).map(toOptionalField)
+      fields: (group.fields as F[]).map(toOptionalField)
     } as F
   }
 
-  return { ...rest, required: false } as F
+  if (field.type === FieldType.NAME) {
+    return toOptionalNameField(field) as F
+  }
+
+  return { ...field, required: false } as F
 }
 
 /**
  * NOTIFY submits incomplete records, and its notification form is validated like any form.
  *
- * @returns a copy of the declaration form with every field optional and without validations, to use as the NOTIFY `notificationForm`.
+ * @returns a copy of the declaration form with every field optional, to use as the NOTIFY `notificationForm`. Values that are given must pass the field validations.
  */
 export function toNotificationForm<
   F extends DeclarationFormConfig | DeclarationFormConfigInput
@@ -56,7 +103,7 @@ export function toNotificationForm<
 }
 
 /**
- * @returns a copy of the DECLARE review with every field optional and without validations, to use as the NOTIFY `review`.
+ * @returns a copy of the DECLARE review with every field optional, to use as the NOTIFY `review`. Values that are given must pass the field validations.
  */
 export function toNotificationReview<
   R extends DeclarationReviewConfigOutput | DeclarationReviewConfigInput
