@@ -108,7 +108,12 @@ function DeclarationComparisonTableComponent({
   conditionalContext
 }: DeclarationComparisonTableProps) {
   const acceptedActions = getAcceptedActions(fullEvent)
-  const index = acceptedActions.findIndex((a) => a.id === action?.id)
+  // The audit history passes the Requested action. Its Accepted confirmation has another id.
+  const index = action
+    ? acceptedActions.findIndex(
+        (a) => a.id === action.id || a.originalActionId === action.id
+      )
+    : -1
 
   const declarationConfig = getDeclaration(eventConfig)
   const reviewFormFields = getReviewFormFields(eventConfig)

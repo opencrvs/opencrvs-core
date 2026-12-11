@@ -672,6 +672,59 @@ export const EditClearsNumberField: Story = {
   }
 }
 
+// Regression: #14701 — the history row passes the Requested action, but only
+// its Accepted confirmation is in the accepted actions.
+const requestedEditChangingComment = {
+  ...actionBase,
+  id: generateUuid(prng),
+  type: ActionType.EDIT,
+  status: 'Requested' as const,
+  annotation: { 'review.comment': 'New comment' },
+  content: {}
+}
+
+const eventWithEditChangingComment = {
+  ...eventWithEditClearingNumberField,
+  id: getUUID(),
+  actions: [
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.CREATE
+    },
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.NOTIFY,
+      annotation: { 'review.comment': 'Old comment' }
+    },
+    requestedEditChangingComment,
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.EDIT,
+      originalActionId: requestedEditChangingComment.id,
+      content: {}
+    }
+  ]
+}
+
+export const EditChangesComment: Story = {
+  name: 'Edit changes the comment — shows the change (regression: #14701)',
+  args: {
+    ...argbase,
+    title: 'Edited',
+    action: requestedEditChangingComment,
+    fullEvent: eventWithEditChangingComment
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      canvas.findByText('New comment', {}, { timeout: 5000 })
+    ).resolves.toBeInTheDocument()
+  }
+}
+
 const REGISTER_EMAIL_CHECK = 'Email confirmed by phone'
 const CUSTOM_EMAIL_CHECK = 'Email confirmed by letter'
 
