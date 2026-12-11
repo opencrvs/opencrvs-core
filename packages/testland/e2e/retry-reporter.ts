@@ -13,6 +13,15 @@ import path from 'node:path'
 import type { Reporter, Suite, TestCase } from '@playwright/test/reporter'
 
 /**
+ * The version of the format of retries.json. Readers in other repositories,
+ * such as the flaky-e2e input of the OpenCRVS factory, read the file from the
+ * artifacts of each E2E run. Increase the version when you remove a field or
+ * change what a field means. Version 0 is the bare array that the release
+ * lines still write.
+ */
+const RETRIES_SCHEMA_VERSION = 1
+
+/**
  * Records every test that needed more than one attempt.
  *
  * The CTRF and html reports only keep a test's final attempt, so a test that
@@ -39,7 +48,11 @@ export default class RetryReporter implements Reporter {
     fs.mkdirSync('retries', { recursive: true })
     fs.writeFileSync(
       path.join('retries', 'retries.json'),
-      JSON.stringify(retried, null, 2)
+      JSON.stringify(
+        { schemaVersion: RETRIES_SCHEMA_VERSION, tests: retried },
+        null,
+        2
+      )
     )
 
     if (!process.env.GITHUB_ACTIONS) {
