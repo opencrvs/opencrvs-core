@@ -21,6 +21,12 @@ import { main as replaceIncompleteFlag } from './replace-incomplete-flag'
 import { main as requireCoreSignature } from './require-core-signature'
 import { main as removeReindexScope } from './remove-reindex-scope'
 import { main as upgradeTilt } from './upgrade-tilt'
+import { main as addConfigVersionId } from './add-config-version-id'
+import { main as markIntegrationCreation } from './mark-integration-creation'
+import {
+  main as formatChangedFiles,
+  snapshotSources
+} from './persistent/format-changed-files'
 
 /**
  * Run the upgrade process for the country config in the current working
@@ -31,6 +37,8 @@ import { main as upgradeTilt } from './upgrade-tilt'
  */
 export async function runUpgrade(toolkitVersion: string) {
   const [major, minor] = toolkitVersion.split('.')
+  // Before any step, so that only the files that the upgrade changes are formatted
+  const sources = snapshotSources()
 
   await moveDeclarationToDeclareAction()
   // After moving `declaration` onto DECLARE, where it copies it from
@@ -43,13 +51,16 @@ export async function runUpgrade(toolkitVersion: string) {
   await readDeclarationThroughHelper()
   await addTranslations(`${major}.${minor}`)
   await replaceIncompleteFlag()
+  await addConfigVersionId()
   // Before requireCoreSignature, which points its TODO comments at the token
   // helper that this step adds
   await addCountryConfigClient()
   await requireCoreSignature()
+  await markIntegrationCreation()
   await removeReindexScope()
   await upgradeTilt()
   await addE2ETests()
+  await formatChangedFiles(sources)
   // Last, so a failed upgrade leaves the version it upgrades from in place
   await updateToolkitDependency(toolkitVersion)
 }

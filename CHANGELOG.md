@@ -175,6 +175,8 @@ See [Upgrade guidance](#core-signs-its-requests-to-country-config-migrate-your-c
 
 `POST /integrations` (`integrations.create`) now rejects a system client with `403 FORBIDDEN`, even when the client has the `integration.create` scope. Before, a system client with this scope could make a new client with scopes that it does not have itself. A National System Admin makes integrations on the Integrations page, as before. The other integration endpoints do not change.
 
+`opencrvs upgrade` adds a TODO comment above each call to `integrations.create.mutate()` in country config. Declare the integration in `INTEGRATIONS` instead, or give its scopes to the "Country config" integration and call core with `getCoreApiToken()`.
+
 [#14241](https://github.com/opencrvs/opencrvs-core/issues/14241)
 
 #### The Elasticsearch reindex runs as a job in the events image
@@ -267,6 +269,8 @@ Core 2.2 reads event configurations only in the versioned shape, so a country co
 
 **Records carry `configVersionId`.** Event documents and search results have the id of the version the record was created under. `event.create` takes an optional `configVersionId`: without it, the record is created under the version in effect. A given `configVersionId` must be a configured version already in effect, or the call fails with HTTP 400.
 
+An `EventDocument` that the code of a country config writes out, for example in its tests, must have `configVersionId`. `opencrvs upgrade` adds `configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID` to each object literal that is declared as an `EventDocument` and has none.
+
 The record overview does not show the version. To show it, add a custom field to `summary.fields` with the value `{event.configVersionLabel}` (the label of the version) or `{event.configVersionId}` (its id).
 
 **The client shows each record with its own version.** Record pages, actions, validation, workqueue rows and the duplicate comparison use the version that the record was created under. When a new version takes effect at midnight, the client uses it for new records. A form that is already open does not change.
@@ -294,7 +298,7 @@ The client did not read `FEATURES.V2_EVENTS`, and the `?V2_EVENTS` query paramet
 +  status: { type: 'exact', term: EventStatus.enum.NOTIFIED },
 ```
 
-Unlike the flag, an archived notification no longer matches, since its status is `ARCHIVED`. Remove the `flags.builtin.incomplete.label` translation, and reindex after upgrading. The `NOTIFIED` status now reads "Notified" in workqueues and search too, not "In progress".
+Unlike the flag, an archived notification no longer matches, since its status is `ARCHIVED`. `opencrvs upgrade` also removes the `flags.builtin.incomplete.label` translation from `src/translations/client.csv`. Reindex after upgrading. The `NOTIFIED` status now reads "Notified" in workqueues and search too, not "In progress".
 
 #### `NOTIFY` action supports `notificationForm` and `review` configuration
 
@@ -507,6 +511,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - Store the signature that an administrator attaches when they create a user. Before, the client did not upload the file, and the user was saved with a path to a file that did not exist. Other sessions showed a broken image on the "Edit details" page of the user and on certificates. Now the user editor chooses the id of the new user, uploads the signature to `users/<id>/`, and sends the id to `user.create`. `user.create` accepts an optional `id`, and rejects the request if the signature file does not exist yet. Users that were created with a signature before this fix have no stored file, so an administrator must add their signature again. To find these users: `SELECT id FROM app.users WHERE signature_path LIKE 'users/tmp-%';` [#14350](https://github.com/opencrvs/opencrvs-core/issues/14350)
 - Declaring and registering in one step now applies the register action's conditionals that read the record's history (`$event`), for example a rule that a declaration must be on display for 10 days before it can be registered. Before, such rules were ignored there and Register stayed enabled, although the same record declared first could not be registered. [#13953](https://github.com/opencrvs/opencrvs-core/issues/13953)
 - Access tokens now last 10 minutes, the default of the auth service. The services chart and `docker-compose.yml` set `CONFIG_TOKEN_EXPIRY_SECONDS` to one week, so the client did not refresh the token, and a deactivated user could keep working in an open session. A country can still set its own value in `auth.env`. When the client starts offline with an expired access token, it keeps the session and refreshes the token when it is online again. [#14647](https://github.com/opencrvs/opencrvs-core/issues/14647)
+- `npx @opencrvs/toolkit upgrade` now formats the TypeScript and JavaScript files that it changes or adds, with the Prettier and the Prettier config of your country config. It leaves the other files alone. Do not run Prettier on all of `src/`: it breaks the Handlebars email templates.
 - `npx @opencrvs/toolkit upgrade` now also sets `version` in your `package.json` to the toolkit version it runs from, so it matches `@opencrvs/toolkit` [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 
