@@ -19,122 +19,128 @@ import {
   or
 } from '@opencrvs/toolkit/events'
 import { InformantType } from '../pages/informant'
+import { fatherNameFieldIds } from '../pages/father'
+import { BirthVersion } from '../../versions'
 
-export const correctionRequesterIdentityVerify: FieldConfig[] = [
-  {
-    id: 'requester.identity.verify.data',
-    type: FieldType.DATA,
-    conditionals: [
-      {
-        type: ConditionalType.SHOW,
-        conditional: field('requester.type').isEqualTo('CHILD')
+export function correctionRequesterIdentityVerify(
+  version: BirthVersion
+): FieldConfig[] {
+  return [
+    {
+      id: 'requester.identity.verify.data',
+      type: FieldType.DATA,
+      conditionals: [
+        {
+          type: ConditionalType.SHOW,
+          conditional: field('requester.type').isEqualTo('CHILD')
+        }
+      ],
+      label: {
+        defaultMessage: '',
+        description: 'Title for the data section',
+        id: 'event.birth.action.correction.form.section.verifyIdentity.data.label'
+      },
+      configuration: {
+        data: [{ fieldId: 'child.name' }, { fieldId: 'child.dob' }]
       }
-    ],
-    label: {
-      defaultMessage: '',
-      description: 'Title for the data section',
-      id: 'event.birth.action.correction.form.section.verifyIdentity.data.label'
     },
-    configuration: {
-      data: [{ fieldId: 'child.name' }, { fieldId: 'child.dob' }]
-    }
-  },
-  {
-    id: 'requester.identity.verify.data',
-    type: FieldType.DATA,
-    conditionals: [
-      {
-        type: ConditionalType.SHOW,
-        conditional: or(
-          field('requester.type').isEqualTo('MOTHER'),
-          and(
-            field('requester.type').isEqualTo('INFORMANT'),
-            field('informant.relation').isEqualTo(InformantType.MOTHER)
+    {
+      id: 'requester.identity.verify.data',
+      type: FieldType.DATA,
+      conditionals: [
+        {
+          type: ConditionalType.SHOW,
+          conditional: or(
+            field('requester.type').isEqualTo('MOTHER'),
+            and(
+              field('requester.type').isEqualTo('INFORMANT'),
+              field('informant.relation').isEqualTo(InformantType.MOTHER)
+            )
           )
-        )
+        }
+      ],
+      label: {
+        defaultMessage: '',
+        description: 'Title for the data section',
+        id: 'event.birth.action.correction.form.section.verifyIdentity.data.label'
+      },
+      configuration: {
+        data: [
+          { fieldId: 'mother.idType' },
+          { fieldId: 'mother.nid' },
+          { fieldId: 'mother.passport' },
+          { fieldId: 'mother.brn' },
+          { fieldId: 'mother.name' },
+          { fieldId: 'mother.dob' },
+          { fieldId: 'mother.age' },
+          { fieldId: 'mother.nationality' }
+        ]
       }
-    ],
-    label: {
-      defaultMessage: '',
-      description: 'Title for the data section',
-      id: 'event.birth.action.correction.form.section.verifyIdentity.data.label'
     },
-    configuration: {
-      data: [
-        { fieldId: 'mother.idType' },
-        { fieldId: 'mother.nid' },
-        { fieldId: 'mother.passport' },
-        { fieldId: 'mother.brn' },
-        { fieldId: 'mother.name' },
-        { fieldId: 'mother.dob' },
-        { fieldId: 'mother.age' },
-        { fieldId: 'mother.nationality' }
-      ]
-    }
-  },
-  {
-    id: 'requester.identity.verify.data',
-    type: FieldType.DATA,
-    conditionals: [
-      {
-        type: ConditionalType.SHOW,
-        conditional: or(
-          field('requester.type').isEqualTo('FATHER'),
-          and(
-            field('requester.type').isEqualTo('INFORMANT'),
-            field('informant.relation').isEqualTo(InformantType.FATHER)
+    {
+      id: 'requester.identity.verify.data',
+      type: FieldType.DATA,
+      conditionals: [
+        {
+          type: ConditionalType.SHOW,
+          conditional: or(
+            field('requester.type').isEqualTo('FATHER'),
+            and(
+              field('requester.type').isEqualTo('INFORMANT'),
+              field('informant.relation').isEqualTo(InformantType.FATHER)
+            )
           )
-        )
+        }
+      ],
+      label: {
+        defaultMessage: '',
+        description: 'Title for the data section',
+        id: 'event.birth.action.correction.form.section.verifyIdentity.data.label'
+      },
+      configuration: {
+        data: [
+          { fieldId: 'father.idType' },
+          { fieldId: 'father.nid' },
+          { fieldId: 'father.passport' },
+          { fieldId: 'father.brn' },
+          ...fatherNameFieldIds(version).map((fieldId) => ({ fieldId })),
+          { fieldId: 'father.dob' },
+          { fieldId: 'father.age' },
+          { fieldId: 'father.nationality' }
+        ]
       }
-    ],
-    label: {
-      defaultMessage: '',
-      description: 'Title for the data section',
-      id: 'event.birth.action.correction.form.section.verifyIdentity.data.label'
     },
-    configuration: {
-      data: [
-        { fieldId: 'father.idType' },
-        { fieldId: 'father.nid' },
-        { fieldId: 'father.passport' },
-        { fieldId: 'father.brn' },
-        { fieldId: 'father.name' },
-        { fieldId: 'father.dob' },
-        { fieldId: 'father.age' },
-        { fieldId: 'father.nationality' }
-      ]
-    }
-  },
-  {
-    id: 'requester.identity.verify.data',
-    type: FieldType.DATA,
-    conditionals: [
-      {
-        type: ConditionalType.SHOW,
-        conditional: and(
-          field('requester.type').isEqualTo('INFORMANT'),
-          not(field('informant.relation').isEqualTo(InformantType.FATHER)),
-          not(field('informant.relation').isEqualTo(InformantType.MOTHER))
-        )
+    {
+      id: 'requester.identity.verify.data',
+      type: FieldType.DATA,
+      conditionals: [
+        {
+          type: ConditionalType.SHOW,
+          conditional: and(
+            field('requester.type').isEqualTo('INFORMANT'),
+            not(field('informant.relation').isEqualTo(InformantType.FATHER)),
+            not(field('informant.relation').isEqualTo(InformantType.MOTHER))
+          )
+        }
+      ],
+      label: {
+        defaultMessage: '',
+        description: 'Title for the data section',
+        id: 'event.birth.action.correction.form.section.verifyIdentity.data.label'
+      },
+      configuration: {
+        data: [
+          { fieldId: 'informant.idType' },
+          { fieldId: 'informant.nid' },
+          { fieldId: 'informant.passport' },
+          { fieldId: 'informant.brn' },
+          { fieldId: 'informant.name' },
+          { fieldId: 'informant.dob' },
+          { fieldId: 'informant.age' },
+          { fieldId: 'informant.other.relation' },
+          { fieldId: 'informant.nationality' }
+        ]
       }
-    ],
-    label: {
-      defaultMessage: '',
-      description: 'Title for the data section',
-      id: 'event.birth.action.correction.form.section.verifyIdentity.data.label'
-    },
-    configuration: {
-      data: [
-        { fieldId: 'informant.idType' },
-        { fieldId: 'informant.nid' },
-        { fieldId: 'informant.passport' },
-        { fieldId: 'informant.brn' },
-        { fieldId: 'informant.name' },
-        { fieldId: 'informant.dob' },
-        { fieldId: 'informant.age' },
-        { fieldId: 'informant.other.relation' },
-        { fieldId: 'informant.nationality' }
-      ]
     }
-  }
-]
+  ]
+}

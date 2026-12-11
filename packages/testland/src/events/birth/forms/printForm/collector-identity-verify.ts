@@ -19,104 +19,110 @@ import {
   or
 } from '@opencrvs/toolkit/events'
 import { InformantType } from '../pages/informant'
+import { fatherNameFieldIds } from '../pages/father'
+import { BirthVersion } from '../../versions'
 
-export const printCertificateCollectorIdentityVerify: FieldConfig[] = [
-  {
-    id: 'collector.identity.verify.data.mother',
-    type: FieldType.DATA,
-    conditionals: [
-      {
-        type: ConditionalType.SHOW,
-        conditional: or(
-          field('collector.requesterId').isEqualTo(InformantType.MOTHER),
-          and(
-            field('collector.requesterId').isEqualTo('INFORMANT'),
-            field('informant.relation').isEqualTo(InformantType.MOTHER)
+export function printCertificateCollectorIdentityVerify(
+  version: BirthVersion
+): FieldConfig[] {
+  return [
+    {
+      id: 'collector.identity.verify.data.mother',
+      type: FieldType.DATA,
+      conditionals: [
+        {
+          type: ConditionalType.SHOW,
+          conditional: or(
+            field('collector.requesterId').isEqualTo(InformantType.MOTHER),
+            and(
+              field('collector.requesterId').isEqualTo('INFORMANT'),
+              field('informant.relation').isEqualTo(InformantType.MOTHER)
+            )
           )
-        )
+        }
+      ],
+      label: {
+        defaultMessage: 'Identity details',
+        description: 'Title for the data section',
+        id: 'event.birth.action.certificate.form.section.verifyIdentity.data.label'
+      },
+      configuration: {
+        data: [
+          { fieldId: 'mother.idType' },
+          { fieldId: 'mother.nid' },
+          { fieldId: 'mother.passport' },
+          { fieldId: 'mother.brn' },
+          { fieldId: 'mother.name' },
+          { fieldId: 'mother.dob' },
+          { fieldId: 'mother.age' },
+          { fieldId: 'mother.nationality' }
+        ]
       }
-    ],
-    label: {
-      defaultMessage: 'Identity details',
-      description: 'Title for the data section',
-      id: 'event.birth.action.certificate.form.section.verifyIdentity.data.label'
     },
-    configuration: {
-      data: [
-        { fieldId: 'mother.idType' },
-        { fieldId: 'mother.nid' },
-        { fieldId: 'mother.passport' },
-        { fieldId: 'mother.brn' },
-        { fieldId: 'mother.name' },
-        { fieldId: 'mother.dob' },
-        { fieldId: 'mother.age' },
-        { fieldId: 'mother.nationality' }
-      ]
-    }
-  },
-  {
-    id: 'collector.identity.verify.data.father',
-    type: FieldType.DATA,
-    conditionals: [
-      {
-        type: ConditionalType.SHOW,
-        conditional: or(
-          field('collector.requesterId').isEqualTo(InformantType.FATHER),
-          and(
-            field('collector.requesterId').isEqualTo('INFORMANT'),
-            field('informant.relation').isEqualTo(InformantType.FATHER)
+    {
+      id: 'collector.identity.verify.data.father',
+      type: FieldType.DATA,
+      conditionals: [
+        {
+          type: ConditionalType.SHOW,
+          conditional: or(
+            field('collector.requesterId').isEqualTo(InformantType.FATHER),
+            and(
+              field('collector.requesterId').isEqualTo('INFORMANT'),
+              field('informant.relation').isEqualTo(InformantType.FATHER)
+            )
           )
-        )
+        }
+      ],
+      label: {
+        defaultMessage: 'Identity details',
+        description: 'Title for the data section',
+        id: 'event.birth.action.certificate.form.section.verifyIdentity.data.label'
+      },
+      configuration: {
+        data: [
+          { fieldId: 'father.idType' },
+          { fieldId: 'father.nid' },
+          { fieldId: 'father.passport' },
+          { fieldId: 'father.brn' },
+          ...fatherNameFieldIds(version).map((fieldId) => ({ fieldId })),
+          { fieldId: 'father.dob' },
+          { fieldId: 'father.age' },
+          { fieldId: 'father.nationality' }
+        ]
       }
-    ],
-    label: {
-      defaultMessage: 'Identity details',
-      description: 'Title for the data section',
-      id: 'event.birth.action.certificate.form.section.verifyIdentity.data.label'
     },
-    configuration: {
-      data: [
-        { fieldId: 'father.idType' },
-        { fieldId: 'father.nid' },
-        { fieldId: 'father.passport' },
-        { fieldId: 'father.brn' },
-        { fieldId: 'father.name' },
-        { fieldId: 'father.dob' },
-        { fieldId: 'father.age' },
-        { fieldId: 'father.nationality' }
-      ]
-    }
-  },
-  {
-    id: 'collector.identity.verify.data.other',
-    type: FieldType.DATA,
-    conditionals: [
-      {
-        type: ConditionalType.SHOW,
-        conditional: and(
-          field('collector.requesterId').isEqualTo('INFORMANT'),
-          not(field('informant.relation').isEqualTo(InformantType.FATHER)),
-          not(field('informant.relation').isEqualTo(InformantType.MOTHER))
-        )
+    {
+      id: 'collector.identity.verify.data.other',
+      type: FieldType.DATA,
+      conditionals: [
+        {
+          type: ConditionalType.SHOW,
+          conditional: and(
+            field('collector.requesterId').isEqualTo('INFORMANT'),
+            not(field('informant.relation').isEqualTo(InformantType.FATHER)),
+            not(field('informant.relation').isEqualTo(InformantType.MOTHER))
+          )
+        }
+      ],
+      label: {
+        defaultMessage: 'Identity details',
+        description: 'Title for the data section',
+        id: 'event.birth.action.certificate.form.section.verifyIdentity.data.label'
+      },
+      configuration: {
+        data: [
+          { fieldId: 'informant.relation' },
+          { fieldId: 'informant.idType' },
+          { fieldId: 'informant.nid' },
+          { fieldId: 'informant.passport' },
+          { fieldId: 'informant.brn' },
+          { fieldId: 'informant.name' },
+          { fieldId: 'informant.dob' },
+          { fieldId: 'informant.age' },
+          { fieldId: 'informant.nationality' }
+        ]
       }
-    ],
-    label: {
-      defaultMessage: 'Identity details',
-      description: 'Title for the data section',
-      id: 'event.birth.action.certificate.form.section.verifyIdentity.data.label'
-    },
-    configuration: {
-      data: [
-        { fieldId: 'informant.relation' },
-        { fieldId: 'informant.idType' },
-        { fieldId: 'informant.nid' },
-        { fieldId: 'informant.passport' },
-        { fieldId: 'informant.brn' },
-        { fieldId: 'informant.name' },
-        { fieldId: 'informant.dob' },
-        { fieldId: 'informant.age' },
-        { fieldId: 'informant.nationality' }
-      ]
     }
-  }
-]
+  ]
+}
