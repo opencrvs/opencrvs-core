@@ -649,7 +649,10 @@ export async function createServer() {
   let runningLocationSync: Promise<void> | undefined
 
   function startLocationSync() {
-    runningLocationSync ??= syncLocations()
+    if (runningLocationSync) {
+      return
+    }
+    runningLocationSync = syncLocations()
       .finally(() => {
         runningLocationSync = undefined
       })
