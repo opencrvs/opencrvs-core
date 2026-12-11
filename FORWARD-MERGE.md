@@ -35,7 +35,7 @@ The workflow asks the authors of the original PRs to review. For a manual run, i
 A release line must stay ready to release, so that a security fix can ship at any time. The **QA approval** check (`.github/workflows/qa-approval.yml`) passes a PR into a `release/X.Y.x` line only when:
 
 - a member of the `qa` team approved it, and no QA member's latest review asks for changes, or
-- it has the `bypass QA` label. Use it for changes QA can't test: CI, tooling, docs, version bumps.
+- it has the `❌🧪 No QA testing required` label. Use it for changes QA can't test: CI, tooling, docs, version bumps.
 
 Forward-merge PRs pass without QA approval, because QA approved their changes on the older line. Review a conflict resolution with care: QA has not seen it.
 

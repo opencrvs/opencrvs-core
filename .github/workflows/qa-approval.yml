@@ -13,7 +13,7 @@
 #
 #   - a member of the opencrvs/qa team has approved it, and no QA member's
 #     latest review asks for changes
-#   - it has the "bypass QA" label, for technical changes QA can't test
+#   - it has the "❌🧪 No QA testing required" label, for technical changes QA can't test
 #     (CI, tooling, docs, version bumps)
 #   - it is a forward-merge PR (forward-merge/* from this repository): its
 #     commits were approved on the older line
@@ -62,7 +62,7 @@ jobs:
           ORG: ${{ github.repository_owner }}
           PR: ${{ github.event.pull_request.number }}
           QA_TEAM: qa
-          BYPASS_LABEL: bypass QA
+          BYPASS_LABEL: '❌🧪 No QA testing required'
         run: |
           set -euo pipefail
 
