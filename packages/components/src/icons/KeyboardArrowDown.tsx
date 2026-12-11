@@ -9,12 +9,12 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import * as React from 'react'
-import { colors } from '../tokens'
+import { colors, IColor } from '../tokens'
 
 export const KeyboardArrowDown = ({
   pathStroke,
   ...otherProps
-}: React.HTMLAttributes<SVGElement> & { pathStroke?: keyof typeof colors }) => {
+}: React.HTMLAttributes<SVGElement> & { pathStroke?: IColor }) => {
   return (
     <svg width={24} height={24} fill="none" {...otherProps}>
       <path
