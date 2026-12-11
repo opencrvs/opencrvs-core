@@ -78,9 +78,18 @@ test.describe("Birth form version 'v2'", () => {
       )
     })
 
-    await test.step('Father page has no marital status', async () => {
+    await test.step('Father page has no marital status and validates the date of birth', async () => {
       await goToSection(page, 'father')
       await expect(page.locator('#father____maritalStatus')).toHaveCount(0)
+
+      // 1 day after the child's date of birth
+      await page.locator('#father____dob-dd').fill('11')
+      await page.locator('#father____dob-mm').fill('01')
+      await page.locator('#father____dob-yyyy').fill('2026')
+      await page.locator('#father____dob-yyyy').blur()
+      await expect(page.locator('#father____dob_error')).toHaveText(
+        "Birth date must be before child's birth date"
+      )
     })
 
     await test.step('Review page asks for the signature of the informant', async () => {

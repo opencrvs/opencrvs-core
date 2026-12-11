@@ -34,7 +34,10 @@ import {
   Declaration
 } from '@e2e/support/test-data/birth-declaration'
 import { openRecordByTitle } from '@e2e/support/print-certificate/birth/helpers'
-import { validateViaApi } from '@e2e/support/test-data/api-actions'
+import {
+  customActionViaApi,
+  validateViaApi
+} from '@e2e/support/test-data/api-actions'
 
 test('Basic Archival flow', async ({ page }) => {
   let declaration: Declaration
@@ -115,7 +118,9 @@ test('Basic Archival flow', async ({ page }) => {
   })
 })
 
-test('Archival of declaration pending validation', async ({ page }) => {
+test('Archival of escalated declaration pending validation', async ({
+  page
+}) => {
   let declaration: Declaration
   let eventId: string
 
@@ -133,14 +138,42 @@ test('Archival of declaration pending validation', async ({ page }) => {
     )
   })
 
-  await test.step('Confirm the declaration is in "Pending registration" -workqueue', async () => {
+  await test.step('Escalate the declaration to the provincial registrar via API as Registrar', async () => {
+    await customActionViaApi({
+      token: await getToken(CREDENTIALS.REGISTRAR),
+      eventId,
+      customActionType: 'ESCALATE',
+      annotation: {
+        'escalate-to': 'PROVINCIAL_REGISTRAR',
+        reason: 'Escalating this declaration for provincial guidance.'
+      }
+    })
+  })
+
+  await test.step('Confirm the declaration is in "Pending feedback" -workqueue of the provincial registrar', async () => {
+    await login(page, CREDENTIALS.PROVINCIAL_REGISTRAR)
+
+    await assertRecordInWorkqueue({
+      page,
+      name: formatV2ChildName(declaration),
+      workqueues: [{ title: 'Pending feedback', exists: true }]
+    })
+  })
+
+  await test.step('Confirm the declaration is in "Escalated" and "Pending registration" -workqueues', async () => {
     await login(page, CREDENTIALS.REGISTRAR)
+
+    await assertRecordInWorkqueue({
+      page,
+      name: formatV2ChildName(declaration),
+      workqueues: [{ title: 'Escalated', exists: true }]
+    })
 
     await page.getByText('Pending registration').click()
     await openRecordByTitle(page, formatV2ChildName(declaration))
 
     await expect(page.getByTestId('status-value')).toHaveText('Declared')
-    await expect(page.getByTestId('flags-value')).toHaveText('Validated')
+    await expect(page.getByTestId('flags-value')).toContainText('Validated')
   })
 
   await test.step('Archive the declaration', async () => {
@@ -154,6 +187,12 @@ test('Archival of declaration pending validation', async ({ page }) => {
     await expect(
       page.getByRole('button', { name: formatV2ChildName(declaration) })
     ).not.toBeVisible()
+
+    await assertRecordInWorkqueue({
+      page,
+      name: formatV2ChildName(declaration),
+      workqueues: [{ title: 'Escalated', exists: false }]
+    })
   })
 
   await test.step('Archived declaration can be found via search', async () => {
@@ -162,6 +201,16 @@ test('Archival of declaration pending validation', async ({ page }) => {
     await expect(
       page.getByRole('button', { name: formatV2ChildName(declaration) })
     ).not.toBeVisible()
+  })
+
+  await test.step('Archived declaration is not in "Pending feedback" -workqueue of the provincial registrar', async () => {
+    await login(page, CREDENTIALS.PROVINCIAL_REGISTRAR, true)
+
+    await assertRecordInWorkqueue({
+      page,
+      name: formatV2ChildName(declaration),
+      workqueues: [{ title: 'Pending feedback', exists: false }]
+    })
   })
 })
 

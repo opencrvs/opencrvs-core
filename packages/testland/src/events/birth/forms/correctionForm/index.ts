@@ -144,7 +144,7 @@ export function birthCorrectionForm(version: BirthVersion) {
                 not(field('requester.type').isEqualTo('ANOTHER_AGENT')),
                 not(field('requester.type').isEqualTo('ME'))
               ),
-              fields: correctionRequesterIdentityVerify(version),
+              fields: correctionRequesterIdentityVerify,
               actions: {
                 verify: {
                   label: {

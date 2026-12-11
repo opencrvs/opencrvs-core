@@ -19,12 +19,8 @@ import {
   or
 } from '@opencrvs/toolkit/events'
 import { InformantType } from '../pages/informant'
-import { fatherNameFieldIds } from '../pages/father'
-import { BirthVersion } from '../../versions'
 
-export const correctionRequesterIdentityVerify = (
-  version: BirthVersion
-): FieldConfig[] => [
+export const correctionRequesterIdentityVerify: FieldConfig[] = [
   {
     id: 'requester.identity.verify.data',
     type: FieldType.DATA,
@@ -102,7 +98,7 @@ export const correctionRequesterIdentityVerify = (
         { fieldId: 'father.nid' },
         { fieldId: 'father.passport' },
         { fieldId: 'father.brn' },
-        ...fatherNameFieldIds(version).map((fieldId) => ({ fieldId })),
+        { fieldId: 'father.name' },
         { fieldId: 'father.dob' },
         { fieldId: 'father.age' },
         { fieldId: 'father.nationality' }
