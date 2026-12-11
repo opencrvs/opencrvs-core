@@ -20,6 +20,15 @@ const PLAYWRIGHT = path.join(__dirname, '../node_modules/@playwright/test')
 
 const FLAKY_TITLE = 'passes on the second attempt'
 
+/**
+ * Two tests start a real Playwright process. Playwright compiles the reporter
+ * and runs a test two times. On a slow CI runner, this can take more than the
+ * 5 seconds that vitest gives a test by default.
+ */
+const TEST_TIMEOUT_MS = 60_000
+/** Stops a child process that hangs, so that the test fails with a clear error. */
+const CHILD_TIMEOUT_MS = 30_000
+
 const FAILED_TEST = {
   file: 'packages/testland/e2e/testcases/team/user-office-change.spec.ts',
   line: 191,
@@ -89,9 +98,14 @@ function runFlakyTest() {
       '--retries=1',
       '--workers=1'
     ],
-    { cwd: runDir, env: childEnv(), encoding: 'utf8' }
+    {
+      cwd: runDir,
+      env: childEnv(),
+      encoding: 'utf8',
+      timeout: CHILD_TIMEOUT_MS
+    }
   )
-  expect(result.status, result.stderr).toBe(0)
+  expect(result.status, result.error?.message ?? result.stderr).toBe(0)
   return JSON.parse(
     fs.readFileSync(path.join(runDir, 'retries', 'retries.json'), 'utf8')
   )
@@ -115,7 +129,8 @@ function summarise() {
     [SUMMARISER, path.join(workDir, 'artifacts')],
     {
       env: childEnv({ GITHUB_STEP_SUMMARY: summaryFile }),
-      encoding: 'utf8'
+      encoding: 'utf8',
+      timeout: CHILD_TIMEOUT_MS
     }
   )
   const summary = fs.existsSync(summaryFile)
@@ -124,7 +139,7 @@ function summarise() {
   return { status: result.status, stderr: result.stderr, summary }
 }
 
-describe('retries.json', () => {
+describe('retries.json', { timeout: TEST_TIMEOUT_MS }, () => {
   it('records only the retried tests, in schema version 1', () => {
     const retries = runFlakyTest()
 
