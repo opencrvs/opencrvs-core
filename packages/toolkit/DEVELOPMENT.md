@@ -30,7 +30,6 @@ For the upgrade codemods, see [src/migrations/README.md](./src/migrations/README
 Use [`pnpm link`](https://pnpm.io/cli/link) to test a local build of the toolkit in a country config.
 
 ```
-# tsconfig.json references commons. When `tsc --build` runs, it builds both.
 > pnpm build:all
 # Link the dist directory. If you link the package root, you can have problems with the types.
 > cd <your-countryconfig>
@@ -62,14 +61,5 @@ npm shows `README.md` on the package page. Use only absolute URLs in `README.md`
 
 - All dependencies of the functions and modules that the toolkit uses from `packages/commons` **must** also be in the `package.json` of the toolkit. If they are not, users who install the package get errors.
 - The package is published. Users must be able to use it without knowledge of the rest of the monorepo.
-- The package exposes each entry point in the `exports` map of `package.json`. For each entry point, `build.sh` bundles the JavaScript and copies the `.d.ts` files from `packages/commons`. Other parts of commons are not exposed.
-- If an exposed directory has subdirectories, the types of the subdirectories are not exposed by default. The compiled JavaScript is available through `esbuild`. See `build.sh` for how to expose subdirectories:
-
-```sh
-# Build common events
-npx esbuild src/events/index.ts --bundle --format=cjs --outdir=./dist/events --allow-overwrite --packages=external
-mkdir -p ./dist/commons/events
-cp -r ../commons/build/dist/common/events/*.d.ts ./dist/commons/events
-mkdir -p ./dist/commons/events/state # <-- create the subdirectory
-cp -r ../commons/build/dist/common/events/state/*.d.ts ./dist/commons/events/state # <-- copy the types over
-```
+- Each subpath in `exports` has one entry module under `src/`, at the same path as its `dist/` file. `rolldown.config.mjs` bundles its JavaScript and emits its declarations from source. It inlines what it uses from `packages/commons` and `packages/events`.
+- Every package that the declarations import must be a dependency of the toolkit. If it is not, the declaration build fails.
