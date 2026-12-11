@@ -8,6 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+/* eslint-disable max-lines */
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
@@ -336,12 +337,16 @@ export const TimeFieldEdgeCases: Story = {
 
 function EmptyTimeFieldForm({
   args,
-  use12HourFormat
+  use12HourFormat,
+  initialValue
 }: {
   args: FormFieldGeneratorPropsWithoutRef
   use12HourFormat: boolean
+  initialValue?: string
 }) {
-  const [formData, setFormData] = React.useState<FormData>({})
+  const [formData, setFormData] = React.useState<FormData>(
+    initialValue ? { 'storybook.time': initialValue } : {}
+  )
 
   return (
     <Container>
@@ -487,6 +492,114 @@ export const TimeInput12HourZeroHourOnBlur: Story = {
   },
   render: function Component(args) {
     return <EmptyTimeFieldForm args={args} use12HourFormat={true} />
+  }
+}
+
+async function expectPrefilledTime(
+  canvas: ReturnType<typeof within>,
+  hourInput: HTMLInputElement,
+  minuteInput: HTMLInputElement,
+  expectedHour: string
+) {
+  await expect(hourInput.value).toBe(expectedHour)
+  await expect(minuteInput.value).toBe('30')
+  await expect(await canvas.findByTestId('time-output-empty')).toHaveTextContent(
+    'Output: 14:30'
+  )
+  await expect(canvas.queryByText('Required')).not.toBeInTheDocument()
+}
+
+export const TimeInput12HourClearPrefilledTime: Story = {
+  decorators: [IntlDecorator(messages12Hour)],
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    layout: 'centered'
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const hourInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-hh-twelve'
+    )
+    const minuteInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-mm-twelve'
+    )
+
+    await step('The prefilled time stays when the field loads', async () => {
+      await expectPrefilledTime(canvas, hourInput, minuteInput, '02')
+    })
+
+    await step('Clear the hour box and leave it', async () => {
+      await userEvent.clear(hourInput)
+      await userEvent.click(await canvas.findByText('Time input (12-hour)'))
+    })
+
+    await step(
+      'The old time is not kept and the required error shows',
+      async () => {
+        await expect(hourInput.value).toBe('')
+        await expect(minuteInput.value).toBe('30')
+        await expect(
+          await canvas.findByTestId('time-output-empty')
+        ).toHaveTextContent('Output: No value')
+        await expect(await canvas.findByText('Required')).toBeInTheDocument()
+      }
+    )
+  },
+  render: function Component(args) {
+    return (
+      <EmptyTimeFieldForm
+        args={args}
+        initialValue="14:30"
+        use12HourFormat={true}
+      />
+    )
+  }
+}
+
+export const TimeInput24HourClearPrefilledTime: Story = {
+  decorators: [IntlDecorator(messages24Hour)],
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    layout: 'centered'
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const hourInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-hh-twentyfour'
+    )
+    const minuteInput = await canvas.findByTestId<HTMLInputElement>(
+      'storybook____time-mm-twentyfour'
+    )
+
+    await step('The prefilled time stays when the field loads', async () => {
+      await expectPrefilledTime(canvas, hourInput, minuteInput, '14')
+    })
+
+    await step('Clear the hour box and leave it', async () => {
+      await userEvent.clear(hourInput)
+      await userEvent.click(await canvas.findByText('Time input (24-hour)'))
+    })
+
+    await step(
+      'The old time is not kept and the required error shows',
+      async () => {
+        await expect(hourInput.value).toBe('')
+        await expect(minuteInput.value).toBe('30')
+        await expect(
+          await canvas.findByTestId('time-output-empty')
+        ).toHaveTextContent('Output: No value')
+        await expect(await canvas.findByText('Required')).toBeInTheDocument()
+      }
+    )
+  },
+  render: function Component(args) {
+    return (
+      <EmptyTimeFieldForm
+        args={args}
+        initialValue="14:30"
+        use12HourFormat={false}
+      />
+    )
   }
 }
 
