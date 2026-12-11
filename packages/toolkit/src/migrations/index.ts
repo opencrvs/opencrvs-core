@@ -22,6 +22,7 @@ import { main as requireCoreSignature } from './require-core-signature'
 import { main as removeReindexScope } from './remove-reindex-scope'
 import { main as upgradeTilt } from './upgrade-tilt'
 import { main as addConfigVersionId } from './add-config-version-id'
+import { main as addMosipEventId } from './add-mosip-event-id'
 import { main as markIntegrationCreation } from './mark-integration-creation'
 import {
   main as formatChangedFiles,
@@ -57,6 +58,7 @@ export async function runUpgrade(toolkitVersion: string) {
     await addTranslations(`${major}.${minor}`)
     await replaceIncompleteFlag()
     await addConfigVersionId()
+    await addMosipEventId()
     // Before requireCoreSignature, which points its TODO comments at the token
     // helper that this step adds
     await addCountryConfigClient()
