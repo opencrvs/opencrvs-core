@@ -19,8 +19,12 @@ import {
   or
 } from '@opencrvs/toolkit/events'
 import { InformantType } from '../pages/informant'
+import { fatherNameFieldIds } from '../pages/father'
+import { BirthVersion } from '../../versions'
 
-export const printCertificateCollectorIdentityVerify: FieldConfig[] = [
+export const printCertificateCollectorIdentityVerify = (
+  version: BirthVersion
+): FieldConfig[] => [
   {
     id: 'collector.identity.verify.data.mother',
     type: FieldType.DATA,
@@ -80,7 +84,7 @@ export const printCertificateCollectorIdentityVerify: FieldConfig[] = [
         { fieldId: 'father.nid' },
         { fieldId: 'father.passport' },
         { fieldId: 'father.brn' },
-        { fieldId: 'father.name' },
+        ...fatherNameFieldIds(version).map((fieldId) => ({ fieldId })),
         { fieldId: 'father.dob' },
         { fieldId: 'father.age' },
         { fieldId: 'father.nationality' }

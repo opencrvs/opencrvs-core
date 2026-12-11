@@ -50,6 +50,19 @@ export const requireFatherDetails = or(
   field('informant.relation').isEqualTo(InformantType.FATHER)
 )
 
+/** @returns the ids of the fields that keep the father's name in `version`. */
+export function fatherNameFieldIds(version: BirthVersion) {
+  return version === BirthVersion.INITIAL
+    ? ['father.firstname', 'father.surname']
+    : ['father.name']
+}
+
+/** True when the declaration has the father's name, in any version. */
+export const hasFatherName = or(
+  not(field('father.name').isFalsy()),
+  not(field('father.firstname').isFalsy())
+)
+
 export function fatherPage(version: BirthVersion) {
   return defineFormPage({
     id: 'father',
