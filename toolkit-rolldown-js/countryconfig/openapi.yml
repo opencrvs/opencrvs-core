@@ -2362,8 +2362,11 @@ components:
             properties:
               id:
                 type: string
+                maxLength: 64
+                pattern: ^[a-z0-9_]+$
                 description: Identifier of the version, unique within the event (e.g.
-                  "birth-v2").
+                  "birth_v2"). It can contain only lower-case letters (a-z),
+                  digits (0-9) and underscores (_), and at most 64 characters.
               label:
                 description: Name of the version, which the UI shows wherever it names the
                   version. For example, "{event.configVersionLabel}" in the
@@ -2914,7 +2917,6 @@ components:
                                   - record.action.accept
                                   - record.action.reject
                                   - bypassratelimit
-                                  - record.reindex
                                   - user.data-seeding
                                   - integration.create
                                   - integration.audit.read
@@ -3244,7 +3246,6 @@ components:
                                   - record.action.accept
                                   - record.action.reject
                                   - bypassratelimit
-                                  - record.reindex
                                   - user.data-seeding
                                   - integration.create
                                   - integration.audit.read
@@ -4013,7 +4014,6 @@ components:
                                 - record.action.accept
                                 - record.action.reject
                                 - bypassratelimit
-                                - record.reindex
                                 - user.data-seeding
                                 - integration.create
                                 - integration.audit.read
@@ -4294,7 +4294,6 @@ components:
                                 - record.action.accept
                                 - record.action.reject
                                 - bypassratelimit
-                                - record.reindex
                                 - user.data-seeding
                                 - integration.create
                                 - integration.audit.read
@@ -4920,7 +4919,6 @@ components:
                             - record.action.accept
                             - record.action.reject
                             - bypassratelimit
-                            - record.reindex
                             - user.data-seeding
                             - integration.create
                             - integration.audit.read
@@ -10036,7 +10034,6 @@ components:
                             - record.action.accept
                             - record.action.reject
                             - bypassratelimit
-                            - record.reindex
                             - user.data-seeding
                             - integration.create
                             - integration.audit.read
@@ -10525,7 +10522,6 @@ components:
                             - record.action.accept
                             - record.action.reject
                             - bypassratelimit
-                            - record.reindex
                             - user.data-seeding
                             - integration.create
                             - integration.audit.read
@@ -15139,7 +15135,12 @@ components:
                   default: 1
                   type: number
                 matchAgainst:
-                  type: string
+                  anyOf:
+                    - type: string
+                    - minItems: 1
+                      type: array
+                      items:
+                        type: string
               required:
                 - fuzziness
                 - boost
@@ -15167,7 +15168,12 @@ components:
                 value:
                   type: string
                 matchAgainst:
-                  type: string
+                  anyOf:
+                    - type: string
+                    - minItems: 1
+                      type: array
+                      items:
+                        type: string
               required:
                 - boost
               additionalProperties: false
@@ -15194,7 +15200,12 @@ components:
                   default: 1
                   type: number
                 matchAgainst:
-                  type: string
+                  anyOf:
+                    - type: string
+                    - minItems: 1
+                      type: array
+                      items:
+                        type: string
               required:
                 - days
                 - boost
