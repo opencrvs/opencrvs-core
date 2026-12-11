@@ -53,4 +53,6 @@ Each shard uploads a `playwright-report-*` artifact, kept for 30 days. It holds 
 
 You are now able to debug the failed test case as it would have happened on your local environment
 
+`playwright.config.ts` sets `trace: 'on-first-retry'`. Thus, for a flaky test, the trace in the report is from the retry, not from the failed first attempt. The error and the source lines of the failed attempt are in the `data/*.md` error-context file of the report.
+
 ![alt text](e2e-debug-steps.png 'E2E debug steps')
