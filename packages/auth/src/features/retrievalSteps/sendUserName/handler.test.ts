@@ -14,6 +14,7 @@ import {
   storeRetrievalStepInformation,
   getRetrievalStepInformation,
   RetrievalSteps,
+  setLatestRecoveryLink,
   type IRetrievalStepInformation
 } from '@auth/features/retrievalSteps/verifyUser/service'
 import { recordAnonymousUserAuditEvent } from '@auth/features/authenticate/service'
@@ -56,7 +57,8 @@ const retrievalRecord: Omit<IRetrievalStepInformation, 'status'> = {
   mobile: '123123123',
   securityQuestionKey: 'TEST_SECURITY_QUESTION_KEY',
   scope: [],
-  retrieveFlow: 'username'
+  retrieveFlow: 'username',
+  linkId: 'TEST_LINK'
 }
 
 describe('username reminder', () => {
@@ -67,6 +69,7 @@ describe('username reminder', () => {
     fetch.resetMocks()
     fetch.mockResponse('OK')
     jest.clearAllMocks()
+    await setLatestRecoveryLink('123', 'TEST_LINK')
     storeRetrievalStepInformation(
       VERIFIED_NONCE,
       RetrievalSteps.SECURITY_Q_VERIFIED,
