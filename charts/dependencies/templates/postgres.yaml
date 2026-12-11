@@ -1,6 +1,8 @@
 {{ if .Values.postgres.enabled }}
+{{- $mode := ternary "backup" "restore" (eq (include "postgres.backup_enabled" .) "true") }}
+{{- $global := index .Values $mode }}
+{{- $local := index .Values.postgres $mode }}
 {{- $storageType := default .Values.storage_type .Values.postgres.storage_type | default "pvc" }}
-
 {{- if eq $storageType "pvc" }}
 ---
 apiVersion: v1
@@ -73,7 +75,7 @@ spec:
               - key: {{ $k }}
                 operator: In
                 values:
-                - {{ $v }}
+                - {{ $v | quote }}
             {{- end }}
     {{- end }}
       containers: 
@@ -114,11 +116,7 @@ spec:
             - name: PGBACKREST_CONFIG
               value: /etc/pgbackrest/pgbackrest.conf
             - name: PGBACKREST_REPO1_PATH
-          {{- if (eq (include "postgres.backup_enabled" .) "true") }}
-              value: "{{ default .Values.postgres.backup.server_dir .Values.backup.backup_server_dir }}/postgres"
-          {{- else }}
-              value: "{{ default .Values.postgres.restore.server_dir .Values.restore.backup_server_dir }}/postgres"
-          {{- end }}
+              value: "{{ default $global.backup_server_dir $local.server_dir }}/postgres"
             - name: PGBACKREST_REPO1_RETENTION_FULL
               value: "1"
             - name: PGBACKREST_REPO1_RETENTION_DIFF
@@ -128,10 +126,10 @@ spec:
             - name: PGBACKREST_REPO1_HOST_USER
               valueFrom:
                 secretKeyRef:
-                  name: {{ default .Values.postgres.backup.server_secret .Values.backup.backup_server_secret }}
+                  name: {{ default $global.backup_server_secret $local.server_secret }}
                   key: user
             - name: PGBACKREST_REPO1_HOST
-              value: {{ default .Values.backup.host .Values.postgres.backup.host }}
+              value: {{ default $global.host $local.host }}
             - name: PGBACKREST_REPO1_TYPE
               value: posix
             - name: PGBACKREST_REPO1_CIPHER_TYPE
@@ -139,11 +137,7 @@ spec:
             - name: PGBACKREST_REPO1_CIPHER_PASS
               valueFrom:
                 secretKeyRef:
-                {{- if (eq (include "postgres.backup_enabled" .) "true") }}
-                  name: {{ default .Values.postgres.backup.encryption_secret .Values.backup.backup_encryption_secret }}
-                {{- else }}
-                  name: {{ default .Values.postgres.restore.encryption_secret .Values.restore.backup_encryption_secret }}
-                {{- end }}
+                  name: {{ default $global.backup_encryption_secret $local.encryption_secret }}
                   key: backup_encryption_key
           {{- end }}
           {{- include "render-env-vars" (dict "service_name" "postgres" "Values" .Values) }}
@@ -199,11 +193,7 @@ spec:
             name: postgres-pgbackrest-config
         - name: pgbackrest-ssh
           secret:
-          {{- if (eq (include "postgres.backup_enabled" .) "true") }}
-            secretName: {{ default .Values.postgres.backup.server_secret .Values.backup.backup_server_secret }}
-          {{- else }}
-            secretName: {{ default .Values.postgres.restore.server_secret .Values.restore.backup_server_secret }}
-          {{- end }}
+            secretName: {{ default $global.backup_server_secret $local.server_secret }}
             defaultMode: 0400
             items:
               - key: ssh_key
