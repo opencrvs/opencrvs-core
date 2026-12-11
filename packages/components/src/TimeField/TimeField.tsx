@@ -144,6 +144,17 @@ function TimeInput12(props: ITimeFieldProps) {
   const hh = React.useRef<HTMLInputElement>(null)
   const mm = React.useRef<HTMLInputElement>(null)
 
+  // Only user edits send a value, so a prefilled time stays when the field loads.
+  // An incomplete time sends an empty value, so the form never keeps an old time.
+  function update(next: TimeAs12Hours) {
+    setState(next)
+    onChange(
+      isValidHours(next.hh, true) && isValidMinutes(next.mm)
+        ? get24HourNormalisedFormat(next)
+        : ''
+    )
+  }
+
   function change(event: React.ChangeEvent<HTMLInputElement>) {
     const val = event.target.value
     if (event.target.id.includes('hh')) {
@@ -151,10 +162,10 @@ function TimeInput12(props: ITimeFieldProps) {
       if (val.length === 2 && mm?.current !== null) {
         mm.current.focus()
       }
-      setState((state) => ({ ...state, hh: val }))
+      update({ ...state, hh: val })
     } else if (event.target.id.includes('mm')) {
       if (Number(val) < 0 || Number(val) > 59 || val.length > 2) return
-      setState((state) => ({ ...state, mm: val }))
+      update({ ...state, mm: val })
     }
   }
 
@@ -167,15 +178,9 @@ function TimeInput12(props: ITimeFieldProps) {
         return
       }
 
-      setState((state) => ({ ...state, [part]: val.padStart(2, '0') }))
+      update({ ...state, [part]: val.padStart(2, '0') })
     }
   }
-
-  React.useEffect(() => {
-    if (isValidHours(state.hh, true) && isValidMinutes(state.mm)) {
-      onChange(get24HourNormalisedFormat(state))
-    }
-  }, [state, onChange])
 
   return (
     <Container id={id}>
@@ -238,7 +243,7 @@ function TimeInput12(props: ITimeFieldProps) {
         ]}
         value={state.amPm}
         onChange={(value: string) =>
-          setState({
+          update({
             ...state,
             amPm: value as 'AM' | 'PM'
           })
@@ -291,6 +296,17 @@ function TimeInput24(props: ITimeFieldProps) {
   const hh = React.useRef<HTMLInputElement>(null)
   const mm = React.useRef<HTMLInputElement>(null)
 
+  // Only user edits send a value, so a prefilled time stays when the field loads.
+  // An incomplete time sends an empty value, so the form never keeps an old time.
+  function update(next: TimeAs24Hours) {
+    setState(next)
+    onChange(
+      isValidHours(next.hh, false) && isValidMinutes(next.mm)
+        ? stringify24HourTime(next)
+        : ''
+    )
+  }
+
   function change(event: React.ChangeEvent<HTMLInputElement>) {
     const val = event.target.value
     if (event.target.id.includes('hh')) {
@@ -298,10 +314,10 @@ function TimeInput24(props: ITimeFieldProps) {
       if (val.length === 2 && mm?.current !== null) {
         mm.current.focus()
       }
-      setState((state) => ({ ...state, hh: val }))
+      update({ ...state, hh: val })
     } else if (event.target.id.includes('mm')) {
       if (Number(val) < 0 || Number(val) > 59 || val.length > 2) return
-      setState((state) => ({ ...state, mm: val }))
+      update({ ...state, mm: val })
     }
   }
 
@@ -313,15 +329,9 @@ function TimeInput24(props: ITimeFieldProps) {
         return
       }
 
-      setState((state) => ({ ...state, [part]: val.padStart(2, '0') }))
+      update({ ...state, [part]: val.padStart(2, '0') })
     }
   }
-
-  React.useEffect(() => {
-    if (isValidHours(state.hh, false) && isValidMinutes(state.mm)) {
-      onChange(stringify24HourTime(state))
-    }
-  }, [state, onChange])
 
   return (
     <Container id={id}>
