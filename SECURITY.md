@@ -4,9 +4,7 @@
 
 The OpenCRVS team takes the security of our software and deployments seriously. We welcome reports from security researchers, implementers, and members of the community who believe they have identified a security issue.
 
-If you believe you have found a security vulnerability in OpenCRVS, please report it privately by emailing:
-
-team@opencrvs.org
+If you believe you have found a security vulnerability in OpenCRVS, please report it privately with the [Report a vulnerability](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately) - feature.
 
 Please include:
 

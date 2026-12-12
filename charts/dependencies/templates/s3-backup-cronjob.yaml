@@ -1,4 +1,6 @@
 {{ if and .Values.rustfs.enabled (eq (include "rustfs.backup_enabled" .) "true") }}
+{{- $global := .Values.backup }}
+{{- $local := .Values.rustfs.backup }}
 {{- if eq .Values.rustfs.backup.type "dump" }}
 ---
 apiVersion: batch/v1
@@ -37,12 +39,12 @@ spec:
                 - name: S3_ADMIN_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: s3-opencrvs-users
+                      name: {{ .Values.rustfs.admin_user_secret_name }}
                       key: S3_ADMIN_ACCESS_KEY
                 - name: S3_ADMIN_SECRET_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: s3-opencrvs-users
+                      name: {{ .Values.rustfs.admin_user_secret_name }}
                       key: S3_ADMIN_SECRET_KEY
                 - name: S3_ENDPOINT
                   value: http://rustfs:{{ .Values.rustfs.port }}
@@ -54,10 +56,10 @@ spec:
                 - name: BACKUP_USER
                   valueFrom:
                     secretKeyRef:
-                      name: {{ .Values.backup.backup_server_secret }}
+                      name: {{ default $global.backup_server_secret $local.server_secret }}
                       key: user
                 - name: BACKUP_HOST
-                  value: {{ default .Values.backup.host .Values.rustfs.backup.host }}
+                  value: {{ default $global.host $local.host }}
                 - name: BACKUP_REMOTE_DIR
                   value: "{{ .Values.rustfs.backup_server_dir | default .Values.backup.backup_server_dir }}"
               {{- include "render-env-vars" (dict "service_name" "backup" "Values" .Values) | nindent 4 }}
@@ -69,12 +71,7 @@ spec:
                   name: s3-scripts
           volumes:
             - name: backup-ssh-key
-              secret:
-                secretName: {{ .Values.backup.backup_server_secret }}
-                defaultMode: 0400
-                items:
-                  - key: ssh_key
-                    path: ssh_key
+              {{- include "render-backup-ssh-credentials-volume" (dict "service_name" "rustfs" "mode" "backup" "Values" .Values) | nindent 14 }}
             - name: s3-scripts
               configMap:
                 name: s3-scripts
@@ -95,7 +92,7 @@ metadata:
     job-type: backup
 spec:
   {{ if .Values.backup.cronjob }}
-  schedule: {{ default .Values.backup.schedule .Values.rustfs.backup.schedule }}
+  schedule: {{ default $global.schedule $local.schedule }}
   {{- if .Values.timezone }}
   timeZone: {{ .Values.timezone }}
   {{- end }}
@@ -118,7 +115,8 @@ spec:
                 - -c
                 - |
                   kubectl exec rustfs-0 -c rsync -- \
-                    /bin/sh -c "rsync -avz --exclude='.minio.sys/config/iam/' --exclude='.rustfs.sys/config/iam/' -e 'ssh -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no' /data/ \$BACKUP_USER@\$BACKUP_HOST:\$BACKUP_REMOTE_DIR/{{ include "rustfs.backup_dir" . }}"
+                    /bin/sh -c "[ -s /ssh/known_hosts ] || { echo '[ERROR] SSH host keys of the backup server not found: /ssh/known_hosts is missing or empty' >&2; exit 1; }
+                    rsync -avz --exclude='.minio.sys/config/iam/' --exclude='.rustfs.sys/config/iam/' -e 'ssh -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=yes' /data/ \$BACKUP_USER@\$BACKUP_HOST:\$BACKUP_REMOTE_DIR/{{ include "rustfs.backup_dir" . }}"
           restartPolicy: OnFailure
 {{- end }}
 {{- end }}

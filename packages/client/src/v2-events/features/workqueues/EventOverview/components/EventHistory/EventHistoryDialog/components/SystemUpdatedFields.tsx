@@ -17,7 +17,7 @@ import {
   getCurrentEventState,
   getDeclarationFields,
   isFieldDisplayedOnReview,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { ColumnContentAlignment, Table, Text } from '@opencrvs/components'
 import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
@@ -54,11 +54,11 @@ const Label = styled.label`
 export function SystemUpdatedFields({
   declaration,
   fullEvent,
-  validatorContext
+  conditionalContext
 }: {
   declaration: ActionUpdate
   fullEvent: EventDocument
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
   const { eventConfiguration } = useEventConfigurationForRecord(fullEvent)
@@ -75,8 +75,8 @@ export function SystemUpdatedFields({
     if (
       isFieldDisplayedOnReview(
         field,
-        currentState.declaration,
-        validatorContext
+        { declaration: currentState.declaration },
+        conditionalContext
       )
     ) {
       return []

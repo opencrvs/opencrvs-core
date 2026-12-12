@@ -241,12 +241,7 @@ spec:
       {{- end }}
       {{- if $use_rsync }}
         - name: backup-ssh-key
-          secret:
-            secretName: {{ default $global.backup_server_secret $local.server_secret }}
-            defaultMode: 0400
-            items:
-              - key: ssh_key
-                path: ssh_key
+          {{- include "render-backup-ssh-credentials-volume" (dict "service_name" "rustfs" "mode" $mode "Values" .Values) | nindent 10 }}
       {{- end }}
 
 {{ include "network-policy-rules" (dict "service_name" "rustfs"  "Values" .Values) }}

@@ -1,4 +1,3 @@
-/* eslint-disable max-lines */
 /*
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -14,7 +13,6 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import { http, HttpResponse } from 'msw'
 import React from 'react'
-import superjson from 'superjson'
 import { expect, within } from 'storybook/test'
 import {
   ActionDocument,
@@ -48,8 +46,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const refData = testDataGenerator()
@@ -460,9 +457,6 @@ function handlersFor(event: EventDocument) {
       // Resolve the on-demand download's user + file precaching (see
       // PRESIGNED_FILE_URL) so it never hangs waiting on the network.
       tRPCMsw.user.list.query(() => [refData.user.localRegistrar().summary]),
-      tRPCMsw.event.file.getPresignedUrl.query(() => ({
-        presignedURL: PRESIGNED_FILE_URL
-      })),
       http.get(PRESIGNED_FILE_URL, () =>
         HttpResponse.arrayBuffer(ONE_PX_PNG.buffer, {
           headers: { 'Content-Type': 'image/png' }

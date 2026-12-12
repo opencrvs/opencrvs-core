@@ -8,6 +8,7 @@ Prefer the existing docs for key concepts instead of re-deriving:
 
 - **`ACTIONS.md`** — actions performed on an event record (core vs custom actions, event statuses, flag configurations, and action conditionals).
 - **`ADMINISTRATIVE-HIERARCHY.md`** — administrative areas (jurisdictional hierarchy) vs locations (offices/health facilities)
+- **`FORWARD-MERGE.md`** — how changes move from older release lines to newer lines and `develop`, and how to handle security fixes
 
 ## Running tasks
 
@@ -36,6 +37,14 @@ Write everything a person reads (chat replies, PRs, issues, commits, code commen
 
 `docs/coding-standards/README.md`: read it before you write or review code. It names the area page for each type of change: services, countries, database, tests, client, infrastructure.
 
+## Pull requests
+After you open a PR or push to a PR branch, do not stop.
+1. Run `gh pr checks --watch` and wait until all checks complete.
+2. If a check fails, read the log (`gh run view --log-failed`), fix the root cause and push.
+3. Read new review comments (`gh api repos/{owner}/{repo}/pulls/<n>/comments`) and fix the clear issues.
+4. Repeat until all checks pass. After 10 rounds, stop and report the status.
+Do not change, skip or weaken tests to make them pass.
+
 ## Agent skills
 
 ### Domain docs
@@ -50,3 +59,12 @@ Load these lazily when a task needs them:
 - **`opencrvs-farajaland`** — synthetic demo country for testing and E2E
 - **`opencrvs-integrationland`** - demo country with integrations to 3rd party systems (e.g. MOSIP, E-Signet)
 - **`mosip-api`** — MOSIP identity system integration
+
+## Release lines and forward merges
+
+Read `FORWARD-MERGE.md` before you work on a `release/X.Y.x` or `forward-merge/*` branch. The rules:
+
+- Make a fix on the oldest supported release line that has the bug, not on `develop`. The forward-merge workflow carries it to the newer lines.
+- Never merge `develop` or a newer line into an older line.
+- On a `forward-merge/*` branch, keep the target line's code, behaviour and versions (`package.json`, Helm charts). Apply each change from the source line to the target line's code, and leave out a change that does not apply.
+- Do not push a security fix under embargo to a public branch or PR. Use the advisory's private fork.

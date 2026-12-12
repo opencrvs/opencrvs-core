@@ -29,10 +29,12 @@ export interface SecurityQuestion {
 /**
  * The field each unique constraint on the user tables protects. Only the name
  * of the tripped constraint says which value was the duplicate, so the map is
- * keyed by it. Constraints absent here — the primary keys, `users_legacy_id_key`
- * — are none of a caller's business and stay unmapped.
+ * keyed by it. `users_pkey` is here because `user.create` accepts an id from
+ * the caller. Constraints absent here, for example `user_credentials_pkey` and
+ * `users_legacy_id_key`, are none of a caller's business and stay unmapped.
  */
 const UNIQUE_CONSTRAINT_FIELDS: Record<string, string> = {
+  users_pkey: 'id',
   users_email_key: 'email',
   users_mobile_key: 'mobile',
   user_credentials_username_key: 'username'
@@ -69,20 +71,40 @@ async function withUserConflicts<T>(write: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Returns only id, role, and status for the given user id.
+ * Returns the id, role and status for the given user id, and when the user's
+ * credentials last changed. A password change sets `credentialsUpdatedAt`, and
+ * auth refuses a refresh token that was issued before it.
+ * `credentialsUpdatedAt` is null until the first change. A new row has the
+ * same `created_at` and `updated_at`, and a token from the second in which the
+ * user was created must not count as older than a change.
  *
  * System clients live in a separate `systemClients` table, so passing a system
  * client id here will always return undefined — they are excluded by
  * construction, not by any runtime type-check.
  */
-export async function getUserRoleAndStatus(
-  id: UUID
-): Promise<{ id: string; role: string; status: string } | undefined> {
+export async function getUserRoleAndStatus(id: UUID): Promise<
+  | {
+      id: string
+      role: string
+      status: string
+      credentialsUpdatedAt: string | null
+    }
+  | undefined
+> {
   const db = getClient()
   return db
     .selectFrom('users')
-    .select(['id', 'role', 'status'])
-    .where('id', '=', id)
+    .leftJoin('userCredentials', 'userCredentials.userId', 'users.id')
+    .select([
+      'users.id',
+      'users.role',
+      'users.status',
+      sql<string | null>`case
+        when ${sql.ref('userCredentials.updatedAt')} > ${sql.ref('userCredentials.createdAt')}
+        then ${sql.ref('userCredentials.updatedAt')}
+      end`.as('credentialsUpdatedAt')
+    ])
+    .where('users.id', '=', id)
     .executeTakeFirst()
 }
 
@@ -187,7 +209,7 @@ export async function updatePasswordHash(userId: UUID, passwordHash: string) {
   const db = getClient()
   return db
     .updateTable('userCredentials')
-    .set({ passwordHash })
+    .set({ passwordHash, updatedAt: sql`now()` })
     .where('userId', '=', userId)
     .execute()
 }
@@ -200,7 +222,7 @@ export async function updatePasswordHashAndSalt(
   const db = getClient()
   return db
     .updateTable('userCredentials')
-    .set({ passwordHash, salt })
+    .set({ passwordHash, salt, updatedAt: sql`now()` })
     .where('userId', '=', userId)
     .execute()
 }
@@ -214,7 +236,7 @@ export async function resetUserCredentialsAndStatus(
   await db.transaction().execute(async (trx) => {
     await trx
       .updateTable('userCredentials')
-      .set({ passwordHash, salt })
+      .set({ passwordHash, salt, updatedAt: sql`now()` })
       .where('userId', '=', userId)
       .execute()
 

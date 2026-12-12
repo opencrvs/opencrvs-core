@@ -11,6 +11,7 @@
 
 import * as z from 'zod/v4'
 import { TokenUserType } from '../users/authentication'
+import { DistributiveOmit } from '../utils'
 import { ActionType } from './ActionType'
 
 const AuditLogEntryBase = z.object({
@@ -247,12 +248,26 @@ const AttachmentUploadEntrySchema = AuditLogEntryBase.extend({
   responseSummary: z.object({ fileUrl: z.string() })
 })
 
+// ── Record documents ───────────────────────────────────────────────────────────
+
+const EventFilesPresignEntrySchema = AuditLogEntryBase.extend({
+  operation: z.literal('event.files.presign'),
+  requestData: z.object({ eventId: z.string() }),
+  responseSummary: z.object({ files: z.array(z.string()) })
+})
+
+const EventFileGetPresignedUrlEntrySchema = AuditLogEntryBase.extend({
+  operation: z.literal('event.file.getPresignedUrl'),
+  requestData: z.object({ eventId: z.string(), filePath: z.string() }),
+  responseSummary: z.null()
+})
+
 // ── User operations ────────────────────────────────────────────────────────────
 
 const subjectOnly = z.object({ subjectId: z.string() })
 const subjectWithReason = z.object({
   subjectId: z.string(),
-  reason: z.string(),
+  reason: z.string().optional(),
   comment: z.string().optional()
 })
 
@@ -332,6 +347,8 @@ export const AuditLogEntrySchema = z.discriminatedUnion('operation', [
   AdministrativeAreaWithdrawEntrySchema,
   AdministrativeAreaCreateEntrySchema,
   AttachmentUploadEntrySchema,
+  EventFilesPresignEntrySchema,
+  EventFileGetPresignedUrlEntrySchema,
   UserCreateEntrySchema,
   UserReasonEntrySchema,
   UserSubjectOnlyEntrySchema,
@@ -343,11 +360,6 @@ export const AuditLogEntrySchema = z.discriminatedUnion('operation', [
 
 /** A persisted audit log entry as returned from the database. */
 export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>
-
-/** Distributes Omit over a union so each variant is narrowed correctly. */
-type DistributiveOmit<T, K extends string> = T extends unknown
-  ? Omit<T, K>
-  : never
 
 /** Parameters for writing an audit log entry. All fields must be supplied
  *  explicitly by the caller — do not pass JWT or context objects. */

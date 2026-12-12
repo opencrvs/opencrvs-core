@@ -48,11 +48,14 @@ transfer_to_backup_host() {
   local backup_user="$3"
   local backup_host="$4"
   local ssh_key_path="${5:-/ssh/ssh_key}"
+  local known_hosts_path="${6:-/ssh/known_hosts}"
+
+  [ -s "$known_hosts_path" ] || { backup_log '[ERROR] SSH host keys of the backup server not found: $known_hosts_path is missing or empty' >&2; exit 1; }
 
   backup_log "Transferring backup to $backup_host:$remote_dir"
   if rsync -avz \
     --rsync-path="mkdir -p $remote_dir && rsync" \
-    -e "ssh -i $ssh_key_path -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+    -e "ssh -i $ssh_key_path -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known_hosts_path" \
     "$local_file" "$backup_user@$backup_host:$remote_dir/"; then
     backup_log "Backup transferred to $backup_host:$remote_dir"
   else
@@ -67,10 +70,12 @@ transfer_from_backup_host() {
   local backup_user="$3"
   local backup_host="$4"
   local ssh_key_path="${5:-/ssh/ssh_key}"
+  local known_hosts_path="${6:-/ssh/known_hosts}"
 
+  require_known_hosts "$known_hosts_path" || return 1
   backup_log "Transferring backup from $backup_host:$remote_file"
   if rsync -avz \
-    -e "ssh -i $ssh_key_path -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+    -e "ssh -i $ssh_key_path -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known_hosts_path" \
     "$backup_user@$backup_host:$remote_file" "$local_file"; then
     backup_log "Backup transferred from $backup_host:$remote_file"
   else

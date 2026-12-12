@@ -16,6 +16,7 @@ import {
   ActionStatus,
   ActionType,
   AddressType,
+  DeclarationUpdateActions,
   encodeScope,
   EventDocument,
   generateRegistrationNumber,
@@ -38,6 +39,10 @@ import {
   tennisClubMembershipEventWithCustomAction
 } from '@events/tests/msw'
 import { env } from '@events/environment'
+import {
+  getEventIndexName,
+  getOrCreateClient
+} from '@events/storage/elasticsearch'
 
 type PendingAction = {
   actionId: UUID
@@ -976,6 +981,32 @@ describe('assignment on an async confirmation', () => {
   })
 })
 
+test('async reject of an undeclared event does not index it', async () => {
+  const { user, generator } = await setupTestCase()
+  const client = createTestClient(user)
+  const event = await client.event.create(generator.event.create())
+
+  mockActionApi(ActionType.DECLARE, 202)
+
+  const requested = await client.event.actions.declare.request(
+    generator.event.actions.declare(event.id, { waitFor: false })
+  )
+
+  await confirmer.event.actions.declare.reject({
+    eventId: event.id,
+    actionId: requestedActionId(requested, ActionType.DECLARE),
+    transactionId: getUUID(),
+    waitFor: true
+  })
+
+  await expect(
+    getOrCreateClient().exists({
+      index: getEventIndexName(event.type),
+      id: event.id
+    })
+  ).resolves.toBe(false)
+})
+
 const BAD_DECLARATION = {
   cat: 'kissa',
   'applicant.dob': 100,
@@ -985,6 +1016,20 @@ const BAD_DECLARATION = {
 const BAD_ANNOTATION = {
   dog: 'koira',
   'annotation.hidden': 22
+}
+
+/** The input schema refuses a declaration on actions that cannot send one. */
+const UNEXPECTED_DECLARATION_ERROR = {
+  code: 'BAD_REQUEST',
+  cause: {
+    issues: [
+      expect.objectContaining({
+        code: 'unrecognized_keys',
+        path: ['declaration'],
+        keys: Object.keys(BAD_DECLARATION)
+      })
+    ]
+  }
 }
 
 describe.each(Object.entries(PENDING_ACTIONS))(
@@ -1091,7 +1136,11 @@ describe.each(Object.entries(PENDING_ACTIONS))(
           declaration: BAD_DECLARATION,
           annotation: BAD_ANNOTATION
         })
-      ).rejects.toThrow(expectedError)
+      ).rejects.toMatchObject(
+        DeclarationUpdateActions.validate(type)
+          ? { message: expect.stringContaining(expectedError) }
+          : UNEXPECTED_DECLARATION_ERROR
+      )
     })
   }
 )

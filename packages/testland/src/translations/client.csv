@@ -598,10 +598,8 @@ errors.somethingWentWrong,Error toast message for general errors,Something went 
 event.action.notAvailableForEvent,Shown when user tries to perform an action that is not available for the event,The action you're trying to perform is not available for this event anymore,L'action que vous essayez d'effectuer n'est plus disponible pour cet événement
 event.action.outbox-retry.label,Label for retry button for outbox,Retry,Réessayer
 event.action.reinstateRegistration.label,Label for reinstate registration button in dropdown menu,Reinstate registration,Réintégrer l'enregistrement
-event.action.reinstateRegistration.modal.supportingCopy,Supporting copy of the reinstate registration confirmation modal,This will restore a previously revoked registration to active status.,Cela rétablira un enregistrement précédemment révoqué à un statut actif.
 event.action.review-correction.label,Label for review correction button in dropdown menu,Review correction request,Revoir la demande de correction
 event.action.revokeRegistration.label,Label for revoke registration button in dropdown menu,Revoke registration,Révoquer l'enregistrement
-event.action.revokeRegistration.modal.supportingCopy,Supporting copy of the revoke registration confirmation modal,The registration is withdrawn and any certificate issued from it stops being valid. This is recorded on the record permanently.,L'enregistrement est retiré et tout certificat délivré à partir de celui-ci n'est plus valide. Ceci est consigné définitivement dans le dossier.
 event.action.revokeRegistration.modal.title,Title of the revoke registration confirmation modal,Revoke this registration,Révoquer cet enregistrement
 event.birth.action.archive.label,Label for archive record button in dropdown menu,Archive,Aarchiver
 event.birth.action.collect-certificate.label,This is shown as the action name anywhere the user can trigger the action from,Print,Imprimer
@@ -847,9 +845,11 @@ integrations.integratingSystemTypeMosip,"Integrating system type option ""MOSIP"
 integrations.integratingSystemTypeOther,"Integrating system type option ""Other"",""Other",Autres,
 integrations.label,Label,Label,Étiquette
 integrations.loading,Label for loading option,Loading,Chargement
+integrations.managedByCountryConfig,"Label on an integration that the country configuration manages. The user cannot deactivate, delete or refresh the secret of it in the UI.",Managed by country config,Géré par la configuration du pays
 integrations.motherDetails,Label for mothers details,Mother's details,Information de la mère
 integrations.motherDetailsNoPII,Label for mothers details no PII,Mothers Details (No PII),informationd ela mère (pas de PII)
 integrations.name,Label for name input,Name,Nom
+integrations.nameAlreadyUsed,Error shown when another client already has the name,Client name already being used,Nom du client déjà utilisé
 integrations.nationalIDName,Label for name input for National ID,Name,Nom
 integrations.newIntegrationDescription,Description to help user fill name and type of a new integration client,Add a unique name and select the type of client you would like to create,Ajoutez un nom unique et sélectionnez le type de client que vous souhaitez créer
 integrations.pageIntroduction,Label for the text integration page intorduction,"For each new client that needs to integrate with OpenCRVS you can create unique client IDs. A number of integration use cases are currently supported, based on both API and webhook technologies.","Pour chaque nouveau client qui doit s'intégrer à OpenCRVS, vous pouvez créer des identifiants client uniques. Un certain nombre de cas d'utilisation de l'intégration sont actuellement pris en charge, sur la base des technologies API et webhook"
@@ -1005,6 +1005,7 @@ review.signature.open,Label for button that opens the signature input,Sign,Signe
 saveAndExit.desc.saveDeclarationConfirm,Description for save declaration confirmation modal,All inputted data will be kept secure for future editing. Are you ready to save any changes to this declaration form?,Toutes les données saisies seront conservées en toute sécurité pour de futures modifications. Êtes-vous prêt à enregistrer les modifications apportées à ce formulaire de déclaration?
 saveAndExit.title.saveDeclarationConfirm,Title for save declaration confirmation modal,Save & exit?,Enregistrer et quitter?
 search.advancedSearch.result.title,Advanced search result title,Search results ({count}),résultat de la recherche pour ({count})
+search.criteria.noLongerApply,"Shown when values in a search link no longer fit their field, e.g. after the field changed, and were left out of the search",Some search criteria no longer apply,Certains critères de recherche ne s'appliquent plus
 search.noRecord,The no record text,"No records {slug, select, draft {in drafts} outbox {require processing} other {{title}}}","Aucun enregistrement {slug, select, draft {dans brouillons} outbox {à traiter} other {{title}}}"
 search.noResult,The no result text,No result,Pas de résultats”
 search.noResultFor,The no result text,No results for ”{param}”,Aucun résultat pour “{param}”
@@ -1080,7 +1081,6 @@ system.user.settings.incorrectPassword,Response message for incorrect password f
 system.user.settings.incorrectVerifyCode,Response message for incorrect Verify code for phone number change,Verify code incorrect. Please try again.,Code de vérification incorrect. Veuillez réessayer.
 system.user.settings.language,Language name,"{language, select, en {English} fr {Français} other {{language}}}","{language, select, en {English} fr {Français} other {{language}}}"
 system.user.settings.name,label for Name,Name,Nom
-system.user.settings.passwordUpdated,Password change message on success,Password was successfully changed,Le mot de passe a été changé avec succès
 system.user.settings.phonedNumberUpdated,Phone change message on success,Phone number updated,Numéro de téléphone mis à jour
 system.user.settings.profileImage,Label for profile image,Profile Image,Image de profil
 system.user.settings.systemLanguage,Label for system language,System language,Langue du système
@@ -1127,7 +1127,7 @@ user.profile.auditList.markedAsDuplicate,Description for marked as duplicate in 
 user.profile.auditList.markedAsNotDuplicate,Description for marked as not duplicate in audit action,Marked as not duplicate,Marqué comme non doublon
 user.profile.auditList.passwordChanged,Description for user change password,Password changed,Password changed
 user.profile.auditList.passwordReset,Description for User reset password action,Reset password,Réinitialiser un mot de passe
-user.profile.auditList.passwordResetByAdmin,Description for sending temporal password action,Sent password,Mot de passe envoyé
+user.profile.auditList.passwordResetByAdmin,Description for sending temporal password action,Reset password,Réinitialiser un mot de passe
 user.profile.auditList.phoneNumberChanged,Description for user change phoneNumber,Phone number changed,Changement de numéro de téléphone
 user.profile.auditList.reInstatedToInProgress,Description for sending registration from Reinstated to In progress audit action,Reinstated to in progress,Réintégré dans les travaux en cours
 user.profile.auditList.refreshSecret,Description for refresh integration client secret audit action,Refreshed client secret,Secret client actualisé

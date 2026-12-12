@@ -62,6 +62,9 @@ export const profileReducer: LoopReducer<
   switch (action.type) {
     case actions.REDIRECT_TO_AUTHENTICATION:
       const shouldRedirectBack = action.payload.redirectBack
+      const reasonParam = action.payload.reason
+        ? `&reason=${action.payload.reason}`
+        : ''
       return loop(
         {
           ...state,
@@ -82,10 +85,10 @@ export const profileReducer: LoopReducer<
                     redirectUrl === '/'
                       ? `?lang=${getState().i18n.language}`
                       : `?lang=${getState().i18n.language}&redirectTo=${redirectUrl}`
-                  window.location.assign(`/login${params}`)
+                  window.location.assign(`/login${params}${reasonParam}`)
                 } else {
                   window.location.assign(
-                    `/login?lang=${getState().i18n.language}`
+                    `/login?lang=${getState().i18n.language}${reasonParam}`
                   )
                 }
               },
@@ -125,7 +128,23 @@ export const profileReducer: LoopReducer<
             }
             // mints + stores an access token from the refresh token
             // (no-op if a fresh access token already exists)
-            await ensureFreshAccessToken()
+            try {
+              await ensureFreshAccessToken()
+            } catch (error) {
+              // fetch() throws a TypeError when it cannot reach auth, for
+              // example offline. Keep the stored session until the refresh
+              // token expires, so that the app works offline. The next
+              // request online refreshes the token.
+              const refreshPayload = getTokenPayload(getRefreshToken())
+              const canStayOffline =
+                error instanceof TypeError &&
+                getToken() &&
+                refreshPayload &&
+                isTokenStillValid(refreshPayload)
+              if (!canStayOffline) {
+                throw error
+              }
+            }
             return getToken()
           },
           {

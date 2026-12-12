@@ -127,7 +127,7 @@ async function getDeclaration({
       .toISOString()
       .split('T')[0], // yesterday
     ...(await getPlaceOfBirth(placeOfBirthType, token)),
-    'informant.relation': 'BROTHER',
+    'informant.relation': 'LEGAL_GUARDIAN',
     'informant.email': 'brothers@email.com',
     'informant.name': {
       firstname: faker.person.firstName(),
@@ -180,7 +180,7 @@ export async function createDeclaration(
   const eventId = createResponse.id as string
   const trackingId = createResponse.trackingId
 
-  const file = await uploadFile(getSignatureFile(), token)
+  const file = await uploadFile(getSignatureFile(), token, eventId)
 
   const annotation = {
     'review.comment': 'My comment',

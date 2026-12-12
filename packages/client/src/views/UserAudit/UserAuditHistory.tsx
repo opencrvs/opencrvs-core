@@ -31,6 +31,7 @@ import { getUserAuditDescription } from '@client/views/SysAdmin/Team/utils'
 import { orderBy } from 'lodash'
 
 import subMonths from 'date-fns/subMonths'
+import endOfDay from 'date-fns/endOfDay'
 
 import format from '@client/utils/date-formatting'
 import { useTRPC } from '@client/v2-events/trpc'
@@ -45,6 +46,7 @@ import {
   getAcceptedScopesByType,
   getActionConfig,
   getEventConfigById,
+  getEventConfigsInLookupOrder,
   maybeUuid
 } from '@opencrvs/commons/client'
 
@@ -56,9 +58,11 @@ type EventActionLikeAuditLogParams = (
   Pick<AuditLogParams, 'clientId' | 'clientType'>
 import { useSelector } from 'react-redux'
 import { getScope } from '@client/profile/profileSelectors'
-import { useEventConfigurations } from '@client/v2-events/features/events/useEventConfiguration'
+import { useVersionedEventConfigurations } from '@client/v2-events/features/events/useEventConfiguration'
+import { useCountryToday } from '@client/v2-events/hooks/useCountryToday'
 
 const DEFAULT_LIST_SIZE = 10
+const POLL_INTERVAL = 20000
 
 const OPERATIONS_TO_HIDE = [
   'event.search',
@@ -69,7 +73,10 @@ const OPERATIONS_TO_HIDE = [
   'locations.withdrawVersion',
   'administrativeAreas.create',
   'administrativeAreas.update',
-  'administrativeAreas.withdrawVersion'
+  'administrativeAreas.withdrawVersion',
+  // Written each time a record's documents load; kept for investigations only
+  'event.files.presign',
+  'event.file.getPresignedUrl'
 ]
 
 const TableDiv = styled.div`
@@ -128,7 +135,8 @@ type State = {
 }
 
 function UserAuditHistoryComponent(props: Props) {
-  const eventConfigurations = useEventConfigurations()
+  const versionedEventConfigurations = useVersionedEventConfigurations()
+  const today = useCountryToday()
 
   const scopes = useSelector(getScope) ?? []
   const hasRecordRead =
@@ -151,14 +159,18 @@ function UserAuditHistoryComponent(props: Props) {
   const navigate = useNavigate()
   const trpc = useTRPC()
   const { data, isLoading, isError } = useQuery(
-    trpc.user.audit.list.queryOptions({
-      userId: props.userId,
-      timeStart: state.timeStart.toISOString(),
-      timeEnd: state.timeEnd.toISOString(),
-      skip: (state.currentPageNumber - 1) * DEFAULT_LIST_SIZE,
-      excludeOperations: OPERATIONS_TO_HIDE,
-      count: DEFAULT_LIST_SIZE
-    })
+    trpc.user.audit.list.queryOptions(
+      {
+        userId: props.userId,
+        timeStart: state.timeStart.toISOString(),
+        // The browser clock can be behind the server clock that stamps the entries
+        timeEnd: endOfDay(state.timeEnd).toISOString(),
+        skip: (state.currentPageNumber - 1) * DEFAULT_LIST_SIZE,
+        excludeOperations: OPERATIONS_TO_HIDE,
+        count: DEFAULT_LIST_SIZE
+      },
+      { refetchInterval: POLL_INTERVAL }
+    )
   )
 
   function setDateRangePickerValues(startDate: Date, endDate: Date) {
@@ -253,22 +265,30 @@ function UserAuditHistoryComponent(props: Props) {
 
   function getActionMessage(entry: AuditLogEntry) {
     if (entry.operation === 'event.actions.custom.request') {
-      const eventConfig = getEventConfigById(
-        eventConfigurations,
+      const versionedConfig = getEventConfigById(
+        versionedEventConfigurations,
         entry.requestData.eventType
       )
 
-      const actionConfig = getActionConfig({
-        eventConfiguration: eventConfig,
-        actionType: ActionType.CUSTOM,
-        customActionType: entry.requestData.customAction
-      })
-      if (actionConfig?.type === ActionType.CUSTOM) {
+      // The entry does not name the config version of the record, and the
+      // action can exist only in an older version. So look in every version.
+      const actionConfig = getEventConfigsInLookupOrder(versionedConfig, today)
+        .map((eventConfiguration) =>
+          getActionConfig({
+            eventConfiguration,
+            actionType: ActionType.CUSTOM,
+            customActionType: entry.requestData.customAction
+          })
+        )
+        .find((config) => config !== undefined)
+
+      if (actionConfig) {
         return props.intl.formatMessage(actionConfig.auditHistoryLabel)
       }
-      // This will not be needed once getActionConfig() returns typed config
+
       return entry.requestData.customAction
     }
+
     const actionDescriptor = getUserAuditDescription(entry.operation)
     return actionDescriptor
       ? props.intl.formatMessage(actionDescriptor)

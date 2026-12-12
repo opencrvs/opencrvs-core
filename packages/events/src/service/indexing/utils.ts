@@ -96,7 +96,7 @@ function addIndexFieldsToValue(
 ) {
   const field = { config: getDeclarationFieldById(eventConfig, fieldId), value }
 
-  if (isNameFieldType(field)) {
+  if (field.value && isNameFieldType(field)) {
     return {
       ...field.value,
       [NAME_QUERY_KEY]: Object.values(field.value).join(' ')
@@ -158,18 +158,12 @@ function isIndexedAgeFieldValue(
   )
 }
 
-function stripIndexFieldsFromValue(
-  eventConfig: EventConfig,
-  fieldId: string,
-  value: FieldValue
-) {
-  const field = { config: getDeclarationFieldById(eventConfig, fieldId), value }
-
-  if (isIndexedNameFieldValue(field.value)) {
-    return _.omit(field.value, [NAME_QUERY_KEY])
+function stripIndexFieldsFromValue(value: FieldValue) {
+  if (isIndexedNameFieldValue(value)) {
+    return _.omit(value, [NAME_QUERY_KEY])
   }
-  if (isIndexedAgeFieldValue(field.value)) {
-    return _.omit(field.value, [AGE_DOB_QUERY_KEY])
+  if (isIndexedAgeFieldValue(value)) {
+    return _.omit(value, [AGE_DOB_QUERY_KEY])
   }
 
   return value
@@ -417,20 +411,13 @@ export function collectLocationIds(
   return _.compact(ids)
 }
 
-export function decodeEventIndex(
-  eventConfig: EventConfig,
-  event: EncodedEventIndex
-): EventIndex {
+export function decodeEventIndex(event: EncodedEventIndex): EventIndex {
   return {
     ...event,
     declaration: Object.entries(event.declaration).reduce(
       (acc, [key, value]) => ({
         ...acc,
-        [decodeFieldId(key)]: stripIndexFieldsFromValue(
-          eventConfig,
-          decodeFieldId(key),
-          value
-        )
+        [decodeFieldId(key)]: stripIndexFieldsFromValue(value)
       }),
       {}
     )
@@ -520,14 +507,37 @@ function getLocationIdsFromScopeOptions(
   }
 
   if (filter === JurisdictionFilter.enum.location) {
+    // `canSearchEvents` rejects this case with FORBIDDEN. If the filter got
+    // `undefined` here, the search would drop it and return records from all
+    // offices.
+    if (!user.primaryOfficeId) {
+      throw new Error(
+        'The "location" jurisdiction filter needs a primary office, but the user has none.'
+      )
+    }
+
     return user.primaryOfficeId
   }
 
+  // A user with no administrative area (for example, in an office at the root
+  // of the hierarchy) has jurisdiction over all areas. This is intended, and
+  // `userCanAccessEventWithScopes` works the same way.
   if (filter === JurisdictionFilter.enum.administrativeArea) {
     return user.administrativeAreaId
   }
 
   throw new Error(`Unknown jurisdiction filter: ${filter}`)
+}
+
+/**
+ * Returns true if an option of the scope is the "location" jurisdiction
+ * filter. Only the jurisdiction options can have the value "location", because
+ * the other options are arrays, objects or user filters.
+ */
+export function hasLocationJurisdictionFilter(scope: RecordScopeV2): boolean {
+  return Object.values(scope.options ?? {}).some(
+    (value) => value === JurisdictionFilter.enum.location
+  )
 }
 
 /**

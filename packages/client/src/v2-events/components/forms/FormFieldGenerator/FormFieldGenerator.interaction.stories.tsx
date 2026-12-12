@@ -862,12 +862,14 @@ export const NullsHiddenFieldUsingServerState: Story = {
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
+            conditionalContext={getTestValidatorContext()}
             eventConfig={nixEventConfig}
             fields={nixConditionalFields}
             formValues={{}}
             id="nid-oauth-form"
-            validatorContext={getTestValidatorContext()}
+            siblingValues={null}
             onFormChange={onFormChangeSpy}
           />
         )
@@ -1144,5 +1146,90 @@ export const MosipFieldsClearedOnInformantTypeChange: Story = {
         ).toHaveValue('')
       }
     )
+  }
+}
+
+const hiddenParentFields = [
+  {
+    id: 'deceased.nationality',
+    type: FieldType.SELECT,
+    label: generateTranslationConfig('Nationality'),
+    options: [
+      { label: generateTranslationConfig('Farajaland'), value: 'FAR' },
+      { label: generateTranslationConfig('Other'), value: 'OTHER' }
+    ]
+  },
+  {
+    id: 'deceased.birthRecord',
+    type: FieldType.TEXT,
+    label: generateTranslationConfig('Birth record'),
+    conditionals: [
+      {
+        type: ConditionalType.SHOW,
+        conditional: field('deceased.nationality').isEqualTo('FAR')
+      }
+    ]
+  },
+  {
+    id: 'deceased.name',
+    type: FieldType.TEXT,
+    label: generateTranslationConfig('Name'),
+    parent: field('deceased.birthRecord'),
+    value: field('deceased.birthRecord')
+  }
+] satisfies FieldConfig[]
+
+/**
+ * Regression test for issue #14671: when a parent field is hidden, its
+ * listener fields must not keep the values that came from the parent.
+ */
+export const ListenerFieldClearedWhenParentIsHidden: Story = {
+  parameters: {
+    layout: 'centered',
+    chromatic: { disableSnapshot: true }
+  },
+  render: function Component(args) {
+    return (
+      <StyledFormFieldGenerator
+        {...args}
+        eventConfig={withDeclaration(tennisClubMembershipEvent, {
+          ...getDeclaration(tennisClubMembershipEvent),
+          pages: [
+            {
+              id: 'deceased',
+              title: generateTranslationConfig('Deceased'),
+              fields: hiddenParentFields,
+              requireCompletionToContinue: false,
+              type: 'FORM' as const
+            }
+          ]
+        })}
+        fields={hiddenParentFields}
+        formValues={{
+          'deceased.nationality': 'FAR',
+          'deceased.birthRecord': 'Mary Smith',
+          'deceased.name': 'Mary Smith'
+        }}
+        id="hidden-parent-form"
+      />
+    )
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    await step('Changing nationality hides the birth record', async () => {
+      await userEvent.click(await canvas.findByText('Farajaland'))
+      await userEvent.click(await canvas.findByText('Other'))
+
+      await expect(
+        canvas.queryByTestId('text__deceased____birthRecord')
+      ).not.toBeInTheDocument()
+    })
+
+    await step('Name from the birth record is cleared', async () => {
+      await expect(
+        await canvas.findByTestId('text__deceased____name')
+      ).toHaveValue('')
+    })
   }
 }
