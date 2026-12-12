@@ -2362,8 +2362,11 @@ components:
             properties:
               id:
                 type: string
+                maxLength: 64
+                pattern: ^[a-z0-9_]+$
                 description: Identifier of the version, unique within the event (e.g.
-                  "birth-v2").
+                  "birth_v2"). It can contain only lower-case letters (a-z),
+                  digits (0-9) and underscores (_), and at most 64 characters.
               label:
                 description: Name of the version, which the UI shows wherever it names the
                   version. For example, "{event.configVersionLabel}" in the
@@ -2914,7 +2917,6 @@ components:
                                   - record.action.accept
                                   - record.action.reject
                                   - bypassratelimit
-                                  - record.reindex
                                   - user.data-seeding
                                   - integration.create
                                   - integration.audit.read
@@ -3244,7 +3246,6 @@ components:
                                   - record.action.accept
                                   - record.action.reject
                                   - bypassratelimit
-                                  - record.reindex
                                   - user.data-seeding
                                   - integration.create
                                   - integration.audit.read
@@ -3722,9 +3723,6 @@ components:
           description: READ is a meta action excluded from flag resolution, so flags
             configured here would never apply.
           not: {}
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -4016,7 +4014,6 @@ components:
                                 - record.action.accept
                                 - record.action.reject
                                 - bypassratelimit
-                                - record.reindex
                                 - user.data-seeding
                                 - integration.create
                                 - integration.audit.read
@@ -4297,7 +4294,6 @@ components:
                                 - record.action.accept
                                 - record.action.reject
                                 - bypassratelimit
-                                - record.reindex
                                 - user.data-seeding
                                 - integration.create
                                 - integration.audit.read
@@ -4923,7 +4919,6 @@ components:
                             - record.action.accept
                             - record.action.reject
                             - bypassratelimit
-                            - record.reindex
                             - user.data-seeding
                             - integration.create
                             - integration.audit.read
@@ -10039,7 +10034,6 @@ components:
                             - record.action.accept
                             - record.action.reject
                             - bypassratelimit
-                            - record.reindex
                             - user.data-seeding
                             - integration.create
                             - integration.audit.read
@@ -10528,7 +10522,6 @@ components:
                             - record.action.accept
                             - record.action.reject
                             - bypassratelimit
-                            - record.reindex
                             - user.data-seeding
                             - integration.create
                             - integration.audit.read
@@ -14788,9 +14781,6 @@ components:
           description: ASSIGN is a meta action excluded from flag resolution, so flags
             configured here would never apply.
           not: {}
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -14817,9 +14807,6 @@ components:
           description: UNASSIGN is a meta action excluded from flag resolution, so flags
             configured here would never apply.
           not: {}
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -14848,9 +14835,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -14911,9 +14895,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -14953,6 +14934,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FieldConfig"
+        dialogCopy:
+          description: Text shown at the top of the confirmation dialog of the action.
+          $ref: "#/components/schemas/TranslationConfig"
       required:
         - label
         - flags
@@ -15026,9 +15010,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15068,22 +15049,8 @@ components:
           items:
             $ref: "#/components/schemas/FieldConfig"
         dialogCopy:
-          type: object
-          properties:
-            notify:
-              description: Confirmation text for the notify action
-              $ref: "#/components/schemas/TranslationConfig"
-            declare:
-              description: Confirmation text for the declare action
-              $ref: "#/components/schemas/TranslationConfig"
-            register:
-              description: Confirmation text for the register action
-              $ref: "#/components/schemas/TranslationConfig"
-          required:
-            - notify
-            - declare
-            - register
-          additionalProperties: false
+          description: Text shown at the top of the confirmation dialog of the action.
+          $ref: "#/components/schemas/TranslationConfig"
       required:
         - label
         - flags
@@ -15168,7 +15135,12 @@ components:
                   default: 1
                   type: number
                 matchAgainst:
-                  type: string
+                  anyOf:
+                    - type: string
+                    - minItems: 1
+                      type: array
+                      items:
+                        type: string
               required:
                 - fuzziness
                 - boost
@@ -15196,7 +15168,12 @@ components:
                 value:
                   type: string
                 matchAgainst:
-                  type: string
+                  anyOf:
+                    - type: string
+                    - minItems: 1
+                      type: array
+                      items:
+                        type: string
               required:
                 - boost
               additionalProperties: false
@@ -15223,7 +15200,12 @@ components:
                   default: 1
                   type: number
                 matchAgainst:
-                  type: string
+                  anyOf:
+                    - type: string
+                    - minItems: 1
+                      type: array
+                      items:
+                        type: string
               required:
                 - days
                 - boost
@@ -15250,8 +15232,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          not: {}
         icon:
           description: DUPLICATE_DETECTED is system-generated and never shown as a button,
             so it has no icon.
@@ -15282,9 +15262,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15314,9 +15291,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15347,9 +15321,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15367,6 +15338,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FieldConfig"
+        dialogCopy:
+          description: Text shown at the top of the confirmation dialog of the action.
+          $ref: "#/components/schemas/TranslationConfig"
       required:
         - label
         - flags
@@ -15385,9 +15359,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15407,6 +15378,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FieldConfig"
+        dialogCopy:
+          description: Text shown at the top of the confirmation dialog of the action.
+          $ref: "#/components/schemas/TranslationConfig"
       required:
         - label
         - flags
@@ -15425,9 +15399,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15592,9 +15563,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15641,9 +15609,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15673,9 +15638,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15705,9 +15667,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15723,13 +15682,13 @@ components:
           type: object
           properties:
             notify:
-              description: Confirmation text for the notify with edits action
+              description: Confirmation text for the 'Notify with edits' action
               $ref: "#/components/schemas/TranslationConfig"
             declare:
-              description: Confirmation text for the declare with edits action
+              description: Confirmation text for the 'Declare with edits' action
               $ref: "#/components/schemas/TranslationConfig"
             register:
-              description: Confirmation text for the register with edits action
+              description: Confirmation text for the 'Register with edits' action
               $ref: "#/components/schemas/TranslationConfig"
           required:
             - notify
@@ -15755,9 +15714,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15775,6 +15731,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FieldConfig"
+        dialogCopy:
+          description: Text shown at the top of the confirmation dialog of the action.
+          $ref: "#/components/schemas/TranslationConfig"
       required:
         - label
         - flags
@@ -15793,9 +15752,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15807,6 +15763,9 @@ components:
         type:
           type: string
           const: UNARCHIVE
+        dialogCopy:
+          description: Text shown at the top of the confirmation dialog of the action.
+          $ref: "#/components/schemas/TranslationConfig"
       required:
         - label
         - flags
@@ -15825,9 +15784,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15845,6 +15801,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FieldConfig"
+        dialogCopy:
+          description: Text shown at the top of the confirmation dialog of the action.
+          $ref: "#/components/schemas/TranslationConfig"
       required:
         - label
         - flags
@@ -15863,9 +15822,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15883,6 +15839,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FieldConfig"
+        dialogCopy:
+          description: Text shown at the top of the confirmation dialog of the action.
+          $ref: "#/components/schemas/TranslationConfig"
       required:
         - label
         - flags
@@ -15901,9 +15860,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActionFlagConfig"
-        supportingCopy:
-          description: Text displayed on the confirmation dialog
-          $ref: "#/components/schemas/TranslationConfig"
         icon:
           type: string
           description: Icon representing the action
@@ -15927,6 +15883,9 @@ components:
         auditHistoryLabel:
           description: The label to show in audit history for this action. For example
             "Approved".
+          $ref: "#/components/schemas/TranslationConfig"
+        dialogCopy:
+          description: Text shown at the top of the confirmation dialog of the action.
           $ref: "#/components/schemas/TranslationConfig"
       required:
         - label
