@@ -41,11 +41,12 @@ import { NavigationStack } from '@client/v2-events/components/NavigationStack'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
 import { useToastAndRedirect } from '@client/v2-events/features/events/useToastAndRedirect'
 import { useEventConfigurationForRecord } from '../../useEventConfiguration'
+import { useEditTargetActionType } from '../../actions/edit/useEditForm'
 import {
   AvailableActionTypes,
   getAnnotationForActionType,
   getPreviousDeclarationActionType,
-  omitDialogFieldValues
+  pickReviewFieldValues
 } from './utils'
 
 function isLastActionCorrectionRequest(event: EventDocument) {
@@ -165,6 +166,7 @@ function DeclarationActionComponent({
     useDrafts()
 
   const { eventConfiguration } = useEventConfigurationForRecord(event)
+  const editTargetActionType = useEditTargetActionType(event)
 
   useActionGuard(actionType, event, eventConfiguration)
 
@@ -284,7 +286,20 @@ function DeclarationActionComponent({
       actionAnnotation
     )
 
-    setAnnotation(omitDialogFieldValues(initialAnnotation, eventConfiguration))
+    // Corrections have no review page, so their annotation stays as it is.
+    const reviewActionType =
+      actionType === ActionType.EDIT ? editTargetActionType : actionType
+
+    setAnnotation(
+      reviewActionType === ActionType.NOTIFY ||
+        reviewActionType === ActionType.DECLARE
+        ? pickReviewFieldValues(
+            initialAnnotation,
+            eventConfiguration,
+            reviewActionType
+          )
+        : initialAnnotation
+    )
 
     /*
      * This is fine to only run once on mount and unmount as

@@ -206,7 +206,13 @@ const notifiedEventWithComment = {
   ...notifiedEvent,
   actions: notifiedEvent.actions.map((action) =>
     action.type === ActionType.NOTIFY
-      ? { ...action, annotation: { comments: 'Comment given during notify' } }
+      ? {
+          ...action,
+          annotation: {
+            comments: 'Comment given during notify',
+            'review.comment': 'Review comment given during notify'
+          }
+        }
       : action
   )
 } as EventDocument
@@ -225,8 +231,8 @@ const completeEditedDeclaration = {
 const declaredAnnotations: unknown[] = []
 
 /**
- * A value of a dialog field belongs to the action that collected it.
- * "Declare with edits" with an empty comment must not send the comment given during notify.
+ * A value of a dialog field belongs to the action that collected it. "Declare with edits"
+ * with an empty comment must not send the comment given during notify, but keeps its review values.
  */
 export const DeclareWithEditsDoesNotReuseNotifyComment: Story = {
   parameters: {
@@ -280,11 +286,18 @@ export const DeclareWithEditsDoesNotReuseNotifyComment: Story = {
       )
     })
 
-    await step('DECLARE does not carry the comment of NOTIFY', async () => {
-      await waitFor(async () => expect(declaredAnnotations).toHaveLength(1), {
-        timeout: 10000
-      })
-      await expect(declaredAnnotations[0]).not.toHaveProperty('comments')
-    })
+    await step(
+      'DECLARE carries only the review values of NOTIFY',
+      async () => {
+        await waitFor(
+          async () => expect(declaredAnnotations).toHaveLength(1),
+          { timeout: 10000 }
+        )
+        await expect(declaredAnnotations[0]).not.toHaveProperty('comments')
+        await expect(declaredAnnotations[0]).toMatchObject({
+          'review.comment': 'Review comment given during notify'
+        })
+      }
+    )
   }
 }

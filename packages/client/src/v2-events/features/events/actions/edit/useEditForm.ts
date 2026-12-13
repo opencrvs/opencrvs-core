@@ -20,16 +20,21 @@ import { getScope } from '@client/profile/profileSelectors'
 import { useEventConfigurationForRecord } from '../../useEventConfiguration'
 
 /**
- * Form and review the Edit action is done against. A user who can notify the event type
- * edits the notification form, since their edit ends in a NOTIFY. Others edit the declaration form.
+ * Action that the Edit action is done against. A user who can notify the event type
+ * edits against NOTIFY, since their edit ends in a NOTIFY. Others edit against DECLARE.
  * A role is not expected to both notify and declare an event type.
  */
-export function useEditForm(event: EventDocument) {
+export function useEditTargetActionType(event: EventDocument) {
   const scopes = useSelector(getScope) ?? []
-  const { eventConfiguration } = useEventConfigurationForRecord(event)
-  const actionType = canUserNotifyEvent(scopes, event.type)
+  return canUserNotifyEvent(scopes, event.type)
     ? ActionType.NOTIFY
     : ActionType.DECLARE
+}
+
+/** Form and review the Edit action is done against, see `useEditTargetActionType`. */
+export function useEditForm(event: EventDocument) {
+  const { eventConfiguration } = useEventConfigurationForRecord(event)
+  const actionType = useEditTargetActionType(event)
   const formConfig = getActionForm(eventConfiguration, actionType)
   const reviewConfig = getActionReview(eventConfiguration, actionType)
 

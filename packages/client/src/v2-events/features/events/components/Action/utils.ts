@@ -8,7 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { omit, pick } from 'lodash'
+import { pick } from 'lodash'
 import {
   Action,
   ActionType,
@@ -136,16 +136,21 @@ export function getAnnotationForActionType({
 }
 
 /**
- * A value of a confirmation dialog field (`ActionConfig.form`) belongs to the action that collected it.
- * @returns the annotation without the values of dialog fields, so that they do not prefill another action.
+ * The review page collects only the values of its review fields. Other values, such as
+ * those of the dialog fields (`ActionConfig.form`) of an earlier action, belong to the action that collected them.
+ *
+ * @param reviewActionType action whose review the page shows
+ * @returns the annotation with only the values of the review fields
  */
-export function omitDialogFieldValues(
+export function pickReviewFieldValues(
   annotation: EventState,
-  eventConfiguration: EventConfig
+  eventConfiguration: EventConfig,
+  reviewActionType: typeof ActionType.NOTIFY | typeof ActionType.DECLARE
 ): EventState {
-  const dialogFieldIds = eventConfiguration.actions.flatMap((action) =>
-    'form' in action && action.form ? action.form.map(({ id }) => id) : []
-  )
+  const reviewFieldIds = getActionReviewFields(
+    eventConfiguration,
+    reviewActionType
+  ).map(({ id }) => id)
 
-  return omit(annotation, dialogFieldIds)
+  return pick(annotation, reviewFieldIds)
 }
