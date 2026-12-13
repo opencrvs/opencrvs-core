@@ -44,7 +44,8 @@ import { useEventConfigurationForRecord } from '../../useEventConfiguration'
 import {
   AvailableActionTypes,
   getAnnotationForActionType,
-  getPreviousDeclarationActionType
+  getPreviousDeclarationActionType,
+  omitDialogFieldValues
 } from './utils'
 
 function isLastActionCorrectionRequest(event: EventDocument) {
@@ -283,7 +284,7 @@ function DeclarationActionComponent({
       actionAnnotation
     )
 
-    setAnnotation(initialAnnotation)
+    setAnnotation(omitDialogFieldValues(initialAnnotation, eventConfiguration))
 
     /*
      * This is fine to only run once on mount and unmount as

@@ -8,7 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { pick } from 'lodash'
+import { omit, pick } from 'lodash'
 import {
   Action,
   ActionType,
@@ -133,4 +133,19 @@ export function getAnnotationForActionType({
   }
 
   return annotation
+}
+
+/**
+ * A value of a confirmation dialog field (`ActionConfig.form`) belongs to the action that collected it.
+ * @returns the annotation without the values of dialog fields, so that they do not prefill another action.
+ */
+export function omitDialogFieldValues(
+  annotation: EventState,
+  eventConfiguration: EventConfig
+): EventState {
+  const dialogFieldIds = eventConfiguration.actions.flatMap((action) =>
+    'form' in action && action.form ? action.form.map(({ id }) => id) : []
+  )
+
+  return omit(annotation, dialogFieldIds)
 }
