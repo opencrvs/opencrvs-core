@@ -515,7 +515,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - When a user requests a new password reset or username reminder link, all of their older recovery links stop working. Before, every link worked until it was used or expired. A recovery must now finish within `CONFIG_RECOVERY_LINK_EXPIRY_SECONDS` (default 1 hour) of when the link was sent. Links that were sent before the upgrade stop working, so users must request a new link. [#14670](https://github.com/opencrvs/opencrvs-core/issues/14670)
 - `npx @opencrvs/toolkit upgrade` now also sets `version` in your `package.json` to the toolkit version it runs from, so it matches `@opencrvs/toolkit` [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
-- Values of the action dialog fields are no longer prefilled from an earlier action. Before, when a user declared a notified record and left "Additional comments" empty, the declare action stored the comment of the notify action, and the record audit showed it on both actions. [#13675](https://github.com/opencrvs/opencrvs-core/issues/13675)
+- The edit flow now prefills only review fields from earlier actions, not the values of their dialog fields. Before, when a user used "Declare with edits" on a notified record and left "Additional comments" empty, the declare action stored the comment of the notify action, and the record audit showed it on both actions. [#13675](https://github.com/opencrvs/opencrvs-core/issues/13675)
 
 ### Security
 

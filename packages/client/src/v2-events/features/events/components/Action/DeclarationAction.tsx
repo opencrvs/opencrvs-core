@@ -286,17 +286,13 @@ function DeclarationActionComponent({
       actionAnnotation
     )
 
-    // Corrections have no review page, so their annotation stays as it is.
-    const reviewActionType =
-      actionType === ActionType.EDIT ? editTargetActionType : actionType
-
+    // Of NOTIFY, DECLARE and EDIT, only EDIT runs on a record with earlier actions to copy from.
     setAnnotation(
-      reviewActionType === ActionType.NOTIFY ||
-        reviewActionType === ActionType.DECLARE
+      actionType === ActionType.EDIT
         ? pickReviewFieldValues(
             initialAnnotation,
             eventConfiguration,
-            reviewActionType
+            editTargetActionType
           )
         : initialAnnotation
     )
