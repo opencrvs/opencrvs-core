@@ -284,7 +284,7 @@ function DeclarationActionComponent({
       actionAnnotation
     )
 
-    // Only EDIT runs on a record with earlier actions to copy from.
+    // EDIT reuses the NOTIFY or DECLARE annotation, so drop their dialog values.
     setAnnotation(
       actionType === ActionType.EDIT
         ? pickReviewFieldValues(initialAnnotation, eventConfiguration)

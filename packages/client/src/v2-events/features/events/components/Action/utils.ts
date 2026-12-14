@@ -137,8 +137,9 @@ export function getAnnotationForActionType({
 }
 
 /**
- * Earlier actions on the record can have values of dialog fields (`ActionConfig.form`).
- * Those values belong to the action that collected them, so only the values of review fields are kept.
+ * Both review fields and dialog fields (`ActionConfig.form`) are stored in `annotation`.
+ * Review field values carry over to later actions. Dialog field values confirm only the action
+ * that collected them and show on that action in the record audit, so they are dropped.
  */
 export function pickReviewFieldValues(
   annotation: EventState,

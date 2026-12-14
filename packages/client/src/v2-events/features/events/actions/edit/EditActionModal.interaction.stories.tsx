@@ -19,6 +19,7 @@ import {
   field,
   FieldConfig,
   FieldType,
+  generateActionDocument,
   generateEventConfig,
   generateEventDocument,
   generateTranslationConfig,
@@ -187,7 +188,7 @@ const commentsField: FieldConfig = {
 }
 
 // Country configs give the NOTIFY and DECLARE dialogs the same comment field.
-const eventConfigurationWithCommentDialogs = {
+const eventConfigurationWithCommentDialogs: EventConfig = {
   ...tennisClubMembershipEvent,
   id: 'edit-dialog-comments',
   actions: tennisClubMembershipEvent.actions.map((action) =>
@@ -195,27 +196,29 @@ const eventConfigurationWithCommentDialogs = {
       ? { ...action, form: [commentsField] }
       : action
   )
-} as EventConfig
+}
 
-const notifiedEvent = generateEventDocument({
+const notifyAnnotation = {
+  comments: 'Comment given during notify',
+  'review.comment': 'Review comment given during notify'
+}
+
+const createdEvent = generateEventDocument({
   configuration: eventConfigurationWithCommentDialogs,
-  actions: [{ type: ActionType.CREATE }, { type: ActionType.NOTIFY }]
+  actions: [{ type: ActionType.CREATE }]
 })
 
-const notifiedEventWithComment = {
-  ...notifiedEvent,
-  actions: notifiedEvent.actions.map((action) =>
-    action.type === ActionType.NOTIFY
-      ? {
-          ...action,
-          annotation: {
-            comments: 'Comment given during notify',
-            'review.comment': 'Review comment given during notify'
-          }
-        }
-      : action
-  )
-} as EventDocument
+const notifiedEventWithComment: EventDocument = {
+  ...createdEvent,
+  actions: [
+    ...createdEvent.actions,
+    generateActionDocument({
+      configuration: eventConfigurationWithCommentDialogs,
+      action: ActionType.NOTIFY,
+      defaults: { annotation: notifyAnnotation }
+    })
+  ]
+}
 
 const completeEditedDeclaration = {
   ...getCurrentEventState(
@@ -228,7 +231,7 @@ const completeEditedDeclaration = {
   'applicant.name': { firstname: 'Editedfirst', surname: 'Editedlast' }
 }
 
-const declaredAnnotations: unknown[] = []
+const declaredAnnotations: Record<string, unknown>[] = []
 
 /**
  * A value of a dialog field belongs to the action that collected it. "Declare with edits"
@@ -259,7 +262,7 @@ export const DeclareWithEditsDoesNotReuseNotifyComment: Story = {
             () => notifiedEventWithComment
           ),
           tRPCMsw.event.actions.declare.request.mutation((payload) => {
-            declaredAnnotations.push(payload.annotation)
+            declaredAnnotations.push(payload.annotation ?? {})
             return notifiedEventWithComment
           })
         ],
@@ -286,18 +289,14 @@ export const DeclareWithEditsDoesNotReuseNotifyComment: Story = {
       )
     })
 
-    await step(
-      'DECLARE carries only the review values of NOTIFY',
-      async () => {
-        await waitFor(
-          async () => expect(declaredAnnotations).toHaveLength(1),
-          { timeout: 10000 }
-        )
-        await expect(declaredAnnotations[0]).not.toHaveProperty('comments')
-        await expect(declaredAnnotations[0]).toMatchObject({
-          'review.comment': 'Review comment given during notify'
-        })
-      }
-    )
+    await step('DECLARE carries only the review values of NOTIFY', async () => {
+      await waitFor(async () => expect(declaredAnnotations).toHaveLength(1), {
+        timeout: 10000
+      })
+      await expect(declaredAnnotations[0]).not.toHaveProperty('comments')
+      await expect(declaredAnnotations[0]).toMatchObject({
+        'review.comment': notifyAnnotation['review.comment']
+      })
+    })
   }
 }
