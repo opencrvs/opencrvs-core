@@ -53,6 +53,11 @@ import {
 
 import { CREDENTIALS } from '@e2e/support/constants'
 
+// The first attempts of this spec fail for a reason that is not known (#14725).
+// The config records a trace only on the first retry, so keep the trace of each failed attempt here.
+// Playwright allows a worker-scoped option such as `trace` only at the top level of the file.
+test.use({ trace: 'retain-on-failure' })
+
 test.describe('POST /api/events/events/{eventId}/notify', () => {
   let clientToken: string
   let systemAdminToken: string
