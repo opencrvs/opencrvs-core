@@ -973,18 +973,46 @@ export function getCompleteActionDeclaration<
 }
 
 /**
- * Completes an Accepted action's declaration and annotation with those of its
- * original Requested action (the Accepted action's own values win).
+ * Adds the data of the Requested action to its Accepted action.
+ *
+ * The system user can accept an action. Thus, the user, location and signature
+ * come from the Requested action. The declaration, annotation and content are
+ * merged. The values of the Accepted action win.
+ *
+ * The Accepted action keeps its own id, status, createdAt and transactionId.
  */
 function completeAcceptedAction(
   event: EventDocument,
   action: ActionDocument
 ): ActionDocument {
-  return {
+  const completedAction = {
     ...action,
     declaration: getCompleteActionDeclaration({}, event, action),
     annotation: getCompleteActionAnnotation(event, action)
   }
+
+  const requestedAction = action.originalActionId
+    ? event.actions.find(({ id }) => id === action.originalActionId)
+    : undefined
+
+  if (requestedAction?.status !== ActionStatus.Requested) {
+    return completedAction
+  }
+
+  const content = getCompleteActionContent(event, action)
+
+  // Request and acceptance are the same action type, so the merged
+  // content keeps the action's shape.
+  return {
+    ...completedAction,
+    // Who requested the action, as getActionUpdateMetadata resolves it.
+    createdBy: requestedAction.createdBy,
+    createdByRole: requestedAction.createdByRole,
+    createdByUserType: requestedAction.createdByUserType,
+    createdAtLocation: requestedAction.createdAtLocation,
+    createdBySignature: requestedAction.createdBySignature,
+    ...(content ? { content } : {})
+  } as ActionDocument
 }
 
 export function getAcceptedActions(event: EventDocument): ActionDocument[] {
@@ -995,13 +1023,9 @@ export function getAcceptedActions(event: EventDocument): ActionDocument[] {
 
 /**
  * Returns the event with each Accepted action completed with the details of
- * its original Requested action: who requested it, where, and the request's
- * declaration, annotation and content (the Accepted action's own values win).
+ * its original Requested action. See completeAcceptedAction.
  *
- * `$event` conditionals match Accepted actions only, but an Accepted action
- * does not carry everything its request did. A synchronous confirmation drops
- * the request's annotation; an asynchronous `accept` is created by the system
- * user and carries only what the country configuration sent. Without this,
+ * `$event` conditionals match Accepted actions only. Without this,
  * `event.hasAction(...).withTemplate(...)` / `.withFields(...)` would stop
  * matching fields that matched the Requested action.
  */
@@ -1010,29 +1034,11 @@ export function getEventWithCompleteAcceptedActions(
 ): EventDocument {
   return {
     ...event,
-    actions: event.actions.map((action) => {
-      if (!isAcceptedAction(action) || !action.originalActionId) {
-        return action
-      }
-      const requestedAction = event.actions.find(
-        ({ id }) => id === action.originalActionId
-      )
-      if (requestedAction?.status !== ActionStatus.Requested) {
-        return action
-      }
-      const content = getCompleteActionContent(event, action)
-      // Request and acceptance are the same action type, so the merged
-      // content keeps the action's shape.
-      return {
-        ...completeAcceptedAction(event, action),
-        // Who requested the action, as getActionUpdateMetadata resolves it.
-        createdBy: requestedAction.createdBy,
-        createdByRole: requestedAction.createdByRole,
-        createdByUserType: requestedAction.createdByUserType,
-        createdAtLocation: requestedAction.createdAtLocation,
-        ...(content ? { content } : {})
-      } as ActionDocument
-    })
+    actions: event.actions.map((action) =>
+      isAcceptedAction(action) && action.originalActionId
+        ? completeAcceptedAction(event, action)
+        : action
+    )
   }
 }
 
