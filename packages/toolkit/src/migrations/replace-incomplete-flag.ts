@@ -23,12 +23,17 @@
  *     `status: { type: 'exact', term: EventStatus.enum.NOTIFIED }`
  *   - Imports `EventStatus` next to `InherentFlags` when missing
  *   - Lists any other `InherentFlags.INCOMPLETE` reference for manual update
+ *   - Removes the `flags.builtin.incomplete.label` row from
+ *     `src/translations/client.csv`, as nothing shows the flag any more
  */
 
 import { Node, Project, SourceFile, SyntaxKind } from 'ts-morph'
 import path from 'path'
+import { CsvFile, idOf, readCsvFile, writeCsvFile } from '../csv'
 
 const INCOMPLETE = 'InherentFlags.INCOMPLETE'
+const INCOMPLETE_LABEL = 'flags.builtin.incomplete.label'
+const CLIENT_TRANSLATIONS = 'src/translations/client.csv'
 const NOTIFIED_STATUS = `{ type: 'exact', term: EventStatus.enum.NOTIFIED }`
 
 function ensureEventStatusImport(sourceFile: SourceFile) {
@@ -108,7 +113,28 @@ export function replaceIncompleteFlag(sourceFile: SourceFile) {
   return { changed, remaining }
 }
 
+/**
+ * Removes the translation of the incomplete flag from the file in place.
+ * Returns whether the file had it.
+ */
+export function removeIncompleteFlagTranslation(file: CsvFile) {
+  const body = file.body.filter((line) => idOf(line) !== INCOMPLETE_LABEL)
+  const removed = body.length < file.body.length
+
+  file.body = body
+
+  return removed
+}
+
 export async function main() {
+  const translationsPath = path.join(process.cwd(), CLIENT_TRANSLATIONS)
+  const translations = readCsvFile(translationsPath)
+
+  if (translations && removeIncompleteFlagTranslation(translations)) {
+    writeCsvFile(translationsPath, translations)
+    console.log(`  [${CLIENT_TRANSLATIONS}] Removed ${INCOMPLETE_LABEL}`)
+  }
+
   const project = new Project({
     tsConfigFilePath: path.join(process.cwd(), 'tsconfig.json')
   })

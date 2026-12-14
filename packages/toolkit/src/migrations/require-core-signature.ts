@@ -26,6 +26,7 @@ import {
   Node,
   ObjectLiteralExpression,
   Project,
+  PropertyAccessExpression,
   SourceFile,
   ExpressionStatement,
   Statement,
@@ -756,6 +757,13 @@ function findTokenReads(sourceFile: SourceFile) {
     )
 }
 
+/** What the read gets from a request that core signs, for the warning. */
+function describeTokenRead(read: PropertyAccessExpression) {
+  return read.getName() === 'credentials'
+    ? "reads the credentials of the incoming request. On a route with auth: 'core', they hold only the key ID of core. See the TODO comment."
+    : 'reads the token of the incoming request. Core sends no token with the requests that it signs. See the TODO comment.'
+}
+
 /**
  * Adds the TODO comment above each statement that reads the token of the
  * incoming request. Returns where the reads are after the change.
@@ -844,10 +852,9 @@ export async function main() {
         )
       }
 
-      for (const read of markTokenReads(sourceFile)) {
-        console.warn(
-          `  ⚠️  ${read} reads the token of the incoming request. Core sends no token with the requests that it signs. See the TODO comment.`
-        )
+      markTokenReads(sourceFile)
+      for (const read of findTokenReads(sourceFile)) {
+        console.warn(`  ⚠️  ${location(read)} ${describeTokenRead(read)}`)
       }
     }
 
