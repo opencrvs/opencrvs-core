@@ -45,7 +45,7 @@ import {
 } from '@events/router/trpc'
 import { getApplicationConfig, getRoles } from '@events/service/config/config'
 import { generateHash } from '@events/service/auth/hash'
-import { presignFiles } from '@events/service/files'
+import { fileExists, presignFiles } from '@events/service/files'
 import { getReadableUserFiles } from '@events/service/users/files'
 import {
   getUserRoleAndStatus,
@@ -56,7 +56,6 @@ import {
   queryClientAuditLog,
   writeAuditLog
 } from '@events/storage/postgres/events/auditLog'
-import { fileExists } from '@events/service/files'
 import {
   activateUser,
   createUser,
