@@ -9,17 +9,24 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import {
-  assertOfficeIsActive,
   createToken,
   getUserRoleScopeMapping,
   internalClient,
+  isOfficeActive,
   signRefreshToken
 } from '@auth/features/authenticate/service'
 import { consume, revokeFamily } from '@auth/features/refresh/family'
 import { WEB_USER_JWT_AUDIENCES, JWT_ISSUER } from '@auth/constants'
-import { InactiveOfficeError, TokenUserType, logger } from '@opencrvs/commons'
+import { TokenUserType, logger } from '@opencrvs/commons'
 
 class RefreshTokenError extends Error {}
+
+/**
+ * The refresh is refused because the primary office of the user is inactive.
+ * The handler returns 423, the same status as login, so that the client can
+ * tell the user why the session ended.
+ */
+export class InactiveOfficeRefreshError extends RefreshTokenError {}
 
 export async function refreshToken(
   userId: string,
@@ -56,14 +63,9 @@ export async function refreshToken(
   // Mirror the login rule: a user whose primary office is inactive is refused.
   // Without this, a session that started before the office was deactivated
   // keeps working for as long as the client keeps refreshing.
-  try {
-    await assertOfficeIsActive(primaryOfficeId)
-  } catch (err) {
-    if (err instanceof InactiveOfficeError) {
-      await revokeFamily(familyId)
-      throw new RefreshTokenError('primary office is inactive')
-    }
-    throw err
+  if (!(await isOfficeActive(primaryOfficeId))) {
+    await revokeFamily(familyId)
+    throw new InactiveOfficeRefreshError('primary office is inactive')
   }
 
   // A password change ends every session that started before it. `iat` has

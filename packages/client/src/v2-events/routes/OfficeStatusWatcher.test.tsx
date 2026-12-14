@@ -17,17 +17,10 @@ import { setupServer } from 'msw/node'
 import {
   Location,
   toClientLocation,
-  UUID,
   V2_DEFAULT_MOCK_LOCATIONS
 } from '@opencrvs/commons/client'
-import {
-  AppRouter,
-  queryClient,
-  trpcOptionsProxy,
-  TRPCProvider
-} from '@client/v2-events/trpc'
+import type { AppRouter } from '@client/v2-events/trpc'
 import { buildInactiveLocation } from '@client/tests/v2-events/location.utils'
-import { OfficeStatusWatcher } from './config'
 
 /*
  * https://github.com/opencrvs/opencrvs-core/issues/14727
@@ -35,34 +28,40 @@ import { OfficeStatusWatcher } from './config'
  * A user whose office is deactivated while they are logged in must see the
  * "office inactive" overlay as soon as the client can learn about it. The
  * office is cached with a 24-hour stale time, so today the client only learns
- * about it from the 5-minute poll, which runs only while the app stays in the
- * foreground. On a phone that rarely happens, so the overlay never shows.
+ * about it from the 5-minute poll, which does not run while the app is in the
+ * background.
  *
  * Each test below starts with the office cached as active and fresh (as it is
  * after login, or after the persisted cache is restored), while the server
  * already has it as inactive.
  */
 
-// `setupTests` mocks this module for all tests. These tests need the real
-// query defaults, so they unmock it.
-vi.unmock('@client/v2-events/hooks/useLocations')
+// `setupTests` mocks this module for all tests, and the setup already loads
+// modules that keep the mock. These tests need the real hook and query
+// defaults, so `beforeAll` unmocks it, resets the modules and imports the
+// component and the tRPC client again.
+let OfficeStatusWatcher: typeof import('./OfficeStatusWatcher').OfficeStatusWatcher
+let trpc: typeof import('@client/v2-events/trpc')
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
   links: [httpLink({ url: '/api/events' })]
 })
 
-const activeOffice = V2_DEFAULT_MOCK_LOCATIONS.find(
+const foundOffice = V2_DEFAULT_MOCK_LOCATIONS.find(
   (l) => l.locationType === 'CRVS_OFFICE'
 )
-if (!activeOffice) {
-  throw new Error('V2_DEFAULT_MOCK_LOCATIONS must contain an office')
+if (!foundOffice?.administrativeAreaId) {
+  throw new Error(
+    'V2_DEFAULT_MOCK_LOCATIONS must contain an office in an administrative area'
+  )
 }
+const activeOffice = foundOffice
 
 const inactiveOffice = buildInactiveLocation({
   id: activeOffice.id,
   name: activeOffice.name,
-  locationType: activeOffice.locationType,
-  administrativeAreaId: activeOffice.administrativeAreaId as UUID
+  locationType: 'CRVS_OFFICE',
+  administrativeAreaId: foundOffice.administrativeAreaId
 })
 
 let serverOffice: Location = inactiveOffice
@@ -76,21 +75,25 @@ const server = setupServer(
 )
 
 beforeAll(async () => {
-  // When the module loads, it registers the query defaults of `locations.get`.
-  await import('@client/v2-events/hooks/useLocations')
+  vi.doUnmock('@client/v2-events/hooks/useLocations')
+  vi.resetModules()
+  trpc = await import('@client/v2-events/trpc')
+  // The import also loads the real `useLocations`, which registers the query
+  // defaults of `locations.get`.
+  ;({ OfficeStatusWatcher } = await import('./OfficeStatusWatcher'))
   server.listen()
 })
 afterAll(() => server.close())
 
 beforeEach(() => {
-  queryClient.clear()
+  trpc.queryClient.clear()
   onlineManager.setOnline(true)
   officeRequests = 0
   serverOffice = inactiveOffice
   // The office as the client cached it before it was deactivated. Setting it
   // here marks it as fetched just now, so it is fresh for the 24-hour stale time.
-  queryClient.setQueryData(
-    trpcOptionsProxy.locations.get.queryKey({ id: activeOffice.id }),
+  trpc.queryClient.setQueryData(
+    trpc.trpcOptionsProxy.locations.get.queryKey({ id: activeOffice.id }),
     toClientLocation(activeOffice) as never
   )
 })
@@ -117,11 +120,11 @@ function renderWatcher() {
   caughtError = null
   return render(
     <IntlProvider locale="en" onError={() => undefined}>
-      <TRPCProvider waitForClientRestored={false}>
+      <trpc.TRPCProvider waitForClientRestored={false}>
         <CatchError>
-          <OfficeStatusWatcher officeId={activeOffice!.id} />
+          <OfficeStatusWatcher officeId={activeOffice.id} />
         </CatchError>
-      </TRPCProvider>
+      </trpc.TRPCProvider>
     </IntlProvider>
   )
 }
@@ -143,7 +146,8 @@ test('shows the overlay when the app comes back online', async () => {
   // The office is still active while the app starts.
   serverOffice = activeOffice
   renderWatcher()
-  await act(async () => undefined)
+  // Wait for the fetch at mount, which returns the active office.
+  await waitFor(() => expect(officeRequests).toBeGreaterThan(0))
   expect(caughtError).toBeNull()
 
   // It is deactivated while the device is offline.
@@ -157,7 +161,8 @@ test('shows the overlay when the app comes back online', async () => {
 test('shows the overlay when the app returns to the foreground', async () => {
   serverOffice = activeOffice
   renderWatcher()
-  await act(async () => undefined)
+  // Wait for the fetch at mount, which returns the active office.
+  await waitFor(() => expect(officeRequests).toBeGreaterThan(0))
   expect(caughtError).toBeNull()
 
   // The office is deactivated while the app is in the background.

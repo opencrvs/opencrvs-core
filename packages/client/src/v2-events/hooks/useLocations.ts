@@ -11,7 +11,6 @@
 
 import {
   useQuery,
-  UseQueryOptions,
   useSuspenseQuery,
   UseQueryResult
 } from '@tanstack/react-query'
@@ -111,13 +110,12 @@ export function useLocations() {
     getLocation: {
       useQuery: (
         id: string,
-        options?: Pick<
-          UseQueryOptions,
-          | 'refetchInterval'
-          | 'refetchOnMount'
-          | 'refetchOnReconnect'
-          | 'refetchOnWindowFocus'
-        >
+        options?: {
+          refetchInterval?: number
+          refetchOnMount?: boolean | 'always'
+          refetchOnReconnect?: boolean | 'always'
+          refetchOnWindowFocus?: boolean | 'always'
+        }
       ) => {
         const { queryFn, ...rest } =
           trpcOptionsProxy.locations.get.queryOptions({ id })

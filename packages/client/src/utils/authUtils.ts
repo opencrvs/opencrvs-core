@@ -12,6 +12,7 @@ import decode from 'jwt-decode'
 import { ACCESS_TOKEN_REFRESH_BUFFER_MS } from './constants'
 import { authApi } from '@client/utils/authApi'
 import { ITokenPayload } from '@opencrvs/commons/client'
+import type { LogoutReason } from '@client/profile/profileActions'
 
 export const isTokenStillValid = (decoded: ITokenPayload) => {
   return Number(decoded.exp) * 1000 > Date.now()
@@ -100,10 +101,13 @@ function isAccessTokenFresh(token: string): boolean {
   return expMillis - Date.now() > ACCESS_TOKEN_REFRESH_BUFFER_MS
 }
 
-function forceReauthentication(): never {
+/** The auth service refuses a refresh with 423 when the office of the user is inactive. */
+const OFFICE_INACTIVE_STATUS = 423
+
+function forceReauthentication(reason?: LogoutReason): never {
   localStorage.removeItem('opencrvs')
   removeRefreshToken()
-  window.location.assign('/login')
+  window.location.assign(reason ? `/login?reason=${reason}` : '/login')
   throw new Error('Authentication required')
 }
 
@@ -118,6 +122,10 @@ async function performRefresh(): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: refresh })
   })
+
+  if (res.status === OFFICE_INACTIVE_STATUS) {
+    forceReauthentication('office-inactive')
+  }
 
   if (!res.ok) {
     forceReauthentication()

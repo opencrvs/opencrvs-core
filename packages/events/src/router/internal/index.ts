@@ -88,7 +88,7 @@ export const internalUserRouter = serviceRouter({
         id: z.string(),
         role: z.string(),
         status: z.string(),
-        primaryOfficeId: z.string(),
+        primaryOfficeId: UUID,
         credentialsUpdatedAt: z.string().nullable()
       })
     )

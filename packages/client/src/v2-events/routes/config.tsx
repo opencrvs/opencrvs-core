@@ -53,6 +53,7 @@ import {
   trpcOptionsProxy,
   TRPCProvider
 } from '@client/v2-events/trpc'
+import { OfficeStatusWatcher } from '@client/v2-events/routes/OfficeStatusWatcher'
 import { DeclarationAction } from '@client/v2-events/features/events/components/Action/DeclarationAction'
 import { NavigationHistoryProvider } from '@client/v2-events/components/NavigationStack'
 import { ReadonlyViewIndex } from '@client/v2-events/features/events/ReadOnlyView'
@@ -97,39 +98,6 @@ function PrefetchQueries() {
     void prefetch()
     // NOTE: Using anything else than prefetch will trigger load for each render. Destructure rather than passing entire object.
   }, [prefetch])
-
-  return null
-}
-
-// How often to re-check whether the logged-in user's office has gone inactive.
-const OFFICE_STATUS_POLL_INTERVAL_MS = 5 * 60 * 1000
-
-export function OfficeStatusWatcher({ officeId }: { officeId: string }) {
-  const intl = useIntl()
-  const { getLocation } = useLocations()
-  // The office is cached for a day like other locations, so a cached copy
-  // looks fresh long after the office was deactivated. Fetch it again
-  // whenever the client may have missed a change: at app start, when the
-  // network comes back and when the app returns to the foreground. On a phone
-  // the poll alone rarely runs, because it stops in the background.
-  const { data: office } = getLocation.useQuery(officeId, {
-    refetchInterval: OFFICE_STATUS_POLL_INTERVAL_MS,
-    refetchOnMount: 'always',
-    refetchOnReconnect: 'always',
-    refetchOnWindowFocus: 'always'
-  })
-
-  if (office && !isSelectableAtAnchor(office.versions, todayISO())) {
-    throwStructuredError({
-      title: intl.formatMessage(errorMessages.officeInactive),
-      message: intl.formatMessage(errorMessages.officeInactiveDescription),
-      redirection: {
-        label: intl.formatMessage(buttonMessages.backToLogin),
-        path: buildLoginUrl(intl.locale)
-      },
-      variant: 'notice'
-    })
-  }
 
   return null
 }

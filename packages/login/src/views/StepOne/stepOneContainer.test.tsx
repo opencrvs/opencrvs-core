@@ -49,6 +49,19 @@ describe('Login app step one', () => {
     })
   })
 
+  describe('After the client logs out the user because the office is inactive', () => {
+    it('shows the office inactive message', () => {
+      const { component } = createTestComponent(<StepOneContainer />, {
+        initialEntries: [`${STEP_ONE}?reason=office-inactive`],
+        path: STEP_ONE
+      })
+
+      expect(component.find('#office-inactive-toast').hostNodes().text()).toBe(
+        'Your assigned office has been made inactive. Please contact your administrator to be reassigned'
+      )
+    })
+  })
+
   describe('Step One Form', () => {
     let component: ReactWrapper
 

@@ -12,7 +12,7 @@ import * as jwt from 'jsonwebtoken'
 import { AuthServer } from '@auth/server'
 import { createProductionEnvironmentServer } from '@auth/tests/util'
 import { signRefreshToken } from '@auth/features/authenticate/service'
-import { InactiveOfficeError, TokenUserType } from '@opencrvs/commons'
+import { TokenUserType } from '@opencrvs/commons'
 import * as fetchAny from 'jest-fetch-mock'
 import { DEFAULT_ROLES_DEFINITION } from '@auth/features/authenticate/handler.test'
 
@@ -30,14 +30,14 @@ jest.mock('@auth/features/authenticate/service', () => {
     __esModule: true,
     ...actual,
     internalClient: { user: { getById: { query: jest.fn() } } },
-    assertOfficeIsActive: jest.fn().mockResolvedValue(undefined)
+    isOfficeActive: jest.fn().mockResolvedValue(true)
   }
 })
 
 /* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires */
 let internalClient: { user: { getById: { query: jest.Mock } } }
 let family: { consume: jest.Mock; revokeFamily: jest.Mock }
-let assertOfficeIsActive: jest.Mock
+let isOfficeActive: jest.Mock
 
 function makeRefreshToken(familyId = 'fam-1', jti = 'jti-1') {
   return signRefreshToken('1', TokenUserType.enum.user, familyId, jti)
@@ -52,9 +52,9 @@ describe('refresh token rotation', () => {
     internalClient =
       require('@auth/features/authenticate/service').internalClient
     family = require('@auth/features/refresh/family')
-    assertOfficeIsActive =
-      require('@auth/features/authenticate/service').assertOfficeIsActive
-    assertOfficeIsActive.mockResolvedValue(undefined)
+    isOfficeActive =
+      require('@auth/features/authenticate/service').isOfficeActive
+    isOfficeActive.mockResolvedValue(true)
   })
 
   it('rotates: returns a new access token and a new refresh token', async () => {
@@ -159,7 +159,7 @@ describe('refresh token rotation', () => {
   // Login refuses a user whose primary office is inactive. Refresh must apply
   // the same rule, or a session that started before the office was
   // deactivated keeps working for as long as the user keeps refreshing.
-  it('user whose primary office is inactive → revokes family + 401', async () => {
+  it('user whose primary office is inactive → revokes family + 423', async () => {
     family.consume.mockResolvedValue({
       status: 'rotate',
       userId: '1',
@@ -172,7 +172,7 @@ describe('refresh token rotation', () => {
       primaryOfficeId: 'office-1',
       credentialsUpdatedAt: null
     })
-    assertOfficeIsActive.mockRejectedValue(new InactiveOfficeError())
+    isOfficeActive.mockResolvedValue(false)
     fetch.mockResponseOnce(JSON.stringify(DEFAULT_ROLES_DEFINITION), {
       status: 200
     })
@@ -183,8 +183,9 @@ describe('refresh token rotation', () => {
       payload: { token: await makeRefreshToken('fam-7', 'jti-7') }
     })
 
-    expect(assertOfficeIsActive).toHaveBeenCalledWith('office-1')
-    expect(res.statusCode).toBe(401)
+    expect(isOfficeActive).toHaveBeenCalledWith('office-1')
+    // 423, not 401: the client uses it to tell the user why the session ended.
+    expect(res.statusCode).toBe(423)
     expect(family.revokeFamily).toHaveBeenCalledWith('fam-7')
   })
 

@@ -137,6 +137,22 @@ describe('ensureFreshAccessToken', () => {
     expect(localStorage.getItem('opencrvs-refresh')).toBeNull()
   })
 
+  it('redirects to /login with the reason when the office is inactive', async () => {
+    storeToken(makeJwt(-10))
+    storeRefreshToken(makeJwt(60 * 60 * 24))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 423 })
+    )
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign } as unknown as Location)
+
+    await expect(ensureFreshAccessToken()).rejects.toThrow()
+    expect(assign).toHaveBeenCalledWith('/login?reason=office-inactive')
+    expect(localStorage.getItem('opencrvs')).toBeNull()
+    expect(localStorage.getItem('opencrvs-refresh')).toBeNull()
+  })
+
   it('stores both the rotated access and refresh tokens', async () => {
     storeToken(makeJwt(-10))
     // Use a distinct expiry so oldRefresh !== newRefresh even within the same second
