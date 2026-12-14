@@ -104,11 +104,23 @@ function isAccessTokenFresh(token: string): boolean {
 /** The auth service refuses a refresh with 423 when the office of the user is inactive. */
 const OFFICE_INACTIVE_STATUS = 423
 
+/**
+ * Thrown after the client sends the user to the login page. A caller that
+ * also redirects, such as `checkAuth`, must pass `reason` on, or its redirect
+ * replaces the reason in the URL.
+ */
+export class ReauthenticationError extends Error {
+  constructor(readonly reason?: LogoutReason) {
+    super('Authentication required')
+    this.name = 'ReauthenticationError'
+  }
+}
+
 function forceReauthentication(reason?: LogoutReason): never {
   localStorage.removeItem('opencrvs')
   removeRefreshToken()
   window.location.assign(reason ? `/login?reason=${reason}` : '/login')
-  throw new Error('Authentication required')
+  throw new ReauthenticationError(reason)
 }
 
 async function performRefresh(): Promise<void> {
