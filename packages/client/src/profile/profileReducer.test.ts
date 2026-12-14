@@ -24,6 +24,7 @@ import { getCmd, getModel } from 'redux-loop'
 import { vi, Mock } from 'vitest'
 import type { ITokenPayload } from '@opencrvs/commons/client'
 import { testDataGenerator } from '@client/tests/test-data-generators'
+import { ReauthenticationError } from '@client/utils/authUtils'
 
 storage.removeItem = vi.fn()
 
@@ -69,6 +70,19 @@ describe('profileReducer tests', () => {
     const result = profileReducer(initialState, actions.checkAuth())
     const cmd = getCmd(result) as { func?: unknown }
     expect(typeof cmd.func).toBe('function')
+  })
+
+  it('CHECK_AUTH keeps the logout reason when the refresh is refused', () => {
+    const result = profileReducer(initialState, actions.checkAuth())
+    const cmd = getCmd(result) as {
+      failActionCreator: (error: unknown) => actions.Action
+    }
+    expect(
+      cmd.failActionCreator(new ReauthenticationError('office-inactive'))
+    ).toEqual(actions.redirectToAuthentication(true, 'office-inactive'))
+    expect(cmd.failActionCreator(new Error('other'))).toEqual(
+      actions.redirectToAuthentication(true)
+    )
   })
 
   it('sets user details', async () => {

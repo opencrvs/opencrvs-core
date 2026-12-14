@@ -87,6 +87,7 @@ export async function getUserRoleAndStatus(id: UUID): Promise<
       id: string
       role: string
       status: string
+      primaryOfficeId: UUID
       credentialsUpdatedAt: string | null
     }
   | undefined
@@ -99,6 +100,7 @@ export async function getUserRoleAndStatus(id: UUID): Promise<
       'users.id',
       'users.role',
       'users.status',
+      'users.officeId as primaryOfficeId',
       sql<string | null>`case
         when ${sql.ref('userCredentials.updatedAt')} > ${sql.ref('userCredentials.createdAt')}
         then ${sql.ref('userCredentials.updatedAt')}

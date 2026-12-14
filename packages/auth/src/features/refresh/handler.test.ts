@@ -29,13 +29,15 @@ jest.mock('@auth/features/authenticate/service', () => {
   return {
     __esModule: true,
     ...actual,
-    internalClient: { user: { getById: { query: jest.fn() } } }
+    internalClient: { user: { getById: { query: jest.fn() } } },
+    isOfficeActive: jest.fn().mockResolvedValue(true)
   }
 })
 
 /* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires */
 let internalClient: { user: { getById: { query: jest.Mock } } }
 let family: { consume: jest.Mock; revokeFamily: jest.Mock }
+let isOfficeActive: jest.Mock
 
 function makeRefreshToken(familyId = 'fam-1', jti = 'jti-1') {
   return signRefreshToken('1', TokenUserType.enum.user, familyId, jti)
@@ -50,6 +52,9 @@ describe('refresh token rotation', () => {
     internalClient =
       require('@auth/features/authenticate/service').internalClient
     family = require('@auth/features/refresh/family')
+    isOfficeActive =
+      require('@auth/features/authenticate/service').isOfficeActive
+    isOfficeActive.mockResolvedValue(true)
   })
 
   it('rotates: returns a new access token and a new refresh token', async () => {
@@ -148,6 +153,40 @@ describe('refresh token rotation', () => {
     })
     expect(res.statusCode).toBe(401)
     expect(family.revokeFamily).toHaveBeenCalledWith('fam-9')
+  })
+
+  // https://github.com/opencrvs/opencrvs-core/issues/14727
+  // Login refuses a user whose primary office is inactive. Refresh must apply
+  // the same rule, or a session that started before the office was
+  // deactivated keeps working for as long as the user keeps refreshing.
+  it('user whose primary office is inactive → revokes family + 423', async () => {
+    family.consume.mockResolvedValue({
+      status: 'rotate',
+      userId: '1',
+      newJti: 'jti-2'
+    })
+    internalClient.user.getById.query.mockResolvedValue({
+      id: '1',
+      role: 'NATIONAL_SYSTEM_ADMIN',
+      status: 'active',
+      primaryOfficeId: 'office-1',
+      credentialsUpdatedAt: null
+    })
+    isOfficeActive.mockResolvedValue(false)
+    fetch.mockResponseOnce(JSON.stringify(DEFAULT_ROLES_DEFINITION), {
+      status: 200
+    })
+
+    const res: { statusCode: number } = await server.server.inject({
+      method: 'POST',
+      url: '/refreshToken',
+      payload: { token: await makeRefreshToken('fam-7', 'jti-7') }
+    })
+
+    expect(isOfficeActive).toHaveBeenCalledWith('office-1')
+    // 423, not 401: the client uses it to tell the user why the session ended.
+    expect(res.statusCode).toBe(423)
+    expect(family.revokeFamily).toHaveBeenCalledWith('fam-7')
   })
 
   it('pending user (mid-onboarding) → rotates, not revoked', async () => {

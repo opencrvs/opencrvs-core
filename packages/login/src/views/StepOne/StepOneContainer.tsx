@@ -141,10 +141,14 @@ export function StepOneContainer() {
   const dispatch = useDispatch()
 
   // The client adds `reason=password-changed` when it logs the user out after
-  // a password change
+  // a password change, and `reason=office-inactive` when the auth service
+  // refuses to refresh the session because the office of the user is inactive.
   const logoutReason = useSearchQuery('reason')
   const [showPasswordChanged, setShowPasswordChanged] = React.useState(
     logoutReason === 'password-changed'
+  )
+  const [showOfficeInactive, setShowOfficeInactive] = React.useState(
+    logoutReason === 'office-inactive'
   )
 
   const logo = usePersistentCountryLogo()
@@ -210,6 +214,14 @@ export function StepOneContainer() {
         </Toast>
       ) : isOffline ? (
         <Toast type="error">{intl.formatMessage(messages.networkError)}</Toast>
+      ) : showOfficeInactive ? (
+        <Toast
+          id="office-inactive-toast"
+          type="error"
+          onClose={() => setShowOfficeInactive(false)}
+        >
+          {intl.formatMessage(messages.officeInactiveError)}
+        </Toast>
       ) : (
         showPasswordChanged && (
           <Toast

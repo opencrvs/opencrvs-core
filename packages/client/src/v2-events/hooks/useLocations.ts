@@ -108,7 +108,15 @@ export function useLocations() {
       }
     },
     getLocation: {
-      useQuery: (id: string, options?: { refetchInterval?: number }) => {
+      useQuery: (
+        id: string,
+        options?: {
+          refetchInterval?: number
+          refetchOnMount?: boolean | 'always'
+          refetchOnReconnect?: boolean | 'always'
+          refetchOnWindowFocus?: boolean | 'always'
+        }
+      ) => {
         const { queryFn, ...rest } =
           trpcOptionsProxy.locations.get.queryOptions({ id })
         // The queryFn override above returns a `ClientLocation` (flattened

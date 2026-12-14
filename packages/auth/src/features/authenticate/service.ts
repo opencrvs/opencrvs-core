@@ -158,20 +158,24 @@ export async function authenticate(
   }
 }
 
-/**
- * Throws {@link InactiveOfficeError} if the given office is inactive.
- */
 function isOfficeActiveToday(location: Pick<Location, 'versions'>) {
   const today = new Date().toISOString().slice(0, 10)
   return isSelectableAtAnchor(location.versions, today)
 }
 
-export async function assertOfficeIsActive(officeId: string) {
-  const location = await internalClient.locations.getById.query(
-    officeId as UUID
-  )
+/**
+ * Returns `true` if the given office is active today.
+ */
+export async function isOfficeActive(officeId: UUID) {
+  const location = await internalClient.locations.getById.query(officeId)
+  return isOfficeActiveToday(location)
+}
 
-  if (!isOfficeActiveToday(location)) {
+/**
+ * Throws {@link InactiveOfficeError} if the given office is inactive.
+ */
+export async function assertOfficeIsActive(officeId: string) {
+  if (!(await isOfficeActive(officeId as UUID))) {
     throw new InactiveOfficeError()
   }
 }
