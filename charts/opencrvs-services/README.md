@@ -58,6 +58,8 @@ helm upgrade --install opencrvs oci://ghcr.io/opencrvs/opencrvs-services \
 
 # Configuration options
 
+Many values have a global setting and an optional setting for one service, `<service_name>.<key>`. The chart uses the service value when it is set. An empty service value (`{}`, `[]`, `""`, `0` or `false`) is the same as no value, so the chart uses the global value. A service cannot clear a global value in this way. For example, `auth.node_selector: {}` does not remove the global `node_selector`. The flags `service_account.create` and `service_account.automount_service_account_token` are the exception. They accept `false` for one service.
+
 <table>
     <thead>
         <tr>
