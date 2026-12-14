@@ -36,10 +36,10 @@ describe('updateToolkitDependency', () => {
     expect(
       updateToolkitDependency(
         '{ "dependencies": { "@opencrvs/mosip": "2.0.0-rc.6", "@opencrvs/toolkit": "2.1.4" } }',
-        '2.2.0-beta'
+        '2.2.0'
       )
     ).toBe(
-      '{ "dependencies": { "@opencrvs/mosip": "2.2.0-beta", "@opencrvs/toolkit": "2.2.0-beta" } }'
+      '{ "dependencies": { "@opencrvs/mosip": "2.2.0", "@opencrvs/toolkit": "2.2.0" } }'
     )
   })
 

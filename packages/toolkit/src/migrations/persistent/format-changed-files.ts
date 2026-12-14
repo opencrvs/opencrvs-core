@@ -116,7 +116,7 @@ export async function formatChangedFiles(
       }
     } catch (error) {
       console.warn(
-        `  ⚠️  [${file}] Prettier could not format this file: ${(error as Error).message}`
+        `  ⚠️  [${file}] Prettier could not format this file: ${error instanceof Error ? error.message : String(error)}`
       )
     }
   }

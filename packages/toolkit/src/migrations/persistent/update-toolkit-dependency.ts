@@ -39,10 +39,12 @@ import { findMajorMinor, TOOLKIT_PACKAGE_NAME } from './check-upgrade-path'
 /** The packages that are released together with the toolkit, at its version. */
 const RELEASED_WITH_TOOLKIT = [TOOLKIT_PACKAGE_NAME, '@opencrvs/mosip']
 
-const DEPENDENCY_PATTERN = new RegExp(
-  `("(${RELEASED_WITH_TOOLKIT.map(escapeRegExp).join('|')})"\\s*:\\s*")([^"]*)(")`,
-  'g'
-)
+/** A dependency on one of `RELEASED_WITH_TOOLKIT`, as in `"@opencrvs/mosip": "2.1.0"` */
+const DEPENDENCY_PATTERN =
+  /("(@opencrvs\/toolkit|@opencrvs\/mosip)"\s*:\s*")([^"]*)(")/g
+
+/** The `^` or `~` in front of a version, if any */
+const RANGE_PATTERN = /^[\^~]?/
 
 function escapeRegExp(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -74,7 +76,7 @@ export function updateToolkitDependency(
   packageJson: string,
   toolkitVersion: string
 ): string | undefined {
-  let pinned = false
+  let toolkitUpdated = false
   const updated = packageJson.replace(
     DEPENDENCY_PATTERN,
     (match, before: string, name: string, version: string, after: string) => {
@@ -82,14 +84,17 @@ export function updateToolkitDependency(
         return match
       }
 
-      pinned ||= name === TOOLKIT_PACKAGE_NAME
-      const range = /^[\^~]?/.exec(version)?.[0] ?? ''
+      if (name === TOOLKIT_PACKAGE_NAME) {
+        toolkitUpdated = true
+      }
+      const range = RANGE_PATTERN.exec(version)?.[0] ?? ''
 
       return `${before}${range}${toolkitVersion}${after}`
     }
   )
 
-  const withVersion = pinned
+  // Only the toolkit version tells which version the country config is on
+  const withVersion = toolkitUpdated
     ? setPackageVersion(updated, toolkitVersion)
     : updated
 
@@ -104,10 +109,23 @@ export async function main(toolkitVersion: string) {
     return
   }
 
-  const updated = updateToolkitDependency(
-    fs.readFileSync(packageJsonPath, 'utf-8'),
-    toolkitVersion
-  )
+  let updated: string | undefined
+
+  try {
+    updated = updateToolkitDependency(
+      fs.readFileSync(packageJsonPath, 'utf-8'),
+      toolkitVersion
+    )
+
+    if (updated) {
+      fs.writeFileSync(packageJsonPath, updated)
+    }
+  } catch (error) {
+    console.warn(
+      `  ⚠️  [package.json] Could not update ${RELEASED_WITH_TOOLKIT.join(' and ')}: ${error instanceof Error ? error.message : String(error)}. Set them and "version" to ${toolkitVersion}.`
+    )
+    return
+  }
 
   if (!updated) {
     console.log(
@@ -116,7 +134,6 @@ export async function main(toolkitVersion: string) {
     return
   }
 
-  fs.writeFileSync(packageJsonPath, updated)
   console.log(
     `Updated ${RELEASED_WITH_TOOLKIT.join(', ')} and version to ${toolkitVersion} in package.json. Install the dependencies again to use them.`
   )
