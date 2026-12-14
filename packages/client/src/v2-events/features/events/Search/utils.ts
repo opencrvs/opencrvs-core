@@ -764,16 +764,22 @@ function addressTypeField(
 }
 
 /**
+ * Resets a subfield of the address group when one of `parents` changes.
+ * In a field group, a parent must be named by its full path, or the reset never fires.
+ */
+function resetOn<T extends FieldConfig>(
+  subfield: T,
+  parents: FieldReference[]
+): T {
+  return { ...subfield, parent: parents }
+}
+
+/**
  * The country, admin levels and street fields an address filter is made of,
  * flattened into a FIELD_GROUP under the address field's own id.
  *
  * A declaration keeps only the leaf id; a filter needs every level to remember
  * the name it was picked under. {@link toAddressQueryValue} reverses it.
- *
- * Each level names the country and every higher level as parents, and each
- * street field names the country, by the full path (@see addressTypeField). A
- * change of a parent then clears the field. A parent change does not cascade,
- * so the next level alone is not enough.
  */
 function toAddressSearchGroup(
   field: AddressField,
@@ -792,6 +798,12 @@ function toAddressSearchGroup(
       adminStructure
     )
 
+  const subfield = (id: string) => fieldHelper(field.id).get(id)
+  const country = subfield(countryField.id)
+  // A reset does not cascade, so each level also listens to every level above it.
+  const levelsAbove = (index: number) =>
+    domesticFields.slice(0, index).map(({ id }) => subfield(id))
+
   return {
     id: field.id,
     type: FieldType.FIELD_GROUP,
@@ -804,23 +816,14 @@ function toAddressSearchGroup(
       withAddressDefault(countryField, field.defaultValue),
       addressTypeField(field.id, countryField.id),
       ...domesticFields.map((level, index) =>
-        withAddressDefault(
-          {
-            ...level,
-            parent: [countryField, ...domesticFields.slice(0, index)].map(
-              ({ id }) => fieldHelper(field.id).get(id)
-            )
-          },
-          field.defaultValue
-        )
+        resetOn(withAddressDefault(level, field.defaultValue), [
+          country,
+          ...levelsAbove(index)
+        ])
       ),
-      ...streetAddressFields.map((street) => ({
-        ...street,
-        parent: [
-          fieldHelper(field.id).get(countryField.id),
-          ...([] as FieldReference[]).concat(street.parent ?? [])
-        ]
-      }))
+      ...streetAddressFields.map((street) =>
+        resetOn(street, [country, ...[street.parent ?? []].flat()])
+      )
     ]
   }
 }
