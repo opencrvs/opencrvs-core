@@ -41,7 +41,6 @@ import { NavigationStack } from '@client/v2-events/components/NavigationStack'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
 import { useToastAndRedirect } from '@client/v2-events/features/events/useToastAndRedirect'
 import { useEventConfigurationForRecord } from '../../useEventConfiguration'
-import { useEditTargetActionType } from '../../actions/edit/useEditForm'
 import {
   AvailableActionTypes,
   getAnnotationForActionType,
@@ -166,7 +165,6 @@ function DeclarationActionComponent({
     useDrafts()
 
   const { eventConfiguration } = useEventConfigurationForRecord(event)
-  const editTargetActionType = useEditTargetActionType(event)
 
   useActionGuard(actionType, event, eventConfiguration)
 
@@ -289,11 +287,7 @@ function DeclarationActionComponent({
     // Of NOTIFY, DECLARE and EDIT, only EDIT runs on a record with earlier actions to copy from.
     setAnnotation(
       actionType === ActionType.EDIT
-        ? pickReviewFieldValues(
-            initialAnnotation,
-            eventConfiguration,
-            editTargetActionType
-          )
+        ? pickReviewFieldValues(initialAnnotation, eventConfiguration)
         : initialAnnotation
     )
 

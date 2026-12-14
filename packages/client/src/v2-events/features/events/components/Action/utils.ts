@@ -18,6 +18,7 @@ import {
   EventDocument,
   EventState,
   getActionAnnotation,
+  getActionConfig,
   getActionReviewFields
 } from '@opencrvs/commons/client'
 
@@ -136,21 +137,19 @@ export function getAnnotationForActionType({
 }
 
 /**
- * The review page collects only the values of its review fields. Other values, such as
- * those of the dialog fields (`ActionConfig.form`) of an earlier action, belong to the action that collected them.
- *
- * @param reviewActionType action whose review the page shows
- * @returns the annotation with only the values of the review fields
+ * Earlier actions on the record can have values of dialog fields (`ActionConfig.form`).
+ * Those values belong to the action that collected them, so only the values of review fields are kept.
  */
 export function pickReviewFieldValues(
   annotation: EventState,
-  eventConfiguration: EventConfig,
-  reviewActionType: typeof ActionType.NOTIFY | typeof ActionType.DECLARE
+  eventConfiguration: EventConfig
 ): EventState {
-  const reviewFieldIds = getActionReviewFields(
-    eventConfiguration,
-    reviewActionType
-  ).map(({ id }) => id)
+  const reviewFieldIds = [ActionType.NOTIFY, ActionType.DECLARE]
+    .filter((actionType) => getActionConfig({ eventConfiguration, actionType }))
+    .flatMap((actionType) =>
+      getActionReviewFields(eventConfiguration, actionType)
+    )
+    .map(({ id }) => id)
 
   return pick(annotation, reviewFieldIds)
 }
