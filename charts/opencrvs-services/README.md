@@ -445,6 +445,16 @@ helm upgrade --install opencrvs oci://ghcr.io/opencrvs/opencrvs-services \
             <td>Controls <code>automountServiceAccountToken</code> on generated ServiceAccounts and workload Pod specs. Can be overridden per workload.</td>
         </tr>
         <tr>
+            <td>node_selector</td>
+            <td>{}</td>
+            <td>Label selector for the nodes that run OpenCRVS PODs. A node must have all the labels. The chart renders it as a required <code>nodeAffinity</code> in the POD spec. Configuration is available per service as well, add <code>&lt;service_name&gt;.node_selector</code>. The service value replaces the global value, the two are not merged. The Helm hook Jobs and the restore CronJob use <code>deployment_jobs.node_selector</code>. Example: <code>node_selector: {role: app}</code></td>
+        </tr>
+        <tr>
+            <td>tolerations</td>
+            <td>[]</td>
+            <td>Tolerations for the taints on nodes, in the Kubernetes format. Kubernetes does not start a POD on a node that has a taint that the POD does not tolerate. Use it with <code>node_selector</code> to run the PODs on a node that is kept for one app. Configuration is available per service as well, add <code>&lt;service_name&gt;.tolerations</code>. The service value replaces the global value, the two are not merged. The Helm hook Jobs and the restore CronJob use <code>deployment_jobs.tolerations</code>. Example: <code>tolerations: [{key: dedicated, operator: Equal, value: app, effect: NoSchedule}]</code></td>
+        </tr>
+        <tr>
             <td>strategy.type</td>
             <td>Recreate</td>
             <td>Deployment rollout strategy. <code>Recreate</code> terminates all existing PODs before creating replacement ones, guaranteeing old PODs are gone before new ones start (at the cost of a brief outage). <code>RollingUpdate</code> swaps PODs gradually instead. Configuration is available per service as well, add <code>&ltservice_name&gt.strategy.&ltkey&gt</code></td>
