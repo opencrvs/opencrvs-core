@@ -14,6 +14,7 @@ Prefer the existing docs for key concepts instead of re-deriving:
 
 - Run every task via `nx run`, or `lerna run` (lerna is an nx front-end). Tasks have dependencies which nx resolves, see `nx.json`.
 - Root scripts (typecheck, lint, test) run across all packages via lerna.
+- A checkout can be shallow. Before `git log --since`, `git log --merges` or `git bisect`, run `git fetch --shallow-since=<date> origin develop` or `git fetch --unshallow`.
 
 ```bash
 pnpm typecheck                             # or lint / test
