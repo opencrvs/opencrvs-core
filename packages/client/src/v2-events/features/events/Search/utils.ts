@@ -16,6 +16,7 @@ import {
   FormConditionalContext,
   EventConfig,
   FieldConfig,
+  FieldReference,
   AdministrativeAreas,
   QueryInputType,
   AdvancedSearchField,
@@ -763,6 +764,17 @@ function addressTypeField(
 }
 
 /**
+ * Resets a subfield of the address group when one of `parents` changes.
+ * In a field group, a parent must be named by its full path, or the reset never fires.
+ */
+function resetOn<T extends FieldConfig>(
+  subfield: T,
+  parents: FieldReference[]
+): T {
+  return { ...subfield, parent: parents }
+}
+
+/**
  * The country, admin levels and street fields an address filter is made of,
  * flattened into a FIELD_GROUP under the address field's own id.
  *
@@ -786,6 +798,12 @@ function toAddressSearchGroup(
       adminStructure
     )
 
+  const subfield = (id: string) => fieldHelper(field.id).get(id)
+  const country = subfield(countryField.id)
+  // A reset does not cascade, so each level also listens to every level above it.
+  const levelsAbove = (index: number) =>
+    domesticFields.slice(0, index).map(({ id }) => subfield(id))
+
   return {
     id: field.id,
     type: FieldType.FIELD_GROUP,
@@ -797,10 +815,15 @@ function toAddressSearchGroup(
     fields: [
       withAddressDefault(countryField, field.defaultValue),
       addressTypeField(field.id, countryField.id),
-      ...domesticFields.map((level) =>
-        withAddressDefault(level, field.defaultValue)
+      ...domesticFields.map((level, index) =>
+        resetOn(withAddressDefault(level, field.defaultValue), [
+          country,
+          ...levelsAbove(index)
+        ])
       ),
-      ...streetAddressFields
+      ...streetAddressFields.map((street) =>
+        resetOn(street, [country, ...[street.parent ?? []].flat()])
+      )
     ]
   }
 }

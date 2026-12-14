@@ -8,7 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-
+/* eslint-disable max-lines */
 import React from 'react'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { userEvent, within, expect, waitFor } from 'storybook/test'
@@ -560,6 +560,71 @@ export const ResultsPillEchoesEveryPickedAddressLevel: Story = {
       )
       await expect(canvasElement.textContent).not.toContain(
         'ZZ New Klow Village'
+      )
+    })
+  }
+}
+
+/**
+ * A change of country clears the admin levels that were picked for the old
+ * country. The levels are hidden, so the search must not use them.
+ */
+export const ChangeOfCountryClearsPickedAddressLevels: Story = {
+  parameters: {
+    ...storyParams,
+    token: generator.user.token.communityLeaderSearchAllAndLocation,
+    msw: searchMswConfig
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    await step('Pick a province and a district', async () => {
+      await openAddressAdminChain(canvasElement, canvas)
+      await pickAdminLevel(
+        canvasElement,
+        canvas,
+        'province',
+        'ZZ Old Central State'
+      )
+      await pickAdminLevel(
+        canvasElement,
+        canvas,
+        'district',
+        'ZZ Old Ibombo District'
+      )
+    })
+
+    await step('Change the country to France', async () => {
+      const country = await canvas.findByTestId(
+        `location__${levelId('country')}`
+      )
+      await selectEvent.select(country, 'France')
+
+      await waitFor(async () => {
+        await expect(
+          canvasElement.querySelector(levelSelector('province', 'input'))
+        ).toBeNull()
+      })
+    })
+
+    await step('Search shows only the country', async () => {
+      const searchButton = (
+        await canvas.findAllByRole('button', { name: 'Search' })
+      ).find((btn) => btn.id === 'search')
+
+      if (!searchButton) {
+        throw new Error('Search button not found')
+      }
+
+      await userEvent.click(searchButton)
+      await canvas.findByTestId('search-result', {}, { timeout: 5000 })
+
+      await expect(canvasElement.textContent).toContain('France')
+      await expect(canvasElement.textContent).not.toContain(
+        'ZZ Old Central State'
+      )
+      await expect(canvasElement.textContent).not.toContain(
+        'ZZ Old Ibombo District'
       )
     })
   }
