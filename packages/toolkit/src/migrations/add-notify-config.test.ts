@@ -25,7 +25,7 @@ export declare function toNotificationForm<T>(declaration: T): T
 export declare function toNotificationReview<T>(review: T): T
 `
 
-function rewrite(source: string) {
+function rewrite(source: string, notified: string[] = []) {
   const project = new Project({
     useInMemoryFileSystem: true,
     compilerOptions: {
@@ -39,7 +39,7 @@ function rewrite(source: string) {
   )
   const sourceFile = project.createSourceFile('/src/events/birth.ts', source)
 
-  const changes = addNotifyConfig(sourceFile)
+  const changes = addNotifyConfig(sourceFile, notified)
 
   return { changes, text: sourceFile.getFullText() }
 }
@@ -279,6 +279,80 @@ export const birthEvent = defineConfig({
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('No NOTIFY action')
     )
+  })
+
+  it('adds a NOTIFY action with an empty notification form and review after the DECLARE action of a notified event', () => {
+    const { changes, text } = rewrite(
+      `import { ActionType, defineConfig } from '@opencrvs/toolkit/events'
+
+export const birthEvent = defineConfig({
+  id: 'birth',
+  actions: [
+    {
+      type: ActionType.DECLARE,
+      declaration: BIRTH_DECLARATION_FORM,
+      review: BIRTH_REVIEW
+    },
+    {
+      type: ActionType.READ
+    }
+  ]
+})
+`,
+      ['birth']
+    )
+
+    expect(changes).toBe(1)
+    expect(text)
+      .toBe(`import { ActionType, defineConfig } from '@opencrvs/toolkit/events'
+
+export const birthEvent = defineConfig({
+  id: 'birth',
+  actions: [
+    {
+      type: ActionType.DECLARE,
+      declaration: BIRTH_DECLARATION_FORM,
+      review: BIRTH_REVIEW
+    },
+    {
+      type: ActionType.NOTIFY,
+      label: {
+        defaultMessage: 'Notify',
+        description: 'This is shown as the action name anywhere the user can trigger the action from',
+        id: 'event.birth.action.notify.label'
+      },
+      // TODO(OpenCRVS 2.2): Define a custom notification form here, with the fields
+      // that a user with record.notify fills in. Each field must also be in the
+      // declaration form, with the same type. Alternatively, copy the declaration
+      // form with every field optional:
+      //   notificationForm: toNotificationForm(BIRTH_DECLARATION_FORM),
+      // See https://documentation.opencrvs.org/v2.2/technical/guides/version-upgrades
+      notificationForm: {
+        label: {
+          defaultMessage: 'Notification form',
+          description: 'This is what the notification form is referred as',
+          id: 'event.birth.action.notify.form.label'
+        },
+        pages: []
+      },
+      // TODO(OpenCRVS 2.2): Define the review page of the notification here.
+      // Alternatively, copy the review page of the declaration:
+      //   review: toNotificationReview(BIRTH_REVIEW),
+      review: {
+        title: {
+          defaultMessage: 'Notification',
+          description: 'Title of the form to show in review page',
+          id: 'event.birth.action.notify.form.review.title'
+        },
+        fields: []
+      }
+    },
+    {
+      type: ActionType.READ
+    }
+  ]
+})
+`)
   })
 
   it('skips a property whose DECLARE source is not given as a name', () => {

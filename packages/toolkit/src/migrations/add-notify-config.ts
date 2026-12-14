@@ -31,7 +31,14 @@
  *     `review: toNotificationReview(<DECLARE review>)` when missing, after its
  *     `label` (or its `type` when it has no `label`)
  *   - Adds the helpers to the file's `@opencrvs/toolkit/events` import
- *   - Logs events without a NOTIFY action, which cannot be notified
+ *   - Adds a NOTIFY action after the DECLARE action of an event that a role
+ *     holds `record.notify` for, when the event has none. Its notification
+ *     form and review are empty, with a TODO comment: the country defines
+ *     them, or uses `toNotificationForm` and `toNotificationReview`
+ *   - Logs the other events without a NOTIFY action, which cannot be notified
+ *   - Adds a TODO comment above each role scope that core rejects in v2.2: a
+ *     `record.notify` for an event that the role also declares, and a
+ *     `record.edit` that can match DECLARED records of a notified event
  *   - Logs, without changing, configs it cannot rewrite safely: a config not
  *     given as an object literal, `actions` that is not an array literal, a
  *     NOTIFY action not written inline, and a DECLARE `declaration` or
@@ -55,6 +62,8 @@ import {
   applyTextEdits,
   findProperty,
   findToolkitImportName,
+  indentationOf,
+  insertAt,
   insertIntoAction,
   isAction,
   isToolkitDefineConfigCall,
@@ -62,12 +71,19 @@ import {
   mayBeAction,
   TextEdit
 } from './utils'
+import {
+  EventIds,
+  markNotifyScopeConflicts,
+  notifiedEvents
+} from './notify-role-scopes'
 
 const DEFINE_CONFIG_NAME = 'defineConfig'
 const ACTIONS_PROPERTY_NAME = 'actions'
 const DECLARATION_PROPERTY_NAME = 'declaration'
 const NOTIFY_ACTION_TYPE = 'NOTIFY'
 const DECLARE_ACTION_TYPE = 'DECLARE'
+const UPGRADE_GUIDE_URL =
+  'https://documentation.opencrvs.org/v2.2/technical/guides/version-upgrades'
 
 /** The NOTIFY properties added, each copied from a DECLARE property through a toolkit helper. */
 const NOTIFY_PROPERTIES = [
@@ -124,13 +140,6 @@ function findNotifyAction(config: ObjectLiteralExpression, actions: Node[]) {
     mayBeAction(action, NOTIFY_ACTION_TYPE)
   )
 
-  if (candidates.length === 0) {
-    console.warn(
-      `  [${location(config)}] No ${NOTIFY_ACTION_TYPE} action: the event cannot be notified. If a role has \`record.notify\` for it, add a ${NOTIFY_ACTION_TYPE} action with a \`notificationForm\` and \`review\`.`
-    )
-    return undefined
-  }
-
   if (
     candidates.length !== 1 ||
     !Node.isObjectLiteralExpression(candidates[0])
@@ -144,13 +153,154 @@ function findNotifyAction(config: ObjectLiteralExpression, actions: Node[]) {
   return candidates[0]
 }
 
+/** The text of a NOTIFY action with an empty notification form and review. */
+function emptyNotifyAction({
+  type,
+  eventId,
+  declaration,
+  review,
+  indent,
+  unit
+}: {
+  type: string
+  eventId: string
+  declaration: string
+  review: string
+  indent: string
+  unit: string
+}) {
+  const property = indent + unit
+  const nested = property + unit
+  const translation = (
+    defaultMessage: string,
+    description: string,
+    id: string
+  ) => [
+    `${nested}defaultMessage: '${defaultMessage}',`,
+    `${nested}description: '${description}',`,
+    `${nested}id: 'event.${eventId}.action.notify.${id}'`
+  ]
+
+  return [
+    '{',
+    `${property}type: ${type},`,
+    `${property}label: {`,
+    ...translation(
+      'Notify',
+      'This is shown as the action name anywhere the user can trigger the action from',
+      'label'
+    ),
+    `${property}},`,
+    `${property}// TODO(OpenCRVS 2.2): Define a custom notification form here, with the fields`,
+    `${property}// that a user with record.notify fills in. Each field must also be in the`,
+    `${property}// declaration form, with the same type. Alternatively, copy the declaration`,
+    `${property}// form with every field optional:`,
+    `${property}//   notificationForm: toNotificationForm(${declaration}),`,
+    `${property}// See ${UPGRADE_GUIDE_URL}`,
+    `${property}notificationForm: {`,
+    `${nested}label: {`,
+    ...translation(
+      'Notification form',
+      'This is what the notification form is referred as',
+      'form.label'
+    ).map((line) => unit + line),
+    `${nested}},`,
+    `${nested}pages: []`,
+    `${property}},`,
+    `${property}// TODO(OpenCRVS 2.2): Define the review page of the notification here.`,
+    `${property}// Alternatively, copy the review page of the declaration:`,
+    `${property}//   review: toNotificationReview(${review}),`,
+    `${property}review: {`,
+    `${nested}title: {`,
+    ...translation(
+      'Notification',
+      'Title of the form to show in review page',
+      'form.review.title'
+    ).map((line) => unit + line),
+    `${nested}},`,
+    `${nested}fields: []`,
+    `${property}}`,
+    `${indent}}`
+  ].join('\n')
+}
+
+/**
+ * Returns the edit that adds a NOTIFY action after the DECLARE action, when a
+ * role holds `record.notify` for the event. Otherwise logs that the event
+ * cannot be notified.
+ */
+function addNotifyAction(
+  config: ObjectLiteralExpression,
+  declareAction: ObjectLiteralExpression | undefined,
+  notified: EventIds
+): TextEdit | undefined {
+  const id = findProperty(config, 'id')
+  const eventId = Node.isPropertyAssignment(id)
+    ? id.getInitializerOrThrow().getType().getLiteralValue()
+    : undefined
+
+  if (
+    typeof eventId !== 'string' ||
+    (notified !== 'all' && !notified.includes(eventId))
+  ) {
+    console.warn(
+      `  [${location(config)}] No ${NOTIFY_ACTION_TYPE} action: the event cannot be notified. If a role has \`record.notify\` for it, add a ${NOTIFY_ACTION_TYPE} action with a \`notificationForm\` and \`review\`.`
+    )
+    return undefined
+  }
+
+  const declareType = declareAction && findProperty(declareAction, 'type')
+
+  if (!declareAction || !Node.isPropertyAssignment(declareType)) {
+    console.warn(
+      `  ⚠️  [${location(config)}] A role has \`record.notify\` for '${eventId}', but the event has no ${NOTIFY_ACTION_TYPE} action, and no ${DECLARE_ACTION_TYPE} action written inline to add one after. Add a ${NOTIFY_ACTION_TYPE} action with a \`notificationForm\` and \`review\` by hand.`
+    )
+    return undefined
+  }
+
+  const indent = indentationOf(declareAction)
+  const firstProperty = declareAction.getProperties()[0]
+  const unit =
+    (firstProperty && indentationOf(firstProperty).slice(indent.length)) || '  '
+  const declareReference = (name: string) =>
+    referenceOf(
+      findProperty(declareAction, name) ??
+        (name === DECLARATION_PROPERTY_NAME
+          ? findProperty(config, name)
+          : undefined)
+    ) ?? `<the ${DECLARE_ACTION_TYPE} action's ${name}>`
+
+  console.warn(
+    `  ⚠️  [${location(declareAction)}] Added a ${NOTIFY_ACTION_TYPE} action with an empty \`notificationForm\` and \`review\`, because a role has \`record.notify\` for '${eventId}'. Define them, or use \`toNotificationForm\` and \`toNotificationReview\`, as its TODO comments say.`
+  )
+
+  return insertAt(
+    declareAction.getEnd(),
+    `,\n${indent}${emptyNotifyAction({
+      type: declareType
+        .getInitializerOrThrow()
+        .getText()
+        .replace(DECLARE_ACTION_TYPE, NOTIFY_ACTION_TYPE),
+      eventId,
+      declaration: declareReference(DECLARATION_PROPERTY_NAME),
+      review: declareReference('review'),
+      indent,
+      unit
+    })}`
+  )
+}
+
 /**
  * Adds the missing `notificationForm` and `review` to the NOTIFY action of
- * every toolkit `defineConfig` call in the file.
+ * every toolkit `defineConfig` call in the file, and a NOTIFY action to an
+ * event in `notified` that has none.
  *
- * @returns the number of NOTIFY actions rewritten.
+ * @returns the number of NOTIFY actions rewritten or added.
  */
-export function addNotifyConfig(sourceFile: SourceFile): number {
+export function addNotifyConfig(
+  sourceFile: SourceFile,
+  notified: EventIds = []
+): number {
   const configs = sourceFile
     .getDescendantsOfKind(SyntaxKind.CallExpression)
     .filter(isToolkitDefineConfigCall)
@@ -181,12 +331,6 @@ export function addNotifyConfig(sourceFile: SourceFile): number {
       continue
     }
 
-    const notifyAction = findNotifyAction(config, actionsValue.getElements())
-
-    if (!notifyAction) {
-      continue
-    }
-
     const declareAction = actionsValue
       .getElements()
       .find(
@@ -194,6 +338,26 @@ export function addNotifyConfig(sourceFile: SourceFile): number {
           Node.isObjectLiteralExpression(action) &&
           isAction(action, DECLARE_ACTION_TYPE)
       )
+
+    if (
+      !actionsValue
+        .getElements()
+        .some((action) => mayBeAction(action, NOTIFY_ACTION_TYPE))
+    ) {
+      const edit = addNotifyAction(config, declareAction, notified)
+
+      if (edit) {
+        edits.push(edit)
+        changes++
+      }
+      continue
+    }
+
+    const notifyAction = findNotifyAction(config, actionsValue.getElements())
+
+    if (!notifyAction) {
+      continue
+    }
 
     const properties = NOTIFY_PROPERTIES.filter(
       ({ name }) => !findProperty(notifyAction, name)
@@ -269,11 +433,14 @@ async function main() {
 
   console.log(`Found ${sourceFiles.length} source file(s) to analyse.\n`)
 
+  const notified = notifiedEvents(sourceFiles)
   let totalChanges = 0
   const modifiedFiles: SourceFile[] = []
 
   for (const sourceFile of sourceFiles) {
-    const changes = addNotifyConfig(sourceFile)
+    const changes =
+      addNotifyConfig(sourceFile, notified) +
+      markNotifyScopeConflicts(sourceFile)
 
     if (changes > 0) {
       totalChanges += changes
@@ -296,7 +463,7 @@ async function main() {
   }
 
   console.log(
-    `\nDone. Updated ${totalChanges} NOTIFY action(s) across ${modifiedFiles.length} file(s).`
+    `\nDone. Made ${totalChanges} change(s) to NOTIFY actions and role scopes across ${modifiedFiles.length} file(s).`
   )
 }
 
