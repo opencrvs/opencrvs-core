@@ -15,10 +15,10 @@ import {
   field,
   FieldConfig,
   FieldType,
-  not
+  not,
+  or
 } from '@opencrvs/toolkit/events'
 import { InformantType, InformantTypeKey } from '../pages/informant'
-import { hasFatherName } from '../pages/father'
 import {
   informantMessageDescriptors,
   IdType,
@@ -95,7 +95,12 @@ const onlyMotherExist = (informantType: InformantTypeKey) => {
     conditional: and(
       field('informant.relation').isEqualTo(informantType),
       not(field('mother.name').isFalsy()),
-      not(hasFatherName)
+      not(
+        or(
+          not(field('father.name').isFalsy()),
+          not(field('father.firstname').isFalsy())
+        )
+      )
     )
   }
 }
@@ -105,7 +110,10 @@ const onlyFatherExist = (informantType: InformantTypeKey) => {
     type: ConditionalType.SHOW,
     conditional: and(
       field('informant.relation').isEqualTo(informantType),
-      hasFatherName,
+      or(
+        not(field('father.name').isFalsy()),
+        not(field('father.firstname').isFalsy())
+      ),
       field('mother.name').isFalsy()
     )
   }
@@ -116,7 +124,10 @@ const fatherMotherBothExist = (informantType: InformantTypeKey) => {
     type: ConditionalType.SHOW,
     conditional: and(
       field('informant.relation').isEqualTo(informantType),
-      hasFatherName,
+      or(
+        not(field('father.name').isFalsy()),
+        not(field('father.firstname').isFalsy())
+      ),
       not(field('mother.name').isFalsy())
     )
   }
@@ -127,7 +138,12 @@ const fatherMotherBothDoesNotExist = (informantType: InformantTypeKey) => {
     type: ConditionalType.SHOW,
     conditional: and(
       field('informant.relation').isEqualTo(informantType),
-      not(hasFatherName),
+      not(
+        or(
+          not(field('father.name').isFalsy()),
+          not(field('father.firstname').isFalsy())
+        )
+      ),
       field('mother.name').isFalsy()
     )
   }
