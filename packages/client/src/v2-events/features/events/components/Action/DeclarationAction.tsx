@@ -44,7 +44,8 @@ import { useEventConfigurationForRecord } from '../../useEventConfiguration'
 import {
   AvailableActionTypes,
   getAnnotationForActionType,
-  getPreviousDeclarationActionType
+  getPreviousDeclarationActionType,
+  pickReviewFieldValues
 } from './utils'
 
 function isLastActionCorrectionRequest(event: EventDocument) {
@@ -283,7 +284,12 @@ function DeclarationActionComponent({
       actionAnnotation
     )
 
-    setAnnotation(initialAnnotation)
+    // EDIT reuses the NOTIFY or DECLARE annotation, so drop their dialog values.
+    setAnnotation(
+      actionType === ActionType.EDIT
+        ? pickReviewFieldValues(initialAnnotation, eventConfiguration)
+        : initialAnnotation
+    )
 
     /*
      * This is fine to only run once on mount and unmount as

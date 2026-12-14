@@ -18,6 +18,7 @@ import {
   EventDocument,
   EventState,
   getActionAnnotation,
+  getActionConfig,
   getActionReviewFields
 } from '@opencrvs/commons/client'
 
@@ -133,4 +134,23 @@ export function getAnnotationForActionType({
   }
 
   return annotation
+}
+
+/**
+ * Both review fields and dialog fields (`ActionConfig.form`) are stored in `annotation`.
+ * Review field values carry over to later actions. Dialog field values confirm only the action
+ * that collected them and show on that action in the record audit, so they are dropped.
+ */
+export function pickReviewFieldValues(
+  annotation: EventState,
+  eventConfiguration: EventConfig
+): EventState {
+  const reviewFieldIds = [ActionType.NOTIFY, ActionType.DECLARE]
+    .filter((actionType) => getActionConfig({ eventConfiguration, actionType }))
+    .flatMap((actionType) =>
+      getActionReviewFields(eventConfiguration, actionType)
+    )
+    .map(({ id }) => id)
+
+  return pick(annotation, reviewFieldIds)
 }
