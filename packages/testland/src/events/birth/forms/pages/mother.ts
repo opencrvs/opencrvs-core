@@ -171,7 +171,7 @@ export function motherPage(version: BirthVersion) {
                         "Birth date must be 18 years before child's birth date",
                       description:
                         "This is the error message for a birth date after child's birth date",
-                      id: 'event.birth.action.declare.form.section.person.dob.afterChild'
+                      id: 'event.birth.action.declare.form.section.mother.dob.afterChild'
                     },
                     validator: field('mother.dob')
                       .isBefore()

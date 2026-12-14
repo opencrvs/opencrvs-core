@@ -34,7 +34,7 @@ import {
 } from './forms/declaration'
 import { advancedSearchBirth } from './advancedSearch'
 
-import { BIRTH_CERTIFICATE_COLLECTOR_FORM } from './forms/printForm'
+import { birthCertificateCollectorForm } from './forms/printForm'
 import { PlaceOfBirth, TypeOfBirth } from './forms/pages/child'
 import { birthCorrectionForm } from './forms/correctionForm'
 import { birthNotificationForm } from './forms/notificationForm'
@@ -1311,7 +1311,7 @@ const birthVersion = ({
         },
         { id: 'pending-first-certificate-issuance', operation: 'remove' }
       ],
-      printForm: BIRTH_CERTIFICATE_COLLECTOR_FORM
+      printForm: birthCertificateCollectorForm(id)
     },
     {
       type: ActionType.REQUEST_CORRECTION,

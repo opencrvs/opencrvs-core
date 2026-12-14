@@ -9,6 +9,8 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import { expect, test } from '@playwright/test'
+import { faker } from '@faker-js/faker'
+import { ActionType } from '@opencrvs/toolkit/events'
 import { BirthVersion } from '@countryconfig/events/birth/versions'
 import { CREDENTIALS } from '@e2e/support/constants'
 import {
@@ -20,9 +22,12 @@ import {
 import { formatV2ChildName } from '@e2e/support/birth/helpers'
 import {
   BirthVersionLabel,
-  createVersionedRecord,
+  getVersionedDeclaration,
   startBirthDeclaration
 } from '@e2e/support/form-versions'
+import { createDeclaration } from '@e2e/support/test-data/birth-declaration'
+import { selectRequesterType } from '@e2e/support/print-certificate/birth/helpers'
+import { ensureAssignedToUser, selectAction } from '@e2e/support/utils'
 
 const DEPRECATED_NOTE =
   'This is a deprecated form version. It was in use before 1 September 2026.'
@@ -80,10 +85,34 @@ test.describe("Birth form version 'initial'", () => {
     })
   })
 
-  test('A record of version initial can be registered', async ({ page }) => {
+  test('A record of version initial can be registered and printed for the father', async ({
+    page
+  }) => {
     const token = await getToken(CREDENTIALS.REGISTRAR)
-    const { declaration, registrationNumber } = await createVersionedRecord(
+    const father = {
+      firstname: faker.person.firstName('male'),
+      surname: faker.person.lastName('male')
+    }
+    // The form hides these fields when the father is the informant.
+    const {
+      'father.detailsNotAvailable': _detailsNotAvailable,
+      'father.reason': _reason,
+      ...declaration
+    } = await getVersionedDeclaration(token, BirthVersion.INITIAL, {
+      'father.name': father,
+      'father.dob': '1990-01-15',
+      'father.nationality': 'FAR',
+      'father.idType': 'NATIONAL_ID',
+      'father.nid': faker.string.numeric(10),
+      'father.addressSameAs': 'YES',
+      'father.maritalStatus': 'MARRIED'
+    })
+    const { registrationNumber } = await createDeclaration(
       token,
+      { ...declaration, 'informant.relation': 'FATHER' },
+      ActionType.REGISTER,
+      undefined,
+      undefined,
       BirthVersion.INITIAL
     )
     expect(registrationNumber).toBeTruthy()
@@ -94,5 +123,16 @@ test.describe("Birth form version 'initial'", () => {
       BirthVersion.INITIAL
     )
     await expect(page.getByTestId('status-value')).toHaveText('Registered')
+
+    await test.step('The certificate can be printed for the father, who is the informant', async () => {
+      await ensureAssignedToUser(page, CREDENTIALS.REGISTRAR)
+      await selectAction(page, 'Print')
+      await selectRequesterType(page, 'Print and issue to Informant (Father)')
+      await page.getByRole('button', { name: 'Continue' }).click()
+
+      await expect(page.getByText('Verify their identity')).toBeVisible()
+      await expect(page.locator('#maincontent')).toContainText(father.firstname)
+      await expect(page.locator('#maincontent')).toContainText(father.surname)
+    })
   })
 })

@@ -10,11 +10,13 @@
  */
 
 import {
+  ConditionalType,
   defineDeclarationForm,
   FieldType,
   field,
   defineFormPage,
   FieldConfigInput,
+  not,
   PageTypes
 } from '@opencrvs/toolkit/events'
 import {
@@ -243,7 +245,7 @@ function mothersPage(version: BirthVersion) {
                         "Birth date must be 18 years before child's birth date",
                       description:
                         "This is the error message for a birth date after child's birth date",
-                      id: 'event.birth.action.declare.form.section.person.dob.afterChild'
+                      id: 'event.birth.action.declare.form.section.mother.dob.afterChild'
                     },
                     validator: field('mother.dob')
                       .isBefore()
@@ -256,7 +258,14 @@ function mothersPage(version: BirthVersion) {
             defaultMessage: 'Date of birth',
             description: 'This is the label for the field',
             id: 'event.birth.action.declare.form.section.person.field.dob.label'
-          }
+          },
+          // DATA fields also look up this config. Hide it, as the declaration does, when only the age is known.
+          conditionals: [
+            {
+              type: ConditionalType.SHOW,
+              conditional: not(field('mother.dobUnknown').isEqualTo(true))
+            }
+          ]
         },
         {
           valuePath: 'data.birthDate',

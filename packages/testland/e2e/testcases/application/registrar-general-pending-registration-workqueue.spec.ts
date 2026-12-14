@@ -14,7 +14,10 @@ import { CREDENTIALS } from '@e2e/support/constants'
 
 import { formatV2ChildName } from '@e2e/support/birth/helpers'
 import { createDeclaration } from '@e2e/support/test-data/birth-declaration'
-import { getToken, login } from '@e2e/support/helpers'
+import { createDeclaration as createDeathDeclaration } from '@e2e/support/test-data/death-declaration'
+import { getToken, login, validateActionMenuButton } from '@e2e/support/helpers'
+import { openRecordByTitle } from '@e2e/support/print-certificate/birth/helpers'
+import { ensureAssignedToUser } from '@e2e/support/utils'
 import { ActionType } from '@opencrvs/toolkit/events'
 
 test("Registar General's 'Pending registration' -workqueue", async ({
@@ -22,12 +25,25 @@ test("Registar General's 'Pending registration' -workqueue", async ({
 }) => {
   let embassyDeclarationChildName: string
   let registrarDeclarationChildName: string
+  let embassyDeathDeceasedName: string
 
   await test.step('Declare a birth by Embassy Official', async () => {
     const token = await getToken(CREDENTIALS.EMBASSY_OFFICIAL)
 
     const res = await createDeclaration(token, undefined, ActionType.DECLARE)
     embassyDeclarationChildName = formatV2ChildName(res.declaration)
+  })
+
+  await test.step('Declare a death by Embassy Official', async () => {
+    const token = await getToken(CREDENTIALS.EMBASSY_OFFICIAL)
+
+    const res = await createDeathDeclaration(
+      token,
+      undefined,
+      ActionType.DECLARE
+    )
+    const { firstname, surname } = res.declaration['deceased.name']
+    embassyDeathDeceasedName = `${firstname} ${surname}`
   })
 
   await test.step('Declare a birth by Registrar', async () => {
@@ -55,5 +71,11 @@ test("Registar General's 'Pending registration' -workqueue", async ({
     await expect(
       page.getByRole('button', { name: registrarDeclarationChildName })
     ).not.toBeVisible()
+  })
+
+  await test.step('Registrar General can register the death declared by Embassy Official', async () => {
+    await openRecordByTitle(page, embassyDeathDeceasedName)
+    await ensureAssignedToUser(page, CREDENTIALS.REGISTRAR_GENERAL)
+    await validateActionMenuButton(page, 'Register')
   })
 })

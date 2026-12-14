@@ -22,7 +22,10 @@ import { faker } from '@faker-js/faker'
 import { CREDENTIALS } from '@e2e/support/constants'
 import { ensureAssignedToUser, selectAction } from '@e2e/support/utils'
 import { REQUIRED_VALIDATION_ERROR } from '@e2e/support/birth/helpers'
-import { openRecordByTitle } from '@e2e/support/print-certificate/birth/helpers'
+import {
+  openRecordByTitle,
+  selectRequesterType
+} from '@e2e/support/print-certificate/birth/helpers'
 import {
   createDeclaration,
   getDeclaration
@@ -231,5 +234,19 @@ test('Add mother details on review', async ({ page }) => {
 
       await page.locator('#close-dialog').click()
     })
+  })
+
+  await test.step("The identity check shows the mother's age and no date of birth", async () => {
+    await selectAction(page, 'Print')
+    await selectRequesterType(page, 'Print and issue to Mother')
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    await expect(page.getByText('Verify their identity')).toBeVisible()
+    await expect(
+      page.getByText('Age of mother (at the time of event)')
+    ).toBeVisible()
+    await expect(page.getByText('Date of birth', { exact: true })).toHaveCount(
+      0
+    )
   })
 })
