@@ -226,13 +226,11 @@ export function getChangedDeclarationDiff(
     fields
       .filter(
         (field) =>
-          hasDeclarationFieldChanged(
+          hasFieldChanged(
             field,
-            form,
+            visibleForm,
             previousFormValues,
-            eventConfiguration,
-            conditionalContext,
-            fields
+            conditionalContext
           ) || shouldClearNowHiddenField(field)
       )
       .map((field) => {

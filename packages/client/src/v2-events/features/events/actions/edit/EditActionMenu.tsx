@@ -13,6 +13,7 @@ import { useIntl, MessageDescriptor } from 'react-intl'
 import { useTypedSearchParams } from 'react-router-typesafe-routes/dom'
 import styled from 'styled-components'
 import { useNavigate } from 'react-router-dom'
+import { isEmpty } from 'lodash'
 import {
   ActionType,
   EventDocument,
@@ -49,7 +50,6 @@ import { validationErrorsInActionFormExist } from '@client/v2-events/components/
 import { actionIcons } from '@client/v2-events/features/workqueues/Actions/utils'
 import {
   getChangedDeclarationDiff,
-  hasDeclarationFieldChanged,
   hasFieldChanged
 } from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
 import { formForConditionals } from '@client/v2-events/components/forms/formValues'
@@ -229,16 +229,6 @@ function useEditActions(event: EventDocument) {
     eventConfiguration,
     conditionalContext
   )
-  const changedFields = formFields.filter((f) =>
-    hasDeclarationFieldChanged(
-      f,
-      declaration,
-      eventIndex.declaration,
-      eventConfiguration,
-      conditionalContext,
-      formFields
-    )
-  )
 
   const annotation = getAnnotation()
   const acceptedActions = getAcceptedActions(event)
@@ -250,7 +240,7 @@ function useEditActions(event: EventDocument) {
   )
 
   const anyValuesHaveChanged =
-    changedFields.length > 0 || changedAnnotationFields.length > 0
+    !isEmpty(declarationDiff) || changedAnnotationFields.length > 0
 
   const actionConfig = getActionConfig({
     eventConfiguration,

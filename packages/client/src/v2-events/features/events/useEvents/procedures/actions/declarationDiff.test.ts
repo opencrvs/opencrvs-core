@@ -171,6 +171,27 @@ describe('getChangedDeclarationDiff', () => {
     })
   })
 
+  it('gives an empty diff when a toggle is set back and a hidden field keeps a value', () => {
+    const previousFormValues: EventState = {
+      'recommender.none': true
+    }
+    const form: EventState = {
+      'recommender.none': true,
+      'recommender.name': filledName,
+      'recommender.id': 'R-123'
+    }
+
+    const result = getChangedDeclarationDiff(
+      fields,
+      form,
+      previousFormValues,
+      eventConfiguration,
+      conditionalContext
+    )
+
+    expect(result).toEqual({})
+  })
+
   it('does not null a now-hidden field that had no previous value', () => {
     const previousFormValues: EventState = {
       'recommender.none': false
