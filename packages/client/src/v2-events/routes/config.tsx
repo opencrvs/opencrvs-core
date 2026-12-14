@@ -104,11 +104,19 @@ function PrefetchQueries() {
 // How often to re-check whether the logged-in user's office has gone inactive.
 const OFFICE_STATUS_POLL_INTERVAL_MS = 5 * 60 * 1000
 
-function OfficeStatusWatcher({ officeId }: { officeId: string }) {
+export function OfficeStatusWatcher({ officeId }: { officeId: string }) {
   const intl = useIntl()
   const { getLocation } = useLocations()
+  // The office is cached for a day like other locations, so a cached copy
+  // looks fresh long after the office was deactivated. Fetch it again
+  // whenever the client may have missed a change: at app start, when the
+  // network comes back and when the app returns to the foreground. On a phone
+  // the poll alone rarely runs, because it stops in the background.
   const { data: office } = getLocation.useQuery(officeId, {
-    refetchInterval: OFFICE_STATUS_POLL_INTERVAL_MS
+    refetchInterval: OFFICE_STATUS_POLL_INTERVAL_MS,
+    refetchOnMount: 'always',
+    refetchOnReconnect: 'always',
+    refetchOnWindowFocus: 'always'
   })
 
   if (office && !isSelectableAtAnchor(office.versions, todayISO())) {

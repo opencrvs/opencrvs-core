@@ -44,6 +44,7 @@ test('returns role and status for an existing user', async () => {
     id: userId,
     role: 'REGISTRATION_AGENT',
     status: 'active',
+    primaryOfficeId: locations[0].id,
     credentialsUpdatedAt: null
   })
 })
