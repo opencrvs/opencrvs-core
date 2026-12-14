@@ -16,6 +16,7 @@ import {
   FormConditionalContext,
   EventConfig,
   FieldConfig,
+  FieldReference,
   AdministrativeAreas,
   QueryInputType,
   AdvancedSearchField,
@@ -768,6 +769,11 @@ function addressTypeField(
  *
  * A declaration keeps only the leaf id; a filter needs every level to remember
  * the name it was picked under. {@link toAddressQueryValue} reverses it.
+ *
+ * Each level names the country and every higher level as parents, and each
+ * street field names the country, by the full path (@see addressTypeField). A
+ * change of a parent then clears the field. A parent change does not cascade,
+ * so the next level alone is not enough.
  */
 function toAddressSearchGroup(
   field: AddressField,
@@ -797,10 +803,24 @@ function toAddressSearchGroup(
     fields: [
       withAddressDefault(countryField, field.defaultValue),
       addressTypeField(field.id, countryField.id),
-      ...domesticFields.map((level) =>
-        withAddressDefault(level, field.defaultValue)
+      ...domesticFields.map((level, index) =>
+        withAddressDefault(
+          {
+            ...level,
+            parent: [countryField, ...domesticFields.slice(0, index)].map(
+              ({ id }) => fieldHelper(field.id).get(id)
+            )
+          },
+          field.defaultValue
+        )
       ),
-      ...streetAddressFields
+      ...streetAddressFields.map((street) => ({
+        ...street,
+        parent: [
+          fieldHelper(field.id).get(countryField.id),
+          ...([] as FieldReference[]).concat(street.parent ?? [])
+        ]
+      }))
     ]
   }
 }
