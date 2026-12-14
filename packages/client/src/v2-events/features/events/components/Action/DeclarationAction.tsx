@@ -284,7 +284,7 @@ function DeclarationActionComponent({
       actionAnnotation
     )
 
-    // Of NOTIFY, DECLARE and EDIT, only EDIT runs on a record with earlier actions to copy from.
+    // Only EDIT runs on a record with earlier actions to copy from.
     setAnnotation(
       actionType === ActionType.EDIT
         ? pickReviewFieldValues(initialAnnotation, eventConfiguration)
