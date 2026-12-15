@@ -2,6 +2,10 @@
 
 ## 2.0.9
 
+### Bug fixes
+
+- Corrects the misspelling "occured" in the password change and phone number verification modals and in the ErrorText story. The behaviour does not change. [#14749](https://github.com/opencrvs/opencrvs-core/issues/14749)
+
 ## 2.0.8
 
 ### Security

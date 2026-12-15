@@ -53,7 +53,7 @@ export function VerifyCodeView({
 
   const [verifyCode, setVerifyCode] = React.useState(EMPTY_STRING)
   const [isValidLength, setIsValidLength] = React.useState(false)
-  const [errorOccured, setErrorOccured] =
+  const [errorOccurred, setErrorOccurred] =
     React.useState<TRPCClientError<AppRouter> | null>(null)
   const dispatch = useDispatch()
   const isOnline = useOnlineStatus()
@@ -63,12 +63,12 @@ export function VerifyCodeView({
     const value = event.target.value
     setVerifyCode(value)
     setIsValidLength(value.length === 6)
-    setErrorOccured(null)
+    setErrorOccurred(null)
   }
   const restoreState = () => {
     setVerifyCode(EMPTY_STRING)
     setIsValidLength(false)
-    setErrorOccured(null)
+    setErrorOccurred(null)
   }
   const phoneChangeCompleted = () => {
     if (userDetails && phoneNumber) {
@@ -108,7 +108,7 @@ export function VerifyCodeView({
         {
           onSuccess: () => phoneChangeCompleted(),
           onError: (err) => {
-            setErrorOccured(err as TRPCClientError<AppRouter>)
+            setErrorOccurred(err as TRPCClientError<AppRouter>)
           }
         }
       )
@@ -122,7 +122,7 @@ export function VerifyCodeView({
         },
         {
           onSuccess: () => emailChangeCompleted(),
-          onError: (err) => setErrorOccured(err as TRPCClientError<AppRouter>)
+          onError: (err) => setErrorOccurred(err as TRPCClientError<AppRouter>)
         }
       )
     }
@@ -176,7 +176,7 @@ export function VerifyCodeView({
         required={false}
         optionalLabel=""
         error={
-          isConflict(errorOccured)
+          isConflict(errorOccurred)
             ? data.phoneNumber
               ? intl.formatMessage(messages.duplicateUserMobileErrorMessege, {
                   number: phoneNumber
@@ -184,7 +184,7 @@ export function VerifyCodeView({
               : intl.formatMessage(messages.duplicateUserEmailErrorMessege, {
                   email: email
                 })
-            : errorOccured
+            : errorOccurred
               ? intl.formatMessage(messages.incorrectVerifyCode)
               : ''
         }
@@ -193,7 +193,7 @@ export function VerifyCodeView({
           id="VerifyCode"
           type="number"
           touched={true}
-          error={!!errorOccured}
+          error={!!errorOccurred}
           value={verifyCode}
           onChange={onChangeVerifyCode}
         />

@@ -124,7 +124,7 @@ export function PasswordChangeModal({
   const [hasCases, setHasCases] = React.useState(false)
   const [passwordMismatched, setPasswordMismatched] = React.useState(false)
   const [passwordMatched, setPasswordMatched] = React.useState(false)
-  const [errorOccured, setErrorOccured] = React.useState(false)
+  const [errorOccurred, setErrorOccurred] = React.useState(false)
 
   const resetState = () => {
     setCurrentPasswordValue(EMPTY_STRING)
@@ -135,7 +135,7 @@ export function PasswordChangeModal({
     setHasCases(false)
     setPasswordMismatched(false)
     setPasswordMatched(false)
-    setErrorOccured(false)
+    setErrorOccurred(false)
   }
 
   const handleSetCurrentPassword = (
@@ -192,7 +192,7 @@ export function PasswordChangeModal({
             passwordChanged()
           },
           onError: () => {
-            setErrorOccured(true)
+            setErrorOccurred(true)
           }
         }
       )
@@ -237,7 +237,7 @@ export function PasswordChangeModal({
         <Row>
           <PasswordContents>
             <BoxedError>
-              {errorOccured && (
+              {errorOccurred && (
                 <ErrorMessage>
                   {intl.formatMessage(messages.incorrectPassword)}
                 </ErrorMessage>

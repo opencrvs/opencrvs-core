@@ -18,7 +18,7 @@ export default {
 } as Meta
 
 const Template: Story<{}> = () => (
-  <ErrorText>An unexpected error occured</ErrorText>
+  <ErrorText>An unexpected error occurred</ErrorText>
 )
 
 export const ErrorTextView = Template.bind({})
