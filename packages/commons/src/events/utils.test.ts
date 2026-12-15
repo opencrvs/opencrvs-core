@@ -62,6 +62,7 @@ import {
 import { DeclarationFormConfig } from './FormConfig'
 import { DocumentPath } from '../documents'
 import { toNotificationForm } from './toNotificationForm'
+import { flag } from '../conditionals/conditionals'
 
 const commonAction = {
   status: 'Requested' as const,
@@ -1156,6 +1157,59 @@ describe('getActionAnnotationFields() with dialog form', () => {
           surname: 'Doe'
         },
         'applicant.dob': '1990-01-01'
+      })
+    })
+
+    describe('when the date of event refers to a field that is secured while the record is sealed', () => {
+      const eventConfig: EventConfig = {
+        ...tennisClubMembershipEvent,
+        dateOfEvent: field('applicant.dob'),
+        actions: tennisClubMembershipEvent.actions.map((action) =>
+          action.type === ActionType.DECLARE
+            ? {
+                ...action,
+                declaration: {
+                  ...action.declaration,
+                  pages: action.declaration.pages.map((page) => ({
+                    ...page,
+                    fields: page.fields.map((f) =>
+                      f.id === 'applicant.dob'
+                        ? { ...f, secured: flag('sealed') }
+                        : f
+                    )
+                  }))
+                }
+              }
+            : action
+        )
+      }
+
+      const eventIndex = (flags: string[]) => ({
+        ...eventQueryDataGenerator({
+          flags,
+          declaration: { 'applicant.dob': '1990-01-01' }
+        }),
+        dateOfEvent: '1990-01-01'
+      })
+
+      test('removes the date of event from a sealed record', () => {
+        const index = eventIndex(['sealed'])
+        const result = dropSecuredDeclarationFields(eventConfig, index, {
+          eventIndex: index
+        })
+
+        expect(result.declaration).toEqual({})
+        expect(result.dateOfEvent).toBeUndefined()
+      })
+
+      test('keeps the date of event of a record that is not sealed', () => {
+        const index = eventIndex([])
+        const result = dropSecuredDeclarationFields(eventConfig, index, {
+          eventIndex: index
+        })
+
+        expect(result.declaration).toEqual({ 'applicant.dob': '1990-01-01' })
+        expect(result.dateOfEvent).toEqual('1990-01-01')
       })
     })
   })

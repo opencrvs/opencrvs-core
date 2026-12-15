@@ -52,6 +52,7 @@ import {
   EventIndexConditionalContext,
   AnnotationFormValues
 } from '../conditionals/validate-v2'
+import { isFieldReference } from '../conditionals/conditionals'
 import { Draft } from './Draft'
 import { EventDocument } from './EventDocument'
 import { getUUID, UUID } from '../uuid'
@@ -1193,7 +1194,7 @@ export function aggregateActionAnnotations(event: EventDocument): EventState {
  *
  * To keep the views consistent, and not to change if event.get gets triggered, we need to clean out the secured fields.
  *
- * @returns EventIndex without values that evaluate to secured: true.
+ * @returns EventIndex without values that evaluate to secured: true, and without dateOfEvent when it is a copy of such a value.
  */
 export function dropSecuredDeclarationFields(
   eventConfig: EventConfig,
@@ -1216,8 +1217,14 @@ export function dropSecuredDeclarationFields(
     )
   )
 
+  // When the date of event refers to a declaration field, dateOfEvent is a copy of that field's value.
+  const isDateOfEventSecured =
+    isFieldReference(eventConfig.dateOfEvent) &&
+    securedFieldIds.has(eventConfig.dateOfEvent.$$field)
+
   return {
     ...eventIndex,
-    declaration
+    declaration,
+    ...(isDateOfEventSecured && { dateOfEvent: undefined })
   }
 }

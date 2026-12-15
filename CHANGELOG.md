@@ -529,6 +529,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - The edit flow now prefills only review fields from earlier actions, not the values of their dialog fields. Before, when a user used "Declare with edits" on a notified record and left "Additional comments" empty, the declare action stored the comment of the notify action, and the record audit showed it on both actions. [#13675](https://github.com/opencrvs/opencrvs-core/issues/13675)
 - The certificate of a record that a system user accepted, for example a birth registration that MOSIP confirmed, now shows the signature of the registrar. Before, `($action 'REGISTER')` gave the system user, which has no signature. Now an Accepted action takes the user, location and signature from its Requested action. [#14729](https://github.com/opencrvs/opencrvs-core/issues/14729)
+- Search results no longer show the date of event of a record when the date comes from a secured field. Before, a sealed birth record showed the child's date of birth as its date of event, although the record summary hid it. [#14753](https://github.com/opencrvs/opencrvs-core/issues/14753)
 
 ### Security
 
