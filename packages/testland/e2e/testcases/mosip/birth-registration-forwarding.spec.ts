@@ -11,19 +11,25 @@
 import { expect, test } from '@playwright/test'
 import { createClient } from '@opencrvs/toolkit/api'
 import { omit } from 'lodash'
-import { CREDENTIALS, GATEWAY_HOST } from '@e2e/support/constants'
-import { getToken, login, searchFromSearchBar } from '@e2e/support/helpers'
+import { GATEWAY_HOST } from '@e2e/support/constants'
+import { getToken } from '@e2e/support/helpers'
 import {
   createDeclaration,
   getDeclaration
 } from '@e2e/support/test-data/birth-declaration'
 import {
-  navigateToCertificatePrintAction,
+  expectImageToRender,
+  openPrintAction,
   selectCertificationType,
   selectRequesterType
 } from '@e2e/support/print-certificate/birth/helpers'
-import { formatV2ChildName } from '@e2e/support/birth/helpers'
-import { ensureAssignedToUser, selectAction } from '@e2e/support/utils'
+import {
+  createRegistrarWithSignature,
+  loginAsNewUser
+} from '@e2e/support/team/helpers'
+
+// The seeded registrars have no signature, so the test creates a registrar that has one.
+const OFFICE = 'Ibombo District Office'
 
 async function getEventById(eventId: string, token: string) {
   const client = createClient(`${GATEWAY_HOST}/events`, `Bearer ${token}`)
@@ -31,9 +37,18 @@ async function getEventById(eventId: string, token: string) {
 }
 
 test('Birth registration forwarding to MOSIP attributes the certificate to the registrar', async ({
-  page
+  page,
+  browser
 }) => {
-  const token = await getToken(CREDENTIALS.REGISTRAR)
+  const registrar =
+    await test.step('create a registrar with a signature', async () => {
+      const adminPage = await browser.newPage()
+      const user = await createRegistrarWithSignature(adminPage, OFFICE)
+      await adminPage.close()
+      return user
+    })
+
+  const token = await getToken(registrar.username, registrar.password)
 
   const { declaration, eventId } =
     await test.step('register a birth via the MOSIP forwarding flow (accepted asynchronously)', async () => {
@@ -93,14 +108,11 @@ test('Birth registration forwarding to MOSIP attributes the certificate to the r
   })
 
   await test.step('log in as the registrar', async () => {
-    await login(page, CREDENTIALS.REGISTRAR)
+    await loginAsNewUser(page, registrar)
   })
 
   await test.step('open the birth certificate preview', async () => {
-    await searchFromSearchBar(page, formatV2ChildName(declaration))
-
-    await ensureAssignedToUser(page, CREDENTIALS.REGISTRAR)
-    await selectAction(page, 'Print')
+    await openPrintAction(page, declaration, registrar.fullName)
 
     await selectCertificationType(page, 'Birth Certificate')
     await selectRequesterType(page, 'Print and issue to Informant (Mother)')
@@ -110,6 +122,12 @@ test('Birth registration forwarding to MOSIP attributes the certificate to the r
   })
 
   await test.step('"Registered by" shows the registrar who requested the registration', async () => {
-    await expect(page.locator('#print')).toContainText('Kennedy Mweene')
+    await expect(page.locator('#print')).toContainText(registrar.fullName)
+  })
+
+  await test.step('the certificate shows the signature of the registrar who requested the registration', async () => {
+    await expectImageToRender(
+      page.locator('#print [data-testid="registrar-signature"]')
+    )
   })
 })
