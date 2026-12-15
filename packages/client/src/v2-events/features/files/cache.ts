@@ -17,7 +17,8 @@ import {
   EventDocument,
   isFileFieldValue,
   isFileFieldWithOptionValue,
-  getAcceptedActions
+  getAcceptedActions,
+  parseDocumentPath
 } from '@opencrvs/commons/client'
 import { precacheFiles, removeCached } from '@client/v2-events/cache'
 
@@ -76,6 +77,11 @@ export async function cacheFilesFromEventDocument(event: EventDocument) {
   )
 }
 
+/** Keeps the files of users, for example their signatures. Other records use them too. */
 export async function removeCachedFiles(event: EventDocument) {
-  return Promise.all(getEventFilepaths(event).map(removeCached))
+  return Promise.all(
+    getEventFilepaths(event)
+      .filter((path) => parseDocumentPath(path)?.kind !== 'user')
+      .map(removeCached)
+  )
 }
