@@ -155,6 +155,8 @@ function editAccepted() {
 
 const meta: Meta<typeof ReviewIndex> = {
   title: 'Edit/Interaction',
+  // Storybook makes a story from every named export. declare/Review.interaction.stories.tsx
+  // imports this config, so it must stay exported.
   excludeStories: ['eventConfigWithPrintButton'],
   parameters: {
     offline: {
