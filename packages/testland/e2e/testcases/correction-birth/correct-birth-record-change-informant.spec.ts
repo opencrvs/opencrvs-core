@@ -132,9 +132,9 @@ test('Correct record - change informant type', async ({ page }) => {
     await selectAction(page, 'Correct')
   })
 
-  await test.step('Correction requester: legal guardian', async () => {
+  await test.step('Correction requester: informant', async () => {
     await page.locator('#requester____type').click()
-    await page.getByText('Legal Guardian', { exact: true }).click()
+    await page.getByText('Informant (Mother)', { exact: true }).click()
     await page.locator('#reason____option').click()
     await page
       .getByText('Informant provided incorrect information (Material error)', {
@@ -268,7 +268,7 @@ test('Correct record - change informant type', async ({ page }) => {
       page.getByRole('button', { name: 'Correct record' })
     ).toBeEnabled()
 
-    await visible(page, 'Requester', 'Legal Guardian')
+    await visible(page, 'Requester', 'Informant (Mother)')
     await visible(
       page,
       'Reason for correction',
