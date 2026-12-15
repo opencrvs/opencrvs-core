@@ -155,6 +155,7 @@ function editAccepted() {
 
 const meta: Meta<typeof ReviewIndex> = {
   title: 'Edit/Interaction',
+  excludeStories: ['eventConfigWithPrintButton'],
   parameters: {
     offline: {
       events: [eventDocument]
