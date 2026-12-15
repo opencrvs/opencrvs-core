@@ -14,11 +14,13 @@ import { useIntl } from 'react-intl'
 import { useSelector } from 'react-redux'
 import { Button, Icon } from '@opencrvs/components'
 import {
+  ActionStatus,
   ActionType,
   getAcceptedActions,
   getUUID,
   EventDocument,
   EventState,
+  TokenUserType,
   User
 } from '@opencrvs/commons/client'
 import { getUserDetails } from '@client/profile/profileSelectors'
@@ -48,6 +50,8 @@ interface PrintButtonProps {
 
 const addedButtonLabel = { id: 'buttons.print', defaultMessage: 'Print' }
 
+const DECLARATION_ACTION_UPDATE = 'UPDATE' as const
+
 /**
  * Adds a client-only action for the action that is in progress, so that the
  * certificate can show e.g. the details of the current user. A record that is
@@ -74,14 +78,14 @@ export function withActionInProgress(
     actions: [
       ...actions,
       {
-        type: isDeclared ? 'UPDATE' : ActionType.DECLARE,
+        type: isDeclared ? DECLARATION_ACTION_UPDATE : ActionType.DECLARE,
         id: getUUID(),
         transactionId: getUUID(),
-        createdByUserType: 'user',
+        createdByUserType: TokenUserType.enum.user,
         createdAt: new Date().toISOString(),
         createdBy: user.id,
         createdByRole: user.role,
-        status: 'Accepted',
+        status: ActionStatus.Accepted,
         declaration,
         annotation,
         originalActionId: null,
