@@ -15,10 +15,12 @@ import createFetchMock from 'vitest-fetch-mock'
 import { ContentSvg } from 'pdfmake/interfaces'
 import {
   ActionDocument,
+  ActionType,
   AddressType,
   DocumentPath,
   EventDocument,
   eventQueryDataGenerator,
+  generateEventDocument,
   tennisClubMembershipEvent,
   UUID,
   V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS_MAP,
@@ -28,6 +30,7 @@ import {
 import { testDataGenerator } from '@client/tests/test-data-generators'
 import { toFileUrl } from '@client/v2-events/cache'
 import { FileWithOption } from '@client/v2-events/components/forms/inputs/FileInput/DocumentUploaderWithOption'
+import { withActionInProgress } from '@client/v2-events/features/events/registered-fields/AlphaPrintButton'
 import {
   tennisClubMembershipEventDocument,
   tennisClubMembershipEventIndex,
@@ -592,6 +595,30 @@ describe('SVG compiler', () => {
       expectRenderOutput(
         `<svg><text>{{$lookup ($action 'REGISTER') 'createdBySignature'}}</text></svg>`,
         '<svg><text>/aa13a268-ae48-4a30-9450-554aebaab203/signature.png</text></svg>'
+      )
+    })
+
+    it('renders the review signature of a record that is printed before it is declared', () => {
+      const created = generateEventDocument({
+        configuration: tennisClubMembershipEvent,
+        actions: [{ type: ActionType.CREATE }]
+      })
+      const fixture = withActionInProgress(created, {
+        declaration: {},
+        annotation: {
+          'review.signature': {
+            path: `events/${created.id}/signature.png`,
+            originalFilename: 'signature.png',
+            type: 'image/png'
+          }
+        },
+        user: testDataGenerator(2323).user.localRegistrar().v2
+      })
+
+      expectRenderOutput(
+        `<svg><image href="{{$lookup ($action 'DECLARE') 'annotation.review.signature'}}"/></svg>`,
+        `<svg><image href="/events/${created.id}/signature.png"/></svg>`,
+        { fixture }
       )
     })
   })
