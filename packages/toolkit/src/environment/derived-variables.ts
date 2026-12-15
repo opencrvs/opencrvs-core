@@ -111,6 +111,13 @@ export const derivedVariables = [
     scope: 'ENVIRONMENT'
   },
   {
+    name: 'KUBE_ETCD_ENCRYPTION_KEY',
+    valueLabel: 'KUBE_ETCD_ENCRYPTION_KEY',
+    valueType: 'SECRET',
+    type: 'disabled',
+    scope: 'ENVIRONMENT'
+  },
+  {
     name: 'GH_ENCRYPTION_PASSWORD',
     valueLabel: 'GH_ENCRYPTION_PASSWORD',
     valueType: 'SECRET',
