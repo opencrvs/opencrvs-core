@@ -14,9 +14,12 @@ import { useIntl } from 'react-intl'
 import { useSelector } from 'react-redux'
 import { Button, Icon } from '@opencrvs/components'
 import {
+  ActionType,
   getAcceptedActions,
   getUUID,
-  EventDocument
+  EventDocument,
+  EventState,
+  User
 } from '@opencrvs/commons/client'
 import { getUserDetails } from '@client/profile/profileSelectors'
 import { usePrintableCertificate } from '@client/v2-events/hooks/usePrintableCertificate'
@@ -26,6 +29,7 @@ import { useLocations } from '@client/v2-events/hooks/useLocations'
 import { useAppConfig } from '@client/v2-events/hooks/useAppConfig'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
 import { useEventFormData } from '../useEventFormData'
+import { useActionAnnotation } from '../useActionAnnotation'
 import { useAdministrativeAreas } from '../../../hooks/useAdministrativeAreas'
 
 interface PrintButtonProps {
@@ -45,11 +49,48 @@ interface PrintButtonProps {
 const addedButtonLabel = { id: 'buttons.print', defaultMessage: 'Print' }
 
 /**
- * Client-only synthetic action appended before certificate rendering, which represents the current printing action.
- * This allows e.g. current user details to be accessed on the SVG being printed.
+ * Adds a client-only action for the action that is in progress, so that the
+ * certificate can show e.g. the details of the current user. A record that is
+ * not declared yet gets a DECLARE action, so that the certificate shows the
+ * values of the review page, e.g. the signature of the informant.
  */
-const DECLARATION_ACTION_UPDATE = 'UPDATE' as const
-type DECLARATION_ACTION_UPDATE = typeof DECLARATION_ACTION_UPDATE
+export function withActionInProgress(
+  event: EventDocument,
+  {
+    declaration,
+    annotation,
+    user
+  }: {
+    declaration: EventState
+    annotation: EventState
+    user: User
+  }
+) {
+  const actions = getAcceptedActions(event)
+  const isDeclared = actions.some(({ type }) => type === ActionType.DECLARE)
+
+  return {
+    ...event,
+    actions: [
+      ...actions,
+      {
+        type: isDeclared ? 'UPDATE' : ActionType.DECLARE,
+        id: getUUID(),
+        transactionId: getUUID(),
+        createdByUserType: 'user',
+        createdAt: new Date().toISOString(),
+        createdBy: user.id,
+        createdByRole: user.role,
+        status: 'Accepted',
+        declaration,
+        annotation,
+        originalActionId: null,
+        createdBySignature: user.signature,
+        createdAtLocation: user.primaryOfficeId
+      }
+    ]
+  } as EventDocument
+}
 
 function AlphaPrintButtonInput({
   id,
@@ -64,13 +105,13 @@ function AlphaPrintButtonInput({
   const { getUsers } = useUsers()
   const { getLocations } = useLocations()
   const { getAdministrativeAreas } = useAdministrativeAreas()
-  const actions = getAcceptedActions(event)
   const users = getUsers.getAllCached()
   const locations = getLocations.useSuspenseQuery()
   const administrativeAreas = getAdministrativeAreas.useSuspenseQuery()
 
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const formDeclaration = useEventFormData((state) => state.getFormValues())
+  const annotation = useActionAnnotation((state) => state.annotation) ?? {}
 
   const userDetails = useSelector(getUserDetails)
 
@@ -83,30 +124,14 @@ function AlphaPrintButtonInput({
     throw new Error('User details are not available')
   }
 
-  const actionsWithAnOptimisticPrintAction = [
-    ...actions,
-    {
-      type: DECLARATION_ACTION_UPDATE,
-      id: getUUID(),
-      transactionId: getUUID(),
-      createdByUserType: 'user',
-      createdAt: new Date().toISOString(),
-      createdBy: userDetails.id,
-      createdByRole: userDetails.role,
-      status: 'Accepted',
-      declaration: formDeclaration,
-      annotation: null,
-      originalActionId: null,
-      createdBySignature: userDetails.signature,
-      createdAtLocation: userDetails.primaryOfficeId
-    }
-  ]
+  const eventWithActionInProgress = withActionInProgress(event, {
+    declaration: formDeclaration,
+    annotation,
+    user: userDetails
+  })
 
   const { preparePdfCertificate } = usePrintableCertificate({
-    event: {
-      ...event,
-      actions: actionsWithAnOptimisticPrintAction
-    } as EventDocument,
+    event: eventWithActionInProgress,
     config: eventConfiguration,
     locations,
     administrativeAreas,
@@ -123,10 +148,9 @@ function AlphaPrintButtonInput({
     onChange?.(new Date().toISOString())
 
     // Follow the new print flow: prepare first, then mutate, then print in the prepared window
-    const openPreparedPdf = await preparePdfCertificate({
-      ...event,
-      actions: actionsWithAnOptimisticPrintAction
-    } as EventDocument)
+    const openPreparedPdf = await preparePdfCertificate(
+      eventWithActionInProgress
+    )
     // Defer recording print action to the dedicated review flow; button just opens prepared PDF
     openPreparedPdf()
   }
