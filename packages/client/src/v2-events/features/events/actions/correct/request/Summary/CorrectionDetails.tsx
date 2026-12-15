@@ -245,8 +245,9 @@ export function CorrectionDetails({
   const eventState = getCurrentEventState(event, eventConfiguration)
   const anchor = recordAnchorDate(eventState)
 
-  // The correction form describes the record as it was before the correction,
-  // so its conditionals use the uncorrected declaration, as in the onboarding.
+  // `form` has the corrected values. The correction form (requester, reason,
+  // identity check) describes the record before the correction, so its
+  // conditionals use the declaration before the correction, as Onboarding does.
   const correctionDetails = buildCorrectionDetails(
     correctionFormPages,
     annotation,
