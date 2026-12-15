@@ -408,10 +408,10 @@ jobs:
     name: Run chromatic visual tests
     needs: prepare-client-tests
     runs-on: ubuntu-26.04
-    # Chromatic visual tests are disabled for now until we find a way to reduce the monthly costs
-    # On average, every day we create roughly 7500 - 10000 snapshots per working day
-    # Snapshots included in our plan are 35 000 per month and all exceeding snapshots are charged at $0.008 per snapshot
-    if: false
+    # Runs only on merges to develop: running on every PR commit used up the monthly snapshot quota
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    permissions:
+      contents: read
     steps:
       # Fresh checkout brings .git (needed by Chromatic's TurboSnap and
       # by the change-detection `git diff` below). The artifact
@@ -463,13 +463,34 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run Chromatic
+        id: chromatic
         if: steps.detect.outputs.affects == 'true'
         working-directory: packages/client
         run: |
           pnpm run chromatic --storybook-build-dir storybook-static --diagnostics-file
           cat chromatic-diagnostics.json
+          echo "changes=$(jq '.build.changeCount // 0' chromatic-diagnostics.json)" >> "$GITHUB_OUTPUT"
+          echo "url=$(jq -r '.build.webUrl // empty' chromatic-diagnostics.json)" >> "$GITHUB_OUTPUT"
         env:
           CHROMATIC_PROJECT_TOKEN: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+
+      - name: Find the Slack mention of the merge author
+        id: author
+        if: always() && steps.detect.outputs.affects == 'true' && (failure() || steps.chromatic.outputs.changes != '0')
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: echo "mention=$(bash .github/scripts/slack-mention.sh "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
+      - name: Notify Slack
+        if: always() && steps.author.outcome == 'success'
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          channel-id: "C08FCLKER8X"
+          slack-message: |
+            ${{ steps.chromatic.outputs.changes > 0 && format('🎨 Chromatic found {0} visual change(s) on develop', steps.chromatic.outputs.changes) || '❌ Chromatic failed on develop' }} after ${{ github.sha }} by ${{ steps.author.outputs.mention }}. Check the build at ${{ steps.chromatic.outputs.url || format('https://github.com/{0}/actions/runs/{1}', github.repository, github.run_id) }}.
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
 
   test-storybook:
     name: Run storybook interaction tests
