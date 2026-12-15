@@ -115,3 +115,64 @@ test('Duplicate overview', async ({ page }) => {
     ).toBeVisible()
   })
 })
+
+test('Mark as not a duplicate', async ({ page }) => {
+  const details = {
+    'child.name': {
+      firstname: faker.person.firstName(),
+      surname: faker.person.lastName()
+    },
+    'child.dob': new Date(Date.now() - 60 * 60 * 24 * 1000)
+      .toISOString()
+      .split('T')[0],
+    'mother.name': {
+      firstname: faker.person.firstName(),
+      surname: faker.person.lastName()
+    },
+    'mother.dob': '1995-09-12',
+    'mother.idType': 'NATIONAL_ID',
+    'mother.nid': faker.string.numeric(10)
+  }
+
+  const name = formatV2ChildName(details)
+  let trackingId: string
+  let duplicateTrackingId: string
+
+  await test.step('Create a record and its potential duplicate', async () => {
+    const token = await getToken(CREDENTIALS.REGISTRAR)
+    trackingId = (await createDeclaration(token, details)).trackingId!
+    duplicateTrackingId = (
+      await createDeclaration(token, details, ActionType.DECLARE)
+    ).trackingId!
+  })
+
+  await test.step("Open the potential duplicate's overview", async () => {
+    await login(page, CREDENTIALS.REGISTRAR)
+    await searchFromSearchBar(page, duplicateTrackingId, false)
+    await openRecordByTitle(page, name)
+    await ensureAssignedToUser(page, CREDENTIALS.REGISTRAR)
+    await expect(
+      page.getByText(`Potential duplicate of record ${trackingId}`)
+    ).toBeVisible()
+  })
+
+  await test.step('Mark as not a duplicate', async () => {
+    await selectAction(page, 'Review potential duplicates')
+    await page.getByRole('button', { name: 'Not a duplicate' }).click()
+    await page.locator('#not-duplicate-confirm').click()
+  })
+
+  await test.step('Duplicate banner and review action are gone', async () => {
+    await expect(page.getByTestId('status-value')).toBeVisible()
+    await expect(
+      page.getByText(`Potential duplicate of record ${trackingId}`)
+    ).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Action', exact: true }).click()
+    await expect(
+      page.locator('#action-Dropdown-Content li:not([disabled])', {
+        hasText: 'Review potential duplicates'
+      })
+    ).toHaveCount(0)
+  })
+})
