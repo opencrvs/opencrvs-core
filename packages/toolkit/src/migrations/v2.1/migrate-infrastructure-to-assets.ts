@@ -70,7 +70,11 @@ import {
 } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
-import { findTemplateDir, listFiles } from './template-files'
+import {
+  findTemplateDir,
+  listFiles,
+  restoreGitignoreName
+} from './template-files'
 
 const INFRASTRUCTURE_DIR = 'infrastructure'
 const ASSETS_DIR = 'assets'
@@ -233,21 +237,29 @@ export function migrateInfrastructureToAssets(
   const localFiles = listFiles(cwd, INFRASTRUCTURE_DIR)
     .map(relativeTo(INFRASTRUCTURE_DIR))
     .filter(isMigrated)
-  const templateFiles = listFiles(templateDir, ASSETS_DIR).map(
-    relativeTo(ASSETS_DIR)
+  /** Bundled path of each template file, by its path in a country config. */
+  const templateFiles = new Map(
+    listFiles(templateDir, ASSETS_DIR)
+      .map(relativeTo(ASSETS_DIR))
+      .map((file) => [restoreGitignoreName(file), file])
   )
 
   const outcomes: Record<string, Outcome> = {}
   const migrated = new Set<string>()
 
-  for (const file of [...new Set([...templateFiles, ...localFiles])].sort()) {
+  for (const file of [
+    ...new Set([...templateFiles.keys(), ...localFiles])
+  ].sort()) {
     const sourceFile =
       !localFiles.includes(file) && localFiles.includes(SOURCE_OF[file])
         ? SOURCE_OF[file]
         : file
 
     const ours = readIfExists(path.join(infrastructure, sourceFile))
-    const theirsPath = path.join(templateAssets, file)
+    const theirsPath = path.join(
+      templateAssets,
+      templateFiles.get(file) ?? file
+    )
     const theirs = readIfExists(theirsPath)
     const base = ours && readBase(sourceFile)
     const target = path.join(cwd, ASSETS_DIR, file)

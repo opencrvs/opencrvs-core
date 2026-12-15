@@ -80,6 +80,8 @@ TEMPLATE_DIR=../countryconfig-template
 if [ -d "$TEMPLATE_DIR" ]; then
   mkdir -p dist/templates/countryconfig-template
   cp -R $TEMPLATE_DIR/Tiltfile $TEMPLATE_DIR/.tiltignore $TEMPLATE_DIR/tilt $TEMPLATE_DIR/assets $TEMPLATE_DIR/Dockerfile.assets dist/templates/countryconfig-template/
+  # npm never publishes .gitignore files. The codemod restores the name.
+  find dist/templates/countryconfig-template -name .gitignore -exec sh -c 'mv "$1" "${1%.gitignore}gitignore"' _ {} \;
 else
   echo "$TEMPLATE_DIR not found, 'opencrvs upgrade' will not be able to copy the template files"
 fi

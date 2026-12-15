@@ -40,6 +40,17 @@ export function findTemplateDir() {
   return templateDir
 }
 
+/**
+ * npm leaves `.gitignore` files out of published packages, so `build.sh`
+ * bundles them as `gitignore`. Returns the name the file has in a country
+ * config.
+ */
+export function restoreGitignoreName(file: string) {
+  return path.posix.basename(file) === 'gitignore'
+    ? path.posix.join(path.posix.dirname(file), '.gitignore')
+    : file
+}
+
 /** Every file under `dir`, relative to `root`, with forward slashes. */
 export function listFiles(root: string, dir: string): string[] {
   const absolute = path.join(root, dir)

@@ -9,6 +9,7 @@
 - Without `--docker-swarm`, `npx @opencrvs/toolkit upgrade` now deletes what is left in `infrastructure/` once you confirm, as it said it would. Pass `--remove-infrastructure` to delete without asking. Files git does not track are never deleted [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - Tilt now forwards the ports of PostgreSQL (5432), Elasticsearch (9200), Redis (6379) and MinIO (3535 and 3536) to `localhost` while it runs, so a database client can connect without `kubectl port-forward`. Run `npx @opencrvs/toolkit upgrade` to get the new `tilt/common.tilt` in an existing country configuration. [#14687](https://github.com/opencrvs/opencrvs-core/pull/14687)
+- `npx @opencrvs/toolkit upgrade` no longer deletes the `.gitignore` of the Metabase directory, which made the Metabase jar and its `plugins/` show up as untracked files. If you have already upgraded, add `assets/metabase/.gitignore` back with the lines `data`, `plugins`, `.env` and `*metabase.jar`. [#14756](https://github.com/opencrvs/opencrvs-core/pull/14756)
 
 ### Improvements
 

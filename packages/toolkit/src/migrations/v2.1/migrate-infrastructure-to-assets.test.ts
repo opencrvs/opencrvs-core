@@ -139,6 +139,19 @@ describe('migrateInfrastructureToAssets', () => {
     expect(asset('postgres/custom.sh')).toBe('custom\n')
   })
 
+  it('keeps .gitignore files, which the published template has as gitignore', () => {
+    bases['metabase/.gitignore'] = 'plugins\n'
+    local('metabase/.gitignore', 'plugins\n')
+    template('metabase/gitignore', 'plugins\n*metabase.jar\n')
+
+    const { outcomes, migrated } = migrate()
+
+    expect(outcomes).toEqual({ 'metabase/.gitignore': 'copied' })
+    expect(asset('metabase/.gitignore')).toBe('plugins\n*metabase.jar\n')
+    expect(hasAsset('metabase/gitignore')).toBe(false)
+    expect(migrated).toEqual(['metabase/.gitignore'])
+  })
+
   it('drops unchanged v2.0 files the template no longer has', () => {
     bases['metabase/_data/metabase.mv.db'] = 'db\0'
     local('metabase/_data/metabase.mv.db', 'db\0')
