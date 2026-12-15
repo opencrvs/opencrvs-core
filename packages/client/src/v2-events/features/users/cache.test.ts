@@ -219,11 +219,13 @@ describe('user summary caching after event download', () => {
 })
 
 describe('user summary refresh after an avatar change', () => {
-  test('returns the new avatar once changeAvatar invalidates user.list', async () => {
+  beforeEach(() => {
     // No service worker cache in jsdom; precaching just logs and returns
     vi.stubGlobal('caches', { keys: vi.fn().mockResolvedValue([]) })
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
 
+  test('returns the new avatar once changeAvatar invalidates user.list', async () => {
     const wrapper = await makeWrapper()
     const [userId] = USER_IDS
     const newAvatar = `users/${userId}/${getUUID()}.png` as DocumentPath
@@ -256,7 +258,46 @@ describe('user summary refresh after an avatar change', () => {
       expect(result.current.data?.[0]).toMatchObject({ avatar: newAvatar })
     )
     expect(userListSpy).toHaveBeenCalled()
+  })
 
-    vi.unstubAllGlobals()
+  test('returns the new avatar when the user changed it in another session', async () => {
+    const wrapper = await makeWrapper()
+    const [userId] = USER_IDS
+    const newAvatar = `users/${userId}/${getUUID()}.png` as DocumentPath
+
+    // This session shows the assignee of a record, then leaves the page
+    const before = renderHook(() => useUsers().getUsers.useQuery([userId]), {
+      wrapper
+    })
+    await waitFor(() => expect(before.result.current.isSuccess).toBe(true))
+    expect(before.result.current.data?.[0]).not.toHaveProperty('avatar')
+    before.unmount()
+
+    // The user uploads a new avatar in their own session. Nothing
+    // invalidates user.list in this session.
+    server.use(
+      tRPCMsw.user.list.query((ids) => {
+        userListSpy(ids)
+        return USER_SUMMARIES.filter((u) =>
+          (ids as string[]).includes(u.id)
+        ).map((u) => (u.id === userId ? { ...u, avatar: newAvatar } : u))
+      })
+    )
+    // The session fetched the user an hour ago
+    queryClient.setQueryData(
+      trpcOptionsProxy.user.list.queryKey([userId]),
+      before.result.current.data,
+      { updatedAt: Date.now() - 60 * 60 * 1000 }
+    )
+
+    // This session opens the record again
+    const after = renderHook(() => useUsers().getUsers.useQuery([userId]), {
+      wrapper
+    })
+    await waitFor(() =>
+      expect(after.result.current.data?.[0]).toMatchObject({
+        avatar: newAvatar
+      })
+    )
   })
 })
