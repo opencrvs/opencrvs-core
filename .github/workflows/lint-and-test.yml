@@ -491,7 +491,7 @@ jobs:
 
       - name: Write the Slack message
         id: message
-        if: ${{ !cancelled() && (steps.detect.outputs.affects == 'true' || steps.detect.outputs.affects == 'false') }}
+        if: ${{ !cancelled() }}
         env:
           AFFECTS: ${{ steps.detect.outputs.affects }}
           JOB_STATUS: ${{ job.status }}
@@ -502,7 +502,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           COMMIT="<$COMMIT_URL|${GITHUB_SHA::10}>"
-          if [ "$AFFECTS" != "true" ]; then
+          if [ "$AFFECTS" = "false" ]; then
             TEXT="🎨 Chromatic was not run after commit $COMMIT, since no affecting changes were found"
           elif [ "$JOB_STATUS" != "success" ] || [ -z "$CHANGES" ]; then
             TEXT="🎨 Chromatic failed on develop after commit $COMMIT${MENTION:+ by $MENTION}
