@@ -408,10 +408,10 @@ jobs:
     name: Run chromatic visual tests
     needs: prepare-client-tests
     runs-on: ubuntu-26.04
-    # Chromatic visual tests are disabled for now until we find a way to reduce the monthly costs
-    # On average, every day we create roughly 7500 - 10000 snapshots per working day
-    # Snapshots included in our plan are 35 000 per month and all exceeding snapshots are charged at $0.008 per snapshot
-    if: false
+    # Runs only on merges to develop: running on every PR commit used up the monthly snapshot quota
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    permissions:
+      contents: read
     steps:
       # Fresh checkout brings .git (needed by Chromatic's TurboSnap and
       # by the change-detection `git diff` below). The artifact
@@ -463,13 +463,69 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run Chromatic
+        id: chromatic
         if: steps.detect.outputs.affects == 'true'
         working-directory: packages/client
         run: |
           pnpm run chromatic --storybook-build-dir storybook-static --diagnostics-file
           cat chromatic-diagnostics.json
+          echo "changes=$(jq '.build.changeCount // 0' chromatic-diagnostics.json)" >> "$GITHUB_OUTPUT"
+          echo "url=$(jq -r '.build.webUrl // empty' chromatic-diagnostics.json)" >> "$GITHUB_OUTPUT"
         env:
           CHROMATIC_PROJECT_TOKEN: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+
+      - name: Find the Slack mention of the merge author
+        id: author
+        if: always() && steps.detect.outputs.affects == 'true' && (failure() || steps.chromatic.outputs.changes != '0')
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MENTION="$(bash .github/scripts/slack-mention.sh "$GITHUB_SHA")"
+          # Without a Slack user, show the GitHub login like the E2E messages do
+          if [[ "$MENTION" != "<@"* ]]; then
+            MENTION="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.author.login // empty' || true)"
+            MENTION="${MENTION:-$(git log -1 --format=%an "$GITHUB_SHA")}"
+          fi
+          echo "mention=$MENTION" >> "$GITHUB_OUTPUT"
+
+      - name: Write the Slack message
+        id: message
+        if: ${{ !cancelled() && steps.detect.outputs.affects == 'true' }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+          CHANGES: ${{ steps.chromatic.outputs.changes }}
+          BUILD_URL: ${{ steps.chromatic.outputs.url }}
+          MENTION: ${{ steps.author.outputs.mention }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          COMMIT="<$COMMIT_URL|${GITHUB_SHA::10}>"
+          if [ "$JOB_STATUS" != "success" ] || [ -z "$CHANGES" ]; then
+            TEXT="🎨 Chromatic failed on develop after commit $COMMIT${MENTION:+ by $MENTION}
+          ❌ Please check the logs <${BUILD_URL:-$RUN_URL}|here>."
+          elif [ "$CHANGES" = "0" ]; then
+            TEXT="🎨 Chromatic found zero visual changes on develop after commit $COMMIT
+          ✅ Check the build <$BUILD_URL|here>."
+          else
+            TEXT="🎨 Chromatic found $CHANGES visual change(s) on develop after commit $COMMIT${MENTION:+ by $MENTION}
+          👀 Please review the changes <$BUILD_URL|here>."
+          fi
+          { echo "text<<EOF"; echo "$TEXT"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+      - name: Notify Slack
+        if: ${{ !cancelled() && steps.message.outcome == 'success' }}
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          channel-id: "C08FCLKER8X"
+          payload: |
+            {
+              "text": ${{ toJSON(steps.message.outputs.text) }},
+              "unfurl_links": false,
+              "unfurl_media": false
+            }
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
 
   test-storybook:
     name: Run storybook interaction tests
