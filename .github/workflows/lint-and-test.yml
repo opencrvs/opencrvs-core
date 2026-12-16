@@ -20,6 +20,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+env:
+  # The Slack channel for the Chromatic messages
+  SLACK_CHANNEL: C08FCLKER8X
+
 jobs:
   setup:
     name: Setup tests
@@ -520,7 +524,7 @@ jobs:
         if: ${{ !cancelled() && steps.message.outcome == 'success' }}
         uses: slackapi/slack-github-action@v1.26.0
         with:
-          channel-id: "C08FCLKER8X"
+          channel-id: ${{ env.SLACK_CHANNEL }}
           payload: |
             {
               "text": ${{ toJSON(steps.message.outputs.text) }},
@@ -533,7 +537,7 @@ jobs:
   # The chromatic job is skipped when prepare-client-tests is skipped (the merge does not touch the client)
   # or fails, so it cannot post a message itself
   chromatic-skipped:
-    name: Notify Slack that Chromatic was not run
+    name: Notify Slack when the chromatic job cannot run
     needs: [setup, prepare-client-tests]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.setup.result == 'success' && (needs.prepare-client-tests.result == 'skipped' || needs.prepare-client-tests.result == 'failure') }}
     runs-on: ubuntu-26.04
@@ -576,10 +580,10 @@ jobs:
           fi
           { echo "text<<EOF"; echo "$TEXT"; echo "EOF"; } >> "$GITHUB_OUTPUT"
 
-      - name: Notify Slack
+      - name: Notify Slack that Chromatic did not run or the client build failed
         uses: slackapi/slack-github-action@v1.26.0
         with:
-          channel-id: "C08FCLKER8X"
+          channel-id: ${{ env.SLACK_CHANNEL }}
           payload: |
             {
               "text": ${{ toJSON(steps.message.outputs.text) }},
