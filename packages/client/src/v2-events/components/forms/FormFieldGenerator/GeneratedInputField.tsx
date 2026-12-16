@@ -1050,7 +1050,8 @@ export const GeneratedInputField = <T extends FieldConfig>(
         value={field.value}
         onReset={() => {
           if (Array.isArray(fieldDefinition.parent)) {
-            // Keep a parent that only resets the status, e.g. the informant type
+            // Revoke clears a parent only if it is also in `value`,
+            // so that it does not clear a parent such as the informant type
             const sources = [fieldDefinition.value ?? []].flat()
             const isSource = ({ $$field }: { $$field: string }) =>
               sources.length === 0 ||
