@@ -113,8 +113,13 @@ export const getMOSIPIntegrationFields = (
   page: string,
   {
     existingConditionals,
-    esignet = true
-  }: { existingConditionals: FieldConditional[]; esignet?: boolean }
+    esignet = true,
+    parent
+  }: {
+    existingConditionals: FieldConditional[]
+    esignet?: boolean
+    parent?: FieldReference
+  }
 ): FieldConfigInput[] => {
   const existingShowConditional = existingConditionals.find(
     (c) => c.type === ConditionalType.SHOW
@@ -128,7 +133,8 @@ export const getMOSIPIntegrationFields = (
       type: FieldType.VERIFICATION_STATUS,
       parent: [
         field(`${page}.verify-nid-http-fetch`),
-        field(`${page}.id-reader`)
+        field(`${page}.id-reader`),
+        ...(parent ? [parent] : [])
       ],
       label: {
         id: `${page}.verified.status`,

@@ -173,7 +173,8 @@ export const informant = defineFormPage({
           type: ConditionalType.SHOW,
           conditional: informantOtherThanSpouse
         }
-      ]
+      ],
+      parent: field('informant.relation')
     }),
     connectToMOSIPIdReader(
       {

@@ -175,7 +175,8 @@ export function informantPage(version: BirthVersion) {
             type: ConditionalType.SHOW,
             conditional: informantOtherThanParent
           }
-        ]
+        ],
+        parent: field('informant.relation')
       }),
       connectToMOSIPIdReader(
         {

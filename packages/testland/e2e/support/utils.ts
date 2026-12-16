@@ -80,6 +80,7 @@ export async function selectAction(
     | 'Unassign'
     | 'Delete'
     | 'Correct'
+    | 'Correct record'
     | 'Archive'
     | 'Unarchive'
     | 'Reject'
