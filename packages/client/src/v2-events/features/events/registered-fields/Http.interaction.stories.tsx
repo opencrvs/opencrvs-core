@@ -468,37 +468,39 @@ export const FetchOnMountWithoutTrigger: StoryObj<typeof FormFieldGenerator> = {
   }
 }
 
+function HttpTextResponseInCopyComponent() {
+  const allFields = fetchNidFields.flat()
+  const stringifier = useFormDataStringifier(toPlainDate('2025-01-01'))
+  const flattenedIntl = useIntlFormatMessageWithFlattenedParams()
+
+  const FORM_DATA = {
+    'child.http-fetch': {
+      data: '1234567890',
+      loading: false,
+      error: null
+    }
+  }
+  return (
+    <div>
+      <p>
+        {flattenedIntl.formatMessage(
+          {
+            id: 'storybook.http.text.example',
+            defaultMessage:
+              'This is an example of how HTTP Field type data text responses look like'
+          },
+          stringifier(allFields, FORM_DATA)
+        )}
+      </p>
+      <pre>{JSON.stringify(stringifier(allFields, FORM_DATA), null, 2)}</pre>
+    </div>
+  )
+}
+
 export const HttpTextResponseInCopy: StoryObj<typeof Review> = {
   name: 'HTTP data response text to string',
   parameters: {
     layout: 'centered'
   },
-  render: function Component() {
-    const allFields = fetchNidFields.flat()
-    const stringifier = useFormDataStringifier(toPlainDate('2025-01-01'))
-    const flattenedIntl = useIntlFormatMessageWithFlattenedParams()
-
-    const FORM_DATA = {
-      'child.http-fetch': {
-        data: '1234567890',
-        loading: false,
-        error: null
-      }
-    }
-    return (
-      <div>
-        <p>
-          {flattenedIntl.formatMessage(
-            {
-              id: 'storybook.http.text.example',
-              defaultMessage:
-                'This is an example of how HTTP Field type data text responses look like'
-            },
-            stringifier(allFields, FORM_DATA)
-          )}
-        </p>
-        <pre>{JSON.stringify(stringifier(allFields, FORM_DATA), null, 2)}</pre>
-      </div>
-    )
-  }
+  render: () => <HttpTextResponseInCopyComponent />
 }

@@ -222,38 +222,40 @@ export const FetchBrn: Story = {
   }
 }
 
+function HttpJsonResponseInCopyComponent() {
+  const allFields = fetchBrnFields.flat()
+  const stringifier = useFormDataStringifier(toPlainDate('2025-01-01'))
+  const flattenedIntl = useIntlFormatMessageWithFlattenedParams()
+  const FORM_DATA = {
+    'groom.http-fetch': {
+      data: { brn: 'BRN-123456' },
+      loading: false,
+      error: null
+    }
+  }
+  return (
+    <div>
+      <p>
+        {flattenedIntl.formatMessage(
+          {
+            id: 'storybook.http.json.example',
+            defaultMessage:
+              'This is an example of how HTTP Field type data JSON responses look like'
+          },
+          stringifier(allFields, FORM_DATA)
+        )}
+      </p>
+      <pre>{JSON.stringify(stringifier(allFields, FORM_DATA), null, 2)}</pre>
+    </div>
+  )
+}
+
 export const HttpJsonResponseInCopy: StoryObj<typeof Review> = {
   name: 'HTTP data response JSON to string',
   parameters: {
     layout: 'centered'
   },
-  render: function Component() {
-    const allFields = fetchBrnFields.flat()
-    const stringifier = useFormDataStringifier(toPlainDate('2025-01-01'))
-    const flattenedIntl = useIntlFormatMessageWithFlattenedParams()
-    const FORM_DATA = {
-      'groom.http-fetch': {
-        data: { brn: 'BRN-123456' },
-        loading: false,
-        error: null
-      }
-    }
-    return (
-      <div>
-        <p>
-          {flattenedIntl.formatMessage(
-            {
-              id: 'storybook.http.json.example',
-              defaultMessage:
-                'This is an example of how HTTP Field type data JSON responses look like'
-            },
-            stringifier(allFields, FORM_DATA)
-          )}
-        </p>
-        <pre>{JSON.stringify(stringifier(allFields, FORM_DATA), null, 2)}</pre>
-      </div>
-    )
-  }
+  render: () => <HttpJsonResponseInCopyComponent />
 }
 export const HttpPopulatesWithNonDeclarationFields: Story = {
   name: 'HTTP Field type populates correctly with fields not in EventConfig.declaration',
