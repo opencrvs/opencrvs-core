@@ -13,12 +13,13 @@
 
 import React from 'react'
 import { useIntl } from 'react-intl'
-import { get, omit } from 'lodash'
+import { get, omit, uniq } from 'lodash'
 import styled, { keyframes } from 'styled-components'
 import { useField, useFormikContext } from 'formik'
 import {
   FormConditionalContext,
   EventState,
+  FieldReference,
   FieldConfig,
   FieldValue,
   isAddressFieldType,
@@ -1049,25 +1050,29 @@ export const GeneratedInputField = <T extends FieldConfig>(
         required={inputFieldProps.required}
         value={field.value}
         onReset={() => {
-          if (Array.isArray(fieldDefinition.parent)) {
-            onBatchFieldValueChange([
-              ...fieldDefinition.parent.map((parentField) => ({
-                name: makeFormFieldIdFormikCompatible(parentField.$$field),
-                value: undefined
-              })),
-              { name, value: null }
-            ])
-          } else if (fieldDefinition.parent) {
-            onBatchFieldValueChange([
-              {
-                name: makeFormFieldIdFormikCompatible(
-                  fieldDefinition.parent.$$field
-                ),
-                value: undefined
-              },
-              { name, value: null }
-            ])
+          /*
+           * Revoke clears the fields that the status comes from. These are the
+           * fields in `value`. A `parent` that is not in `value`, for example
+           * the informant type, only resets the status, so it is kept.
+           * Without `value`, the parents are the source.
+           */
+          const sources = ([] as FieldReference[]).concat(
+            fieldDefinition.value ?? fieldDefinition.parent ?? []
+          )
+
+          if (sources.length === 0) {
+            return
           }
+
+          onBatchFieldValueChange([
+            ...uniq(sources.map((source) => source.$$field)).map(
+              (sourceId) => ({
+                name: makeFormFieldIdFormikCompatible(sourceId),
+                value: undefined
+              })
+            ),
+            { name, value: null }
+          ])
         }}
       />
     )
