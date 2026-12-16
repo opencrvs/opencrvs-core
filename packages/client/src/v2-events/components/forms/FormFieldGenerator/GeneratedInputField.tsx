@@ -1052,12 +1052,12 @@ export const GeneratedInputField = <T extends FieldConfig>(
           if (Array.isArray(fieldDefinition.parent)) {
             // Revoke clears a parent only if it is also in `value`,
             // so that it does not clear a parent such as the informant type
-            const sources = [fieldDefinition.value ?? []].flat()
-            const isSource = ({ $$field }: { $$field: string }) =>
-              sources.length === 0 ||
-              sources.some((source) => source.$$field === $$field)
+            const valueFields = [fieldDefinition.value ?? []].flat()
+            const inValue = ({ $$field }: { $$field: string }) =>
+              valueFields.length === 0 ||
+              valueFields.some((valueField) => valueField.$$field === $$field)
             onBatchFieldValueChange([
-              ...fieldDefinition.parent.filter(isSource).map((parentField) => ({
+              ...fieldDefinition.parent.filter(inValue).map((parentField) => ({
                 name: makeFormFieldIdFormikCompatible(parentField.$$field),
                 value: undefined
               })),
