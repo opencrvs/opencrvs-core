@@ -15,6 +15,8 @@ set -e
 
 common_config(){
 
+pg_packages=$(dpkg-query -W | grep -E '^postgresql(-client)?-[0-9]+[[:space:]]' | cut -f1)
+[ -z "$pg_packages" ] || apt-mark hold $pg_packages
 apt update -q
 apt upgrade -y -q
 apt install -y -q ca-certificates
