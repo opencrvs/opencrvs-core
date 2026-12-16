@@ -491,8 +491,9 @@ jobs:
 
       - name: Write the Slack message
         id: message
-        if: ${{ !cancelled() && steps.detect.outputs.affects == 'true' }}
+        if: ${{ !cancelled() && (steps.detect.outputs.affects == 'true' || steps.detect.outputs.affects == 'false') }}
         env:
+          AFFECTS: ${{ steps.detect.outputs.affects }}
           JOB_STATUS: ${{ job.status }}
           CHANGES: ${{ steps.chromatic.outputs.changes }}
           BUILD_URL: ${{ steps.chromatic.outputs.url }}
@@ -501,7 +502,9 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           COMMIT="<$COMMIT_URL|${GITHUB_SHA::10}>"
-          if [ "$JOB_STATUS" != "success" ] || [ -z "$CHANGES" ]; then
+          if [ "$AFFECTS" != "true" ]; then
+            TEXT="🎨 Chromatic was not run after commit $COMMIT, since no affecting changes were found"
+          elif [ "$JOB_STATUS" != "success" ] || [ -z "$CHANGES" ]; then
             TEXT="🎨 Chromatic failed on develop after commit $COMMIT${MENTION:+ by $MENTION}
           ❌ Please check the logs <${BUILD_URL:-$RUN_URL}|here>."
           elif [ "$CHANGES" = "0" ]; then
@@ -515,6 +518,33 @@ jobs:
 
       - name: Notify Slack
         if: ${{ !cancelled() && steps.message.outcome == 'success' }}
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          channel-id: "C08FCLKER8X"
+          payload: |
+            {
+              "text": ${{ toJSON(steps.message.outputs.text) }},
+              "unfurl_links": false,
+              "unfurl_media": false
+            }
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+  # The chromatic job is skipped when a merge does not touch the client, so it cannot post this itself
+  chromatic-skipped:
+    name: Notify Slack that Chromatic was not run
+    needs: [setup, prepare-client-tests]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.setup.result == 'success' && needs.prepare-client-tests.result == 'skipped' }}
+    runs-on: ubuntu-26.04
+    permissions: {}
+    steps:
+      - name: Write the Slack message
+        id: message
+        env:
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: echo "text=🎨 Chromatic was not run after commit <$COMMIT_URL|${GITHUB_SHA::10}>, since no affecting changes were found" >> "$GITHUB_OUTPUT"
+
+      - name: Notify Slack
         uses: slackapi/slack-github-action@v1.26.0
         with:
           channel-id: "C08FCLKER8X"
