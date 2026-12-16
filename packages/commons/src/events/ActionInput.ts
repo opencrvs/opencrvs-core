@@ -48,9 +48,9 @@ export const BaseActionInput = z.object({
   )
 })
 
-export const BaseDeclarationActionInput = BaseActionInput.extend({
-  declaration: ActionUpdate.default({})
-})
+export const BaseDeclarationActionInput = BaseActionInput.extend(
+  z.object({ declaration: ActionUpdate.default({}) }).shape
+)
 
 const CreateActionInput = BaseActionInput.extend(
   z.object({
@@ -74,6 +74,12 @@ export type RegisterActionInput = z.infer<typeof RegisterActionInput>
 export const NotifyActionInput = BaseDeclarationActionInput.extend(
   z.object({
     type: z.literal(ActionType.NOTIFY).default(ActionType.NOTIFY),
+    declaration: BaseDeclarationActionInput.shape.declaration.describe(
+      'Values for fields of the notification form, keyed by field id. Fields outside the notification form are rejected. Only these values become part of the record declaration, so any id that needs to be searchable must be a declaration field.'
+    ),
+    annotation: BaseDeclarationActionInput.shape.annotation.describe(
+      'Values for notify-only fields (NOTIFY review and form fields), keyed by field id. These are stored on the NOTIFY action, not in the record declaration.'
+    ),
     // For normal users, the createdAtLocation is resolved on the backend from the user's primaryOfficeId.
     createdAtLocation: UUID.nullish().describe(
       'A valid office location ID. This is required for system users performing actions. The provided location must be a leaf-location, i.e. it must not have any children locations.'
@@ -97,12 +103,11 @@ export const DeclareActionInput = BaseDeclarationActionInput.extend(
   }).shape
 )
 
+export type DeclareActionInput = z.infer<typeof DeclareActionInput>
+
 export const EditActionInput = BaseDeclarationActionInput.extend(
   z.object({
-    type: z.literal(ActionType.EDIT).default(ActionType.EDIT),
-    content: z.object({
-      comment: z.string().describe('Comment for the edit action.').optional()
-    })
+    type: z.literal(ActionType.EDIT).default(ActionType.EDIT)
   }).shape
 )
 
@@ -116,8 +121,6 @@ export const PrintCertificateActionInput = BaseActionInput.extend(
     content: PrintContent.optional()
   }).shape
 )
-
-export type DeclareActionInput = z.infer<typeof DeclareActionInput>
 
 export const RejectDeclarationActionInput = BaseActionInput.extend(
   z.object({
@@ -170,10 +173,21 @@ export type MarkNotDuplicateActionInput = z.infer<
 export const ArchiveActionInput = BaseActionInput.extend(
   z.object({
     type: z.literal(ActionType.ARCHIVE).default(ActionType.ARCHIVE),
-    content: ReasonContent
+    /**
+     * Archiving does not collect a reason on its own. Only the
+     * "mark as duplicate" flow archives with a reason attached.
+     */
+    content: ReasonContent.optional()
   }).shape
 )
 export type ArchiveActionInput = z.infer<typeof ArchiveActionInput>
+
+export const UnarchiveActionInput = BaseActionInput.extend(
+  z.object({
+    type: z.literal(ActionType.UNARCHIVE).default(ActionType.UNARCHIVE)
+  }).shape
+)
+export type UnarchiveActionInput = z.infer<typeof UnarchiveActionInput>
 
 export const AssignActionInput = BaseActionInput.extend(
   z.object({
@@ -281,6 +295,7 @@ export const ActionInput = z
       id: 'MarkNotDuplicateActionInput'
     }),
     ArchiveActionInput.meta({ id: 'ArchiveActionInput' }),
+    UnarchiveActionInput.meta({ id: 'UnarchiveActionInput' }),
     AssignActionInput.meta({ id: 'AssignActionInput' }),
     UnassignActionInput.meta({ id: 'UnassignActionInput' }),
     PrintCertificateActionInput.meta({ id: 'PrintCertificateActionInput' }),

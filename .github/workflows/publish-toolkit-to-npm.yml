@@ -9,45 +9,50 @@
 
 name: Publish toolkit to NPM registry
 run-name: >-
-  Publish ${{ inputs.version || github.event.release.tag_name || 'a release candidate' }}
-  from ${{ inputs.ref || github.event.release.tag_name }}
+  Publish ${{ inputs.version || 'a release candidate' }} from ${{ inputs.ref }}
 on:
   workflow_dispatch:
     inputs:
       ref:
         description: 'Branch or tag to build and publish from'
-        default: release/2.0.2
         required: true
       version:
         description: >-
           npm version to publish as. Empty derives from package.json version
-          and tags as `next` or `vX.Y-next`. Hints: 2.0.3 gives `latest`
-          or `v2.0-latest`, 2.0.3-beta.1 gives `beta`, 2.0.3-rc.3 gives `rc`.
+          and tags as `next` or `vX.Y-next`. Hints: 2.1.0 gives `latest`
+          or `v2.1-latest`, 2.2.0-beta.1 gives `beta`, 2.1.0-rc.3 gives `rc`.
         default: ''
         required: false
       dist_tag:
         description: Optional npm dist-tag override.
         default: ''
         required: false
-  release:
-    types: [published]
+      pin_template:
+        description: >-
+          Also pin countryconfig-template to this release candidate, so
+          template changes that need it can land. A release (X.Y.Z) always
+          pins the template.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   plan:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       sha: ${{ steps.check-version.outputs.sha }}
       toolkit-version: ${{ steps.check-version.outputs.toolkit-version }}
       npm-tag: ${{ steps.check-version.outputs.npm-tag }}
       version-exists: ${{ steps.check-version.outputs.version-exists }}
+      is-release: ${{ steps.check-version.outputs.is-release }}
+      pin-branch: ${{ steps.pin-branch.outputs.name }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.ref || github.event.release.tag_name }}
+          ref: ${{ inputs.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -58,9 +63,8 @@ jobs:
       - name: Check version and derive npm dist-tag
         id: check-version
         env:
-          REF_INPUT: ${{ inputs.ref || github.event.release.tag_name }}
+          REF_INPUT: ${{ inputs.ref }}
           VERSION_INPUT: ${{ inputs.version }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
           DIST_TAG_INPUT: ${{ inputs.dist_tag }}
         run: |
           set -euo pipefail
@@ -69,14 +73,6 @@ jobs:
           # publish job checks out that sha rather than `ref` - a branch
           # tip that might have moved in between.
           RESOLVED_SHA="$(git rev-parse HEAD)"
-
-          # A published GitHub release names the version it releases, so it is
-          # treated exactly like an explicit `version` input from here on: it
-          # takes the released-version dist-tag rules below, never the rc ones.
-          if [ -z "$VERSION_INPUT" ] && [ -n "$RELEASE_TAG" ]; then
-            VERSION_INPUT="${RELEASE_TAG#v}"
-            echo "Publishing from release tag $RELEASE_TAG"
-          fi
 
           if [ -n "$VERSION_INPUT" ]; then
             TOOLKIT_VERSION="$VERSION_INPUT"
@@ -104,7 +100,7 @@ jobs:
           #
           #   beta, alpha  a `version` input carrying a prerelease suffix takes
           #                its dist-tag from that suffix's first identifier, so
-          #                2.0.3-beta publishes under `beta`. Not part of the
+          #                2.1.0-beta publishes under `beta`. Not part of the
           #                leading-line rule and deliberately outside it - a
           #                prerelease is never allowed to resolve to any of the
           #                four tags above
@@ -113,7 +109,7 @@ jobs:
           # `next` or `vX.Y-next`, which is why both stay forbidden as a
           # prerelease identifier below.
           #
-          # The tag is computed once and used for both packages, with
+          # The tag is computed once and used for all three packages, with
           # @opencrvs/toolkit as the reference for npm state.
 
           if ! [[ "$TOOLKIT_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([0-9A-Za-z.-]+))?$ ]]; then
@@ -176,8 +172,8 @@ jobs:
             NPM_TAG="$DIST_TAG_INPUT"
             echo "Dist-tag overridden by workflow input"
           elif [ -n "$VERSION_INPUT" ] && [ -n "$VERSION_PRERELEASE" ]; then
-            # An explicit prerelease version: 2.0.3-beta, 2.0.3-rc.1,
-            # 2.0.3-alpha.2. The dist-tag is the first dot-separated identifier
+            # An explicit prerelease version: 2.1.0-beta, 2.1.0-rc.1,
+            # 2.1.0-alpha.2. The dist-tag is the first dot-separated identifier
             # of the prerelease suffix, so those give `beta`, `rc` and `alpha`.
             NPM_TAG="${VERSION_PRERELEASE%%.*}"
             if [ -z "$NPM_TAG" ] || [ "$NPM_TAG" = latest ] || [ "$NPM_TAG" = next ]; then
@@ -226,17 +222,34 @@ jobs:
             echo "npm-tag=$NPM_TAG"
             echo "toolkit-version=$TOOLKIT_VERSION"
             echo "version-exists=$VERSION_EXISTS"
+            echo "is-release=$([ -z "$VERSION_PRERELEASE" ] && echo true || echo false)"
           } >> "$GITHUB_OUTPUT"
+
+      # pin-template commits to a branch, so a tag or a sha is not pinned
+      - name: Resolve the branch to pin countryconfig-template on
+        id: pin-branch
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+          WANTS_PIN: ${{ steps.check-version.outputs.is-release == 'true' || inputs.pin_template }}
+        run: |
+          BRANCH="${REF_INPUT#refs/heads/}"
+          if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" > /dev/null; then
+            echo "name=$BRANCH" >> "$GITHUB_OUTPUT"
+          elif [ "$WANTS_PIN" = true ]; then
+            echo "::notice::$REF_INPUT is not a branch, so countryconfig-template will not be pinned."
+          fi
 
   # Gated on the npm-publish environment: a reviewer approves the plan above
   # before anything reaches npm.
   publish:
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     environment: npm-publish
     permissions:
       id-token: write
       contents: read
+    outputs:
+      integrity: ${{ steps.pack-toolkit.outputs.integrity }}
     env:
       TOOLKIT_VERSION: ${{ needs.plan.outputs.toolkit-version }}
       NPM_TAG: ${{ needs.plan.outputs.npm-tag }}
@@ -245,6 +258,9 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -258,12 +274,12 @@ jobs:
 
       - name: Install dependencies
         if: needs.plan.outputs.version-exists == 'false'
-        run: yarn install
+        run: pnpm install --frozen-lockfile
         working-directory: packages/toolkit
 
       - name: Build
         if: needs.plan.outputs.version-exists == 'false'
-        run: yarn build:all
+        run: pnpm build:all
         working-directory: packages/toolkit
 
       - name: Update package.json version
@@ -277,8 +293,10 @@ jobs:
         if: needs.plan.outputs.version-exists == 'false'
         id: pack-toolkit
         run: |
-          TARBALL_NAME=$(npm pack --silent)
-          echo "tarball-path=$PWD/$TARBALL_NAME" >> $GITHUB_OUTPUT
+          PACKED=$(npm pack --json)
+          echo "tarball-path=$PWD/$(jq -r '.[0].filename' <<< "$PACKED")" >> $GITHUB_OUTPUT
+          # Lets pin-template wait for exactly this tarball on the registry
+          echo "integrity=$(jq -r '.[0].integrity' <<< "$PACKED")" >> $GITHUB_OUTPUT
         working-directory: packages/toolkit
 
       - name: Smoke test packed toolkit in clean project
@@ -296,6 +314,8 @@ jobs:
           requireFromTmp('@opencrvs/toolkit/api')
           requireFromTmp('@opencrvs/toolkit/events')
           NODE
+          # build.sh skips the template files when packages/countryconfig-template is missing
+          test -f "$TMP_DIR/node_modules/@opencrvs/toolkit/dist/templates/countryconfig-template/Tiltfile"
 
       - name: Publish to npm
         if: needs.plan.outputs.version-exists == 'false'
@@ -323,3 +343,149 @@ jobs:
         if: steps.check-create-version.outputs.version-exists == 'false'
         run: npm publish --provenance --access public --tag "$NPM_TAG"
         working-directory: packages/toolkit/create-countryconfig
+
+      - name: Check if mosip version exists on npm
+        id: check-mosip-version
+        run: |
+          if npm view "@opencrvs/mosip@$TOOLKIT_VERSION" > /dev/null 2>&1; then
+            echo "Version $TOOLKIT_VERSION already exists on npm."
+            echo "version-exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "Version $TOOLKIT_VERSION does not exist on npm."
+            echo "version-exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Install mosip dependencies
+        if: steps.check-mosip-version.outputs.version-exists == 'false'
+        run: pnpm install --frozen-lockfile
+        working-directory: packages/mosip
+
+      # Built through the workspace graph so @opencrvs/toolkit is built first:
+      # mosip's sources import types from it, and the toolkit build above is
+      # skipped when its version is already on npm.
+      - name: Build mosip country-config helpers
+        if: steps.check-mosip-version.outputs.version-exists == 'false'
+        run: pnpm exec nx run @opencrvs/mosip:build
+        working-directory: packages/mosip
+
+      - name: Update mosip package.json version
+        if: steps.check-mosip-version.outputs.version-exists == 'false'
+        run: |
+          jq --arg version "$TOOLKIT_VERSION" '.version = $version' package.json > tmp.$$.json && mv tmp.$$.json package.json
+        working-directory: packages/mosip
+
+      # The workspace link to @opencrvs/toolkit is a devDependency used only for
+      # types, so it does not appear in the published manifest. Packing verifies
+      # the build output is actually present and requirable before publishing.
+      - name: Smoke test packed mosip in clean project
+        if: steps.check-mosip-version.outputs.version-exists == 'false'
+        run: |
+          TARBALL_NAME=$(npm pack --silent)
+          TMP_DIR=$(mktemp -d)
+          npm init -y --prefix "$TMP_DIR" > /dev/null
+          npm install --prefix "$TMP_DIR" --omit=dev "$PWD/$TARBALL_NAME"
+          TMP_DIR="$TMP_DIR" node - <<'NODE'
+          const { createRequire } = require('node:module')
+          const requireFromTmp = createRequire(process.env.TMP_DIR + '/package.json')
+
+          requireFromTmp('@opencrvs/mosip')
+          requireFromTmp('@opencrvs/mosip/api')
+          NODE
+        working-directory: packages/mosip
+
+      - name: Publish mosip to npm
+        if: steps.check-mosip-version.outputs.version-exists == 'false'
+        run: npm publish --provenance --access public --tag "$NPM_TAG"
+        working-directory: packages/mosip
+
+  # Pins countryconfig-template to the version just published, so that on a
+  # release its `version` and `@opencrvs/toolkit` match without a manual commit.
+  # Runs after `publish`, so it waits for the npm-publish approval with it.
+  # A failure here leaves npm untouched: "Re-run failed jobs" re-runs only this
+  # job, and the pin is a no-op once applied.
+  pin-template:
+    needs: [plan, publish]
+    if: >-
+      needs.publish.result == 'success' &&
+      needs.plan.outputs.pin-branch != '' &&
+      (needs.plan.outputs.is-release == 'true' || inputs.pin_template)
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      TOOLKIT_VERSION: ${{ needs.plan.outputs.toolkit-version }}
+      IS_RELEASE: ${{ needs.plan.outputs.is-release }}
+      INTEGRITY: ${{ needs.publish.outputs.integrity }}
+      BRANCH: ${{ needs.plan.outputs.pin-branch }}
+    steps:
+      # The branch tip, not the published sha: the branch may have moved
+      # while the publish waited for approval
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.BRANCH }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      # The registry can lag behind `npm publish`. Waits for the tarball that
+      # was published; when the version already existed there is none, and
+      # the version being listed is enough.
+      - name: Wait for the version on npm
+        run: |
+          for attempt in $(seq 1 30); do
+            FOUND="$(npm view "@opencrvs/toolkit@$TOOLKIT_VERSION" dist.integrity 2>/dev/null || true)"
+            if [ -n "$FOUND" ] && { [ -z "$INTEGRITY" ] || [ "$FOUND" = "$INTEGRITY" ]; }; then
+              echo "@opencrvs/toolkit@$TOOLKIT_VERSION is on npm."
+              exit 0
+            fi
+            echo "Not on npm yet (attempt $attempt/30)"
+            sleep 10
+          done
+          echo "::error::@opencrvs/toolkit@$TOOLKIT_VERSION did not appear on npm. Re-run this job once it does."
+          exit 1
+
+      - name: Pin countryconfig-template
+        working-directory: packages/countryconfig-template
+        run: |
+          # The template's own version moves only on a release; it then
+          # matches the toolkit
+          jq --arg v "$TOOLKIT_VERSION" --argjson release "$IS_RELEASE" '
+            .dependencies["@opencrvs/toolkit"] = $v
+            | if $release then .version = $v else . end
+          ' package.json > package.json.tmp && mv package.json.tmp package.json
+          # Standalone lockfile: resolves only outside the workspace
+          pnpm install --lockfile-only --ignore-scripts --ignore-workspace
+
+      - name: Commit and push the pin
+        run: |
+          FILES="packages/countryconfig-template/package.json packages/countryconfig-template/pnpm-lock.yaml"
+          if git diff --quiet -- $FILES; then
+            echo "countryconfig-template already pins $TOOLKIT_VERSION."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -- $FILES
+            git commit -m "chore: pin @opencrvs/toolkit $TOOLKIT_VERSION in countryconfig-template"
+            # One retry when the branch moved in the meantime
+            git push origin "HEAD:$BRANCH" || {
+              git pull --rebase origin "$BRANCH"
+              git push origin "HEAD:$BRANCH"
+            }
+          fi
+
+          {
+            echo "### countryconfig-template pinned"
+            echo
+            echo "\`$BRANCH\` at \`$(git rev-parse HEAD)\` pins @opencrvs/toolkit $TOOLKIT_VERSION."
+            if [ "$IS_RELEASE" = true ]; then
+              echo
+              echo "Tag that commit as \`v$TOOLKIT_VERSION\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

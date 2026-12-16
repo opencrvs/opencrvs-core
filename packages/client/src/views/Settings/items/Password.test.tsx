@@ -10,7 +10,6 @@
  */
 import * as React from 'react'
 import { vi } from 'vitest'
-import { waitFor } from '@testing-library/react'
 import { setupServer } from 'msw/node'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import superjson from 'superjson'
@@ -18,7 +17,7 @@ import { createStore } from '@client/store'
 import { createTestComponent, userDetails } from '@client/tests/util'
 import { setUserDetails } from '@client/profile/profileActions'
 import { AppRouter, queryClient, TRPCProvider } from '@client/v2-events/trpc'
-import { Password } from '@client/views/Settings/items/Password'
+import { usePassword } from '@client/views/Settings/items/Password'
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
   links: [httpLink({ url: '/api/events' })],
@@ -35,23 +34,33 @@ beforeAll(() => server.listen())
 afterEach(() => {
   server.resetHandlers()
   queryClient.clear()
+  vi.unstubAllGlobals()
 })
 afterAll(() => server.close())
 
+function PasswordRow() {
+  const { item, overlay } = usePassword()
+  return (
+    <>
+      {item.actions}
+      {overlay}
+    </>
+  )
+}
+
 describe('Password settings item', () => {
   it('logs the user out after the password changes', async () => {
-    const originalLocation = window.location
-    vi.stubGlobal('location', { ...originalLocation, assign: vi.fn() })
+    vi.stubGlobal('location', { ...window.location, assign: vi.fn() })
     const { store } = await createStore()
     store.dispatch(setUserDetails(userDetails))
     const { component } = await createTestComponent(
       <TRPCProvider waitForClientRestored={false}>
-        <Password />
+        <PasswordRow />
       </TRPCProvider>,
       { store }
     )
 
-    component.find('#btnChangePassword').hostNodes().first().simulate('click')
+    component.find('#btnChangePassword').hostNodes().simulate('click')
     component
       .find('input#currentPassword')
       .simulate('change', { target: { value: 'OldPassword123' } })
@@ -63,9 +72,8 @@ describe('Password settings item', () => {
       .simulate('change', { target: { value: 'NewPassword123' } })
     component.find('button#confirm-button').simulate('click')
 
-    await waitFor(() =>
+    await vi.waitFor(() =>
       expect(window.location.assign).toHaveBeenCalledWith('/login?lang=en')
     )
-    window.location = originalLocation as string & Location
   })
 })

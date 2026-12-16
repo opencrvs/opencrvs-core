@@ -19,8 +19,7 @@ import {
   FileFieldWithOptionValue,
   getAcceptedActions
 } from '@opencrvs/commons/client'
-import { removeCached } from '@client/v2-events/cache'
-import { precacheFiles } from './useFileUpload'
+import { precacheFiles, removeCached } from '@client/v2-events/cache'
 
 export function getFilepathsFromActionDocument(
   actions: ActionDocument[] | Draft['action'][]
@@ -37,7 +36,12 @@ export function getFilepathsFromActionDocument(
       .map((key) => metadata[key])
       .filter((value): value is DocumentPath => !!value)
 
-    const actionFilePaths = [...declarationValues, ...annotationValues].flatMap(
+    /*
+     * The annotation files, for example the informant's signature, and the action signatures
+     * come before the declaration documents. They are small, and the record shows them while
+     * the documents download.
+     */
+    const actionFilePaths = [...annotationValues, ...declarationValues].flatMap(
       (value) => {
         // Handle single file field & signatures
         const fileParsed = FileFieldValue.safeParse(value)
@@ -55,22 +59,25 @@ export function getFilepathsFromActionDocument(
       }
     )
 
-    return [...actionFilePaths, ...metadataSignatureFilepaths]
+    return [...metadataSignatureFilepaths, ...actionFilePaths]
   })
 
   return _.uniq(filepaths)
 }
 
-export async function cacheFiles(event: EventDocument) {
-  const actions = getAcceptedActions(event)
-  const fileNames = getFilepathsFromActionDocument(actions)
+/** The files that the accepted actions of the record reference. */
+export function getEventFilepaths(event: EventDocument): DocumentPath[] {
+  return getFilepathsFromActionDocument(getAcceptedActions(event))
+}
 
-  return precacheFiles(fileNames, { eventId: event.id })
+export async function cacheFilesFromEventDocument(event: EventDocument) {
+  return precacheFiles(
+    getEventFilepaths(event),
+    { eventId: event.id },
+    { inBackground: true }
+  )
 }
 
 export async function removeCachedFiles(event: EventDocument) {
-  const actions = getAcceptedActions(event)
-  const fileNames = getFilepathsFromActionDocument(actions)
-
-  return Promise.all(fileNames.map(removeCached))
+  return Promise.all(getEventFilepaths(event).map(removeCached))
 }

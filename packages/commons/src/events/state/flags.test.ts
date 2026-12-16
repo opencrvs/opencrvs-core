@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 /*
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -13,6 +14,7 @@ import { Action, ActionStatus } from '../ActionDocument'
 import { ActionType } from '../ActionType'
 import { EventConfig } from '../EventConfig'
 import { EventDocument } from '../EventDocument'
+import { event as eventConditionals } from '../event'
 import { field } from '../field'
 import { FieldType } from '../FieldType'
 import { PageTypes } from '../PageConfig'
@@ -98,7 +100,42 @@ const eventConfig: DeepPartial<EventConfig> = {
       customActionType: 'COMPLETE_NOTIFICATION',
       flags: [{ id: InherentFlags.INCOMPLETE, operation: 'remove' }]
     },
-    { type: ActionType.PRINT_CERTIFICATE, flags: [] }
+    { type: ActionType.PRINT_CERTIFICATE, flags: [] },
+    {
+      type: ActionType.MARK_AS_DUPLICATE,
+      flags: [
+        { id: 'reviewed-as-duplicate-flag', operation: 'add' },
+        { id: 'always-added-flag', operation: 'remove' }
+      ]
+    },
+    {
+      type: ActionType.MARK_AS_NOT_DUPLICATE,
+      flags: [
+        { id: 'cleared-as-not-duplicate-flag', operation: 'add' },
+        { id: 'always-added-flag', operation: 'remove' }
+      ]
+    },
+    {
+      type: ActionType.APPROVE_CORRECTION,
+      flags: [
+        { id: 'correction-approved-flag', operation: 'add' },
+        { id: 'always-added-flag', operation: 'remove' }
+      ]
+    },
+    {
+      type: ActionType.REJECT_CORRECTION,
+      flags: [
+        { id: 'correction-rejected-flag', operation: 'add' },
+        { id: 'always-added-flag', operation: 'remove' }
+      ]
+    },
+    {
+      type: ActionType.DUPLICATE_DETECTED,
+      flags: [
+        { id: 'flagged-for-duplicate-review-flag', operation: 'add' },
+        { id: 'always-added-flag', operation: 'remove' }
+      ]
+    }
   ],
   declaration: {
     label: { id: '', defaultMessage: '', description: '' },
@@ -205,6 +242,224 @@ describe('resolveEventCustomFlags()', () => {
     // @ts-expect-error - allow partial actions and event config
     const flags = resolveEventCustomFlags(event, eventConfig)
     expect(flags).toEqual([])
+  })
+
+  test('should add flag configured on the MARK_AS_DUPLICATE core action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.MARK_AS_DUPLICATE,
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['reviewed-as-duplicate-flag'])
+  })
+
+  test('should add flag configured on the MARK_AS_NOT_DUPLICATE core action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.MARK_AS_NOT_DUPLICATE,
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['cleared-as-not-duplicate-flag'])
+  })
+
+  test('should add flag configured on the APPROVE_CORRECTION core action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.APPROVE_CORRECTION,
+          requestId: 'some-request-id',
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['correction-approved-flag'])
+  })
+
+  test('should add flag configured on the REJECT_CORRECTION core action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.REJECT_CORRECTION,
+          requestId: 'some-request-id',
+          content: { reason: 'Missing legal documentation' },
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['correction-rejected-flag'])
+  })
+
+  test('should add flag configured on the DUPLICATE_DETECTED system action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.DUPLICATE_DETECTED,
+          content: { duplicates: [] },
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['flagged-for-duplicate-review-flag'])
+  })
+
+  test('should remove flag configured on the MARK_AS_DUPLICATE core action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.CUSTOM,
+          customActionType: 'ADD_FLAG_ALWAYS',
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        },
+        {
+          type: ActionType.MARK_AS_DUPLICATE,
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['reviewed-as-duplicate-flag'])
+    expect(flags).not.toContain('always-added-flag')
+  })
+
+  test('should remove flag configured on the MARK_AS_NOT_DUPLICATE core action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.CUSTOM,
+          customActionType: 'ADD_FLAG_ALWAYS',
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        },
+        {
+          type: ActionType.MARK_AS_NOT_DUPLICATE,
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['cleared-as-not-duplicate-flag'])
+    expect(flags).not.toContain('always-added-flag')
+  })
+
+  test('should remove flag configured on the APPROVE_CORRECTION core action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.CUSTOM,
+          customActionType: 'ADD_FLAG_ALWAYS',
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        },
+        {
+          type: ActionType.APPROVE_CORRECTION,
+          requestId: 'some-request-id',
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['correction-approved-flag'])
+    expect(flags).not.toContain('always-added-flag')
+  })
+
+  test('should remove flag configured on the REJECT_CORRECTION core action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.CUSTOM,
+          customActionType: 'ADD_FLAG_ALWAYS',
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        },
+        {
+          type: ActionType.REJECT_CORRECTION,
+          requestId: 'some-request-id',
+          content: { reason: 'Missing legal documentation' },
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['correction-rejected-flag'])
+    expect(flags).not.toContain('always-added-flag')
+  })
+
+  test('should remove flag configured on the DUPLICATE_DETECTED system action when accepted', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.CUSTOM,
+          customActionType: 'ADD_FLAG_ALWAYS',
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        },
+        {
+          type: ActionType.DUPLICATE_DETECTED,
+          content: { duplicates: [] },
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, eventConfig)
+    expect(flags).toEqual(['flagged-for-duplicate-review-flag'])
+    expect(flags).not.toContain('always-added-flag')
   })
 
   test('should not add flag when action does not have a flag config', () => {
@@ -547,6 +802,91 @@ describe('getEventFlags() – rejected flag', () => {
   })
 })
 
+describe('resolveEventCustomFlags() – NOTIFY config isolation', () => {
+  const configWithNotify: DeepPartial<EventConfig> = {
+    actions: [
+      {
+        type: ActionType.NOTIFY,
+        flags: [{ id: 'notify-only-flag', operation: 'add' }]
+      },
+      {
+        type: ActionType.DECLARE,
+        flags: [{ id: 'declare-only-flag', operation: 'add' }]
+      }
+    ],
+    declaration: {
+      label: { id: '', defaultMessage: '', description: '' },
+      pages: []
+    }
+  }
+
+  const configWithoutNotify: DeepPartial<EventConfig> = {
+    actions: [
+      {
+        type: ActionType.DECLARE,
+        flags: [{ id: 'declare-only-flag', operation: 'add' }]
+      }
+    ],
+    declaration: {
+      label: { id: '', defaultMessage: '', description: '' },
+      pages: []
+    }
+  }
+
+  test('NOTIFY action uses NOTIFY flags when NOTIFY config is present', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.NOTIFY,
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, configWithNotify)
+    expect(flags).toContain('notify-only-flag')
+    expect(flags).not.toContain('declare-only-flag')
+  })
+
+  test('DECLARE action uses DECLARE flags when NOTIFY config is also present', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.DECLARE,
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, configWithNotify)
+    expect(flags).toContain('declare-only-flag')
+    expect(flags).not.toContain('notify-only-flag')
+  })
+
+  test('NOTIFY action falls back to DECLARE flags when no NOTIFY config is present', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        {
+          type: ActionType.NOTIFY,
+          declaration: {},
+          createdAt: formatISO(now),
+          status: ActionStatus.Accepted
+        }
+      ]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, configWithoutNotify)
+    expect(flags).toContain('declare-only-flag')
+  })
+})
+
 describe('getEventFlags() – any inherent flag is clearable by action config', () => {
   test('INCOMPLETE is present for a notified record', () => {
     const event: DeepPartial<EventDocument> = {
@@ -561,7 +901,49 @@ describe('getEventFlags() – any inherent flag is clearable by action config', 
     }
 
     // @ts-expect-error - allow partial event document and event config
-    expect(getEventFlags(event, eventConfig)).toContain(InherentFlags.INCOMPLETE)
+    expect(getEventFlags(event, eventConfig)).toContain(
+      InherentFlags.INCOMPLETE
+    )
+  })
+
+  test('INCOMPLETE survives an archive/unarchive round trip back to NOTIFIED', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        ActionType.NOTIFY,
+        ActionType.ARCHIVE,
+        ActionType.UNARCHIVE
+      ].map((type, idx) => ({
+        type,
+        declaration: {},
+        createdAt: formatISO(subDays(now, 3 - idx)),
+        status: ActionStatus.Accepted
+      }))
+    }
+
+    // @ts-expect-error - allow partial event document and event config
+    expect(getEventFlags(event, eventConfig)).toContain(
+      InherentFlags.INCOMPLETE
+    )
+  })
+
+  test('INCOMPLETE stays absent when a declared record is archived and unarchived', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [
+        ActionType.DECLARE,
+        ActionType.ARCHIVE,
+        ActionType.UNARCHIVE
+      ].map((type, idx) => ({
+        type,
+        declaration: {},
+        createdAt: formatISO(subDays(now, 3 - idx)),
+        status: ActionStatus.Accepted
+      }))
+    }
+
+    // @ts-expect-error - allow partial event document and event config
+    expect(getEventFlags(event, eventConfig)).not.toContain(
+      InherentFlags.INCOMPLETE
+    )
   })
 
   test('INCOMPLETE is cleared by a custom action whose config removes it', () => {
@@ -587,5 +969,73 @@ describe('getEventFlags() – any inherent flag is clearable by action config', 
     expect(getEventFlags(event, eventConfig)).not.toContain(
       InherentFlags.INCOMPLETE
     )
+  })
+})
+
+describe('resolveEventCustomFlags() – late registration against the declaration', () => {
+  const isLate = field('child.dob')
+    .isBefore()
+    .days(30)
+    .beforeAction(eventConditionals.firstAction(ActionType.DECLARE))
+
+  const lateRegistrationFlag = {
+    id: 'late-registration',
+    operation: 'add',
+    conditional: isLate
+  } as const
+
+  const lateRegistrationConfig: DeepPartial<EventConfig> = {
+    actions: [
+      { type: ActionType.DECLARE, flags: [lateRegistrationFlag] },
+      { type: ActionType.APPROVE_CORRECTION, flags: [lateRegistrationFlag] }
+    ],
+    declaration: {
+      label: { id: '', defaultMessage: '', description: '' },
+      pages: [
+        {
+          id: 'child',
+          type: PageTypes.enum.FORM,
+          title: { id: '', defaultMessage: '', description: '' },
+          fields: [{ id: 'child.dob', type: FieldType.DATE }]
+        }
+      ]
+    }
+  }
+
+  const dob = '2026-01-01'
+
+  const declaredOn = (date: string): DeepPartial<Action> => ({
+    type: ActionType.DECLARE,
+    declaration: { 'child.dob': dob },
+    createdAt: `${date}T12:00:00.000Z`,
+    status: ActionStatus.Accepted
+  })
+
+  const correctionApprovedOn = (date: string): DeepPartial<Action> => ({
+    type: ActionType.APPROVE_CORRECTION,
+    requestId: 'some-request-id',
+    declaration: {},
+    createdAt: `${date}T12:00:00.000Z`,
+    status: ActionStatus.Accepted
+  })
+
+  test('does not add the flag when a record declared on time is corrected after the deadline', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [declaredOn('2026-01-20'), correctionApprovedOn('2026-03-01')]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, lateRegistrationConfig)
+    expect(flags).not.toContain('late-registration')
+  })
+
+  test('adds the flag when the record is declared after the deadline', () => {
+    const event: DeepPartial<EventDocument> = {
+      actions: [declaredOn('2026-02-15')]
+    }
+
+    // @ts-expect-error - allow partial actions and event config
+    const flags = resolveEventCustomFlags(event, lateRegistrationConfig)
+    expect(flags).toContain('late-registration')
   })
 })
