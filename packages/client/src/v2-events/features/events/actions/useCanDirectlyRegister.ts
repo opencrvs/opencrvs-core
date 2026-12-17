@@ -65,7 +65,7 @@ export function useCanDirectlyRegister(
     return false
   }
 
-  const pendingAction = {
+  const futureAction = {
     id: 'placeholder' as UUID,
     transactionId: 'placeholder' as UUID,
     createdByUserType: TokenUserType.enum.user,
@@ -84,11 +84,11 @@ export function useCanDirectlyRegister(
 
   // 'Register with edits' sends EDIT before DECLARE. The EDIT can remove flags that block REGISTER.
   if (afterEdit) {
-    actions = actions.concat({ ...pendingAction, type: ActionType.EDIT })
+    actions = actions.concat({ ...futureAction, type: ActionType.EDIT })
   }
 
   // The DECLARE can add flags again, for example when the edited declaration is still late.
-  actions = actions.concat({ ...pendingAction, type: ActionType.DECLARE })
+  actions = actions.concat({ ...futureAction, type: ActionType.DECLARE })
 
   const eventAfterDeclare = { ...event, actions }
 
