@@ -64,6 +64,7 @@ export {
   List,
   ListBullets,
   Lock,
+  LockOpen,
   MagnifyingGlass,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,

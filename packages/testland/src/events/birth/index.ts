@@ -1493,7 +1493,7 @@ const birthVersion = ({
     {
       type: ActionType.CUSTOM,
       customActionType: 'UNSEAL',
-      icon: 'Unlock',
+      icon: 'LockOpen',
       label: {
         defaultMessage: 'Unseal',
         description:

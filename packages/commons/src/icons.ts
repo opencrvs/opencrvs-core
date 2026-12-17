@@ -72,6 +72,7 @@ export const AvailableIcons = z.enum([
   'List',
   'ListBullets',
   'Lock',
+  'LockOpen',
   'MagnifyingGlass',
   'MapPin',
   'Medal',
