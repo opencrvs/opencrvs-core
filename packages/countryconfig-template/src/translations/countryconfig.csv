@@ -375,7 +375,7 @@ event.death.action.register.label,This is shown as the action name anywhere the 
 event.death.action.reject.label,This is shown as the action name anywhere the user can trigger the action from,Reject,Rejeter
 event.death.action.request-correction.label,This is shown as the action name anywhere the user can trigger the action from,Correct record,Corriger l'enregistrement
 event.death.custom.action.validate-declaration.audit-history-label,The label to show in audit history for the validate action,Validated,Validé
-event.death.custom.action.validate-declaration.dialogCopy,This is the supporting copy for the Validate declaration -action,Approving this declaration confirms it as legally accepted and eligible for registration.,Approuver cette déclaration la confirme comme légalement acceptée et éligible à l'enregistrement.
+event.death.custom.action.validate-declaration.dialogCopy,This is the supporting copy for the Validate declaration -action,Validating this declaration confirms it meets all requirements and is eligible for registration.,La validation de cette déclaration confirme qu'elle répond à toutes les exigences et est éligible à l'enregistrement.
 event.death.custom.action.validate-declaration.field.comments.label,This is the label for the comments field for the validate declaration action,Comments,Commentaires
 event.death.custom.action.validate-declaration.label,This is shown as the action name anywhere the user can trigger the action from,Validate,Valider
 event.death.label,This is what this event is referred as in the system,Death,Décès

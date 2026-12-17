@@ -372,7 +372,7 @@ export const deathEvent = defineConfig({
       },
       dialogCopy: {
         defaultMessage:
-          'Approving this declaration confirms it as legally accepted and eligible for registration.',
+          'Validating this declaration confirms it meets all requirements and is eligible for registration.',
         description:
           'This is the supporting copy for the Validate declaration -action',
         id: 'event.death.custom.action.validate-declaration.dialogCopy'
