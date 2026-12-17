@@ -367,7 +367,7 @@ The data seeder checks the same rules, and reports each role that breaks them.
 
 #### Action `icon` must be a name from the icon list
 
-The `icon` of an action is now checked against the list of available icons, both by TypeScript and when core loads the event configuration. Before, any string was accepted, and an unknown name showed the default pencil icon. Now an unknown name stops the configuration from loading. Replace each unknown name with one from `AvailableIcons` in [packages/commons/src/icons.ts](packages/commons/src/icons.ts).
+The `icon` of an action is now checked against the list of available icons, both by TypeScript and when core loads the event configuration. Before, any string was accepted, and an unknown name showed the default pencil icon. Now an unknown name stops the configuration from loading. `opencrvs upgrade` removes each unknown action icon and lists it, so the action shows the default icon as before. To set an icon, pick a name from `AvailableIcons` in [packages/commons/src/icons.ts](packages/commons/src/icons.ts).
 
 [#14781](https://github.com/opencrvs/opencrvs-core/issues/14781)
 

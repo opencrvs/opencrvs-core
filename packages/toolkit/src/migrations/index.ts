@@ -20,6 +20,7 @@ import { main as updateToolkitDependency } from './persistent/update-toolkit-dep
 import { main as replaceIncompleteFlag } from './replace-incomplete-flag'
 import { main as requireCoreSignature } from './require-core-signature'
 import { main as removeReindexScope } from './remove-reindex-scope'
+import { main as removeUnknownActionIcons } from './remove-unknown-action-icons'
 import { main as upgradeTilt } from './upgrade-tilt'
 import { main as addConfigVersionId } from './add-config-version-id'
 import { main as addMosipEventId } from './add-mosip-event-id'
@@ -65,6 +66,7 @@ export async function runUpgrade(toolkitVersion: string) {
     await requireCoreSignature()
     await markIntegrationCreation()
     await removeReindexScope()
+    await removeUnknownActionIcons()
     await upgradeTilt()
     await addE2ETests()
     await formatChangedFiles(sources)
