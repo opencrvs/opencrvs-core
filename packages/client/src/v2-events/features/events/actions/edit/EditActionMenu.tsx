@@ -207,7 +207,7 @@ function useEditActions(event: EventDocument) {
   const { isActionAllowed } = useUserAllowedActions(eventIndex)
   const [{ backTo }] = useTypedSearchParams(ROUTES.V2.EVENTS.EDIT.REVIEW)
   const { getAnnotation } = useActionAnnotation()
-  const canDirectlyRegister = useCanDirectlyRegister(event)
+  const canDirectlyRegister = useCanDirectlyRegister(event, true)
   const { closeActionView } = useEventFormNavigation()
   const [modal, openModal] = useModal()
   const events = useEvents()

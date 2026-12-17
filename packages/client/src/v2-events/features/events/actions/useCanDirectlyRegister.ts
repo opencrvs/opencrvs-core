@@ -28,8 +28,12 @@ import { useEventConfigurationForRecord } from '../useEventConfiguration'
  * Logic to check whether direct register (declare + register) is possible.
  * We do this by 'looking in to the future' by applying the would-be actions to the event,
  * and checking if the register action is still allowed.
+ * Set `afterEdit` when an edit action happens before the declare action, as in 'Register with edits'.
  */
-export function useCanDirectlyRegister(event: EventDocument) {
+export function useCanDirectlyRegister(
+  event: EventDocument,
+  afterEdit = false
+) {
   const userDetails = useSelector(getUserDetails)
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const currentEventIndex = getCurrentEventState(event, eventConfiguration)
@@ -61,24 +65,32 @@ export function useCanDirectlyRegister(event: EventDocument) {
     return false
   }
 
-  const eventAfterDeclare = {
-    ...event,
-    actions: event.actions.concat({
-      type: ActionType.DECLARE,
-      id: 'placeholder' as UUID,
-      transactionId: 'placeholder' as UUID,
-      createdByUserType: TokenUserType.enum.user,
-      createdByRole: userDetails.role,
-      declaration,
-      annotation,
-      createdAt: new Date().toISOString(),
-      createdBy: userDetails.id,
-      originalActionId: null,
-      status: 'Accepted',
-      createdBySignature: undefined,
-      createdAtLocation: userDetails.primaryOfficeId
-    })
+  const pendingAction = {
+    id: 'placeholder' as UUID,
+    transactionId: 'placeholder' as UUID,
+    createdByUserType: TokenUserType.enum.user,
+    createdByRole: userDetails.role,
+    declaration,
+    annotation,
+    createdAt: new Date().toISOString(),
+    createdBy: userDetails.id,
+    originalActionId: null,
+    status: 'Accepted' as const,
+    createdBySignature: undefined,
+    createdAtLocation: userDetails.primaryOfficeId
   }
+
+  let actions = event.actions
+
+  // 'Register with edits' sends EDIT before DECLARE. The EDIT can remove flags that block REGISTER.
+  if (afterEdit) {
+    actions = actions.concat({ ...pendingAction, type: ActionType.EDIT })
+  }
+
+  // The DECLARE can add flags again, for example when the edited declaration is still late.
+  actions = actions.concat({ ...pendingAction, type: ActionType.DECLARE })
+
+  const eventAfterDeclare = { ...event, actions }
 
   const eventIndexAfterDeclare = getCurrentEventState(
     eventAfterDeclare,
