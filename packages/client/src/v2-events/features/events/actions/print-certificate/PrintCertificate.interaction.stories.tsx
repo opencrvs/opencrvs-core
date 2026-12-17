@@ -695,10 +695,12 @@ const slowUnassignEvent = generateEventDocument({
   ]
 })
 let printRequestCount = 0
+let unassignRequested = false
 
 export const PrintButtonStaysDisabledWhileUnassignIsPending: Story = {
   beforeEach: () => {
     printRequestCount = 0
+    unassignRequested = false
   },
   parameters: {
     chromatic: { disableSnapshot: true },
@@ -710,6 +712,7 @@ export const PrintButtonStaysDisabledWhileUnassignIsPending: Story = {
       handlers: {
         event: [
           tRPCMsw.event.actions.assignment.unassign.mutation(async () => {
+            unassignRequested = true
             await delay(20000)
             return EventDocumentOnlyLastAction.parse({
               ...slowUnassignEvent,
@@ -759,9 +762,11 @@ export const PrintButtonStaysDisabledWhileUnassignIsPending: Story = {
     const canvas = within(canvasElement)
 
     await step('Print once', async () => {
-      await userEvent.click(
-        await canvas.findByRole('button', { name: 'Yes, print certificate' })
-      )
+      const printButton = await canvas.findByRole('button', {
+        name: 'Yes, print certificate'
+      })
+      await expect(printButton).toBeEnabled()
+      await userEvent.click(printButton)
       await userEvent.click(
         await canvas.findByRole('button', { name: 'Print' })
       )
@@ -776,7 +781,9 @@ export const PrintButtonStaysDisabledWhileUnassignIsPending: Story = {
     await step(
       'Print button stays disabled while unassign is pending',
       async () => {
-        await new Promise((resolve) => setTimeout(resolve, 2000))
+        await waitFor(async () => {
+          await expect(unassignRequested).toBe(true)
+        })
         await expect(
           canvas.getByRole('button', { name: 'Yes, print certificate' })
         ).toBeDisabled()

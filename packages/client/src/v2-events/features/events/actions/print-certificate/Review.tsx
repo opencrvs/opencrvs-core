@@ -359,6 +359,7 @@ export function Review() {
           })
         }
       } catch (error) {
+        // Keep the button disabled after the print action is saved. A second print would save a duplicate print action.
         if (!printed) {
           setIsPrinting(false)
         }
