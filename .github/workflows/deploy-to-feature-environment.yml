@@ -300,10 +300,10 @@ jobs:
               inputs: {
                 'core-image-tag': '${{ env.HEAD_COMMIT_HASH }}',
                 'countryconfig-image-tag': '${{ env.TESTLAND_COMMIT_HASH }}',
-                // e2e checks out Helm charts from the public opencrvs-core repo, where
-                // a private repository's branches don't exist. There, use the branch
-                // the PR targets instead.
-                'core-branch': '${{ github.event.repository.private && github.base_ref || env.BRANCH_NAME }}',
+                // e2e checks out Helm charts from the repository and branch that
+                // triggered this workflow, including private repositories.
+                'core-repo': '${{ github.repository }}',
+                'core-branch': '${{ env.BRANCH_NAME }}',
                 stack: '${{ steps.generate_stack.outputs.stack }}',
                 'keep-e2e': '${{ needs.generate_stack_name_and_branch.outputs.keep_e2e }}',
                 branch: e2eBranch,
