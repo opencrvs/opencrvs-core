@@ -460,10 +460,16 @@ export async function createUser(
   const usernameCandidate = input.username ?? generateUsername(input.name)
   const username = await findAvailableUsername(usernameCandidate)
   const resolvedUser = resolveCreateUserInput({ ...input, username })
-  // The user has no id yet, so only a temporary-id upload can be theirs
-  assertOwnSignaturePath(resolvedUser.signature?.path, { allowTemporary: true })
+  // Unless the id is given up front, the user has no id yet, so only a
+  // temporary-id upload can be theirs
+  assertOwnSignaturePath(resolvedUser.signature?.path, {
+    userId: resolvedUser.id,
+    allowTemporary: true
+  })
 
   const userPayload = {
+    // Undefined lets the database create the id.
+    id: resolvedUser.id,
     firstname: resolvedUser.name.firstname,
     surname: resolvedUser.name.surname,
     // Normalise to undefined for the same reason as mobile above.
