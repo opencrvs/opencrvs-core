@@ -696,7 +696,7 @@ const slowUnassignEvent = generateEventDocument({
 })
 let printRequestCount = 0
 
-export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
+export const PrintButtonStaysDisabledWhileUnassignIsPending: Story = {
   beforeEach: () => {
     printRequestCount = 0
   },
@@ -773,23 +773,15 @@ export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
       )
     })
 
-    await step('Print again while unassign is still pending', async () => {
-      const printButton = await canvas.findByRole('button', {
-        name: 'Yes, print certificate'
-      })
-      await waitFor(async () => {
-        await expect(printButton).toBeEnabled()
-      })
-      await userEvent.click(printButton)
-
-      const confirmButton = canvas.queryByRole('button', { name: 'Print' })
-      if (confirmButton) {
-        await userEvent.click(confirmButton)
+    await step(
+      'Print button stays disabled while unassign is pending',
+      async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+        await expect(
+          canvas.getByRole('button', { name: 'Yes, print certificate' })
+        ).toBeDisabled()
       }
-
-      await new Promise((resolve) => setTimeout(resolve, 5000))
-      await expect(printRequestCount).toBe(1)
-    })
+    )
   }
 }
 

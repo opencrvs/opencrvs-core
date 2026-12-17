@@ -9,7 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import React, { useRef } from 'react'
+import React, { useRef, useState } from 'react'
 import { defineMessages, useIntl } from 'react-intl'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { v4 as uuid } from 'uuid'
@@ -162,8 +162,8 @@ export function Review() {
   const isOnline = useOnlineStatus()
   const isOnlineRef = useRef(isOnline)
   isOnlineRef.current = isOnline
-  // Blocks a second print while the page is still waiting to navigate away
-  const printingRef = useRef(false)
+  // Keeps the print button disabled until the page navigates away
+  const [isPrinting, setIsPrinting] = useState(false)
   const [modal, openModal] = useModal()
 
   const {
@@ -278,10 +278,6 @@ export function Review() {
     )
 
   const handlePrint = async () => {
-    if (printingRef.current) {
-      return
-    }
-
     const confirmed = await openModal<boolean>((close) => (
       <Dialog
         isOpen
@@ -318,7 +314,7 @@ export function Review() {
      * NOTE: We have separated the preparing and printing of the PDF certificate. Without the separation, user is already unassigned from the event and cache is cleared. @see preparePdfCertificate for more details.
      */
     if (confirmed) {
-      printingRef.current = true
+      setIsPrinting(true)
       let printed = false
       try {
         const printCertificate = await preparePdfCertificate(fullEvent)
@@ -364,7 +360,7 @@ export function Review() {
         }
       } catch (error) {
         if (!printed) {
-          printingRef.current = false
+          setIsPrinting(false)
         }
         // TODO: add notification alert
         // eslint-disable-next-line no-console
@@ -417,7 +413,7 @@ export function Review() {
               >
                 <Button
                   fullWidth
-                  disabled={!isOnline || isPending}
+                  disabled={!isOnline || isPending || isPrinting}
                   id="confirm-print"
                   size="large"
                   type="positive"

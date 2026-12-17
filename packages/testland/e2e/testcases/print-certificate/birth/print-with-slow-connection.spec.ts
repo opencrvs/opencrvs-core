@@ -69,6 +69,10 @@ test('User should not be able to press print button twice', async ({
     const downloadPromise = popup.waitForEvent('download')
     const download = await downloadPromise
 
+    await expect(
+      page.getByRole('button', { name: 'Yes, print certificate', exact: true })
+    ).toBeDisabled()
+
     // Check that the popup URL contains PDF content
     await expect(popup.url()).toBe('about:blank')
     await expect(download.suggestedFilename()).toMatch(/^.*\.pdf$/)
