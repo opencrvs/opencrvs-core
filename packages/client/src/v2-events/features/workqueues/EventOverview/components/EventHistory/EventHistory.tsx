@@ -75,6 +75,12 @@ const LargeGreyedInfo = styled.div`
 
 const TableDiv = styled.div`
   overflow: auto;
+
+  @media (max-width: ${({ theme }) => theme.grid.breakpoints.md}px) {
+    #listTable-task-history {
+      min-width: 600px;
+    }
+  }
 `
 
 const LinkLeftAligned = styled(Link)`
