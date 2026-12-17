@@ -36,7 +36,7 @@ import {
 } from './validate'
 import { field } from '../events/field'
 import { ActionConfig } from '../events/ActionConfig'
-import { flag } from './conditionals'
+import { flag, not } from './conditionals'
 
 /* eslint-disable max-lines */
 
@@ -452,6 +452,44 @@ describe('customClientValidator on the server', () => {
     )
   })
 
+  // The server and the browser disagree about the visibility of these fields.
+  // The JSDoc of customClientValidator and the CHANGELOG tell countries not to
+  // use a customClientValidator in a field SHOW conditional.
+  const fieldShownBy = (
+    conditional: typeof rejectingValidator,
+    required: boolean
+  ): FieldConfig => ({
+    type: FieldType.TEXT,
+    id: 'comment',
+    label: { id: 'comment.label', defaultMessage: 'Comment', description: '' },
+    required,
+    conditionals: [{ type: ConditionalType.SHOW, conditional }]
+  })
+
+  it('shows a field that a customClientValidator hides in the browser', () => {
+    const requiredField = fieldShownBy(rejectingValidator, true)
+
+    expect(isFieldVisible(requiredField, { nid: '123456' }, {})).toBe(true)
+    expect(
+      runFieldValidations({
+        field: requiredField,
+        value: undefined,
+        form: { nid: '123456' },
+        context: {}
+      })
+    ).toEqual([{ message: errorMessages.requiredField }])
+  })
+
+  it('hides a field that not(customClientValidator) shows in the browser', () => {
+    expect(
+      isFieldVisible(
+        fieldShownBy(not(rejectingValidator), false),
+        { nid: '123456' },
+        {}
+      )
+    ).toBe(false)
+  })
+
   describe('in the browser', () => {
     stubBrowserWindow()
 
@@ -477,6 +515,27 @@ describe('customClientValidator on the server', () => {
           generateTestValidatorContext()
         )
       ).toBe(false)
+    })
+
+    it('agrees with the form about fields that a customClientValidator shows', () => {
+      const requiredField = fieldShownBy(rejectingValidator, true)
+
+      expect(isFieldVisible(requiredField, { nid: '123456' }, {})).toBe(false)
+      expect(
+        runFieldValidations({
+          field: requiredField,
+          value: undefined,
+          form: { nid: '123456' },
+          context: {}
+        })
+      ).toEqual([])
+      expect(
+        isFieldVisible(
+          fieldShownBy(not(rejectingValidator), false),
+          { nid: '123456' },
+          {}
+        )
+      ).toBe(true)
     })
   })
 })

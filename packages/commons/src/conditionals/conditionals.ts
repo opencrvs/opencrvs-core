@@ -890,6 +890,12 @@ export function createFieldConditionals(fieldId: string) {
      * - In an action conditional, only the UI changes. The server allows the action.
      * - Inside `not(...)`, the server result is `false`.
      *
+     * Do not use it in a SHOW or ENABLE conditional of a field or a page. The server
+     * and the browser then disagree about the field. If the browser hides a required
+     * field, the server shows it and rejects the empty value as required. If
+     * `not(...)` makes the browser show a field, the server hides it and rejects
+     * its value.
+     *
      * For a check that the server must enforce, use an action confirmation endpoint
      * in the country configuration.
      *
