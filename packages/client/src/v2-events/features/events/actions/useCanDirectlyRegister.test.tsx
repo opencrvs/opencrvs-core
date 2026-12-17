@@ -219,7 +219,6 @@ describe('useCanDirectlyRegister', () => {
     expect(await canDirectlyRegister(config)).toBe(true)
   })
 
-  // https://github.com/opencrvs/opencrvs-core/issues/14775
   test('allows register with edits when the edit removes the flag that blocks register', async () => {
     const config = withLateFlag()
     const lateRecord = [
