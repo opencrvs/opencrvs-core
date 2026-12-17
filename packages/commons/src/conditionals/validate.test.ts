@@ -22,15 +22,41 @@ import {
   generateTestValidatorContext
 } from '../events/test.utils'
 import {
+  buildClientFunctionContext,
+  compileClientFunction,
   errorMessages,
   areConditionsMet,
+  isActionEnabled,
+  isActionVisible,
   isFieldSecured,
   isFieldVisible,
   runFieldValidations,
+  validate,
   validateFieldInput
 } from './validate'
 import { field } from '../events/field'
+import { ActionConfig } from '../events/ActionConfig'
 import { flag } from './conditionals'
+
+/* eslint-disable max-lines */
+
+/**
+ * Jest runs commons tests in Node, where client functions do not run.
+ * Tests that check the browser behaviour of client functions call this
+ * inside their describe block.
+ */
+function stubBrowserWindow() {
+  beforeAll(() => {
+    Object.defineProperty(globalThis, 'window', {
+      value: globalThis,
+      configurable: true
+    })
+  })
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, 'window')
+  })
+}
+
 /**
  * Goal of testing is to ensure right error messages are returned, and our custom logic holds.
  * We should be able to trust zod validation for the rest.
@@ -164,6 +190,8 @@ describe(`validateFieldInput -- ${FieldType.EMAIL}`, () => {
 })
 
 describe('runFieldValidations with customClientValidator', () => {
+  stubBrowserWindow()
+
   const errorMessage = {
     id: 'error.customValidation',
     defaultMessage: 'Custom validation failed',
@@ -339,6 +367,117 @@ describe('runFieldValidations with customClientValidator', () => {
         }
       }
     ])
+  })
+})
+
+describe('customClientValidator on the server', () => {
+  const errorMessage = {
+    id: 'error.customValidation',
+    defaultMessage: 'Custom validation failed',
+    description: ''
+  }
+
+  const rejectingValidator = field('nid').customClientValidator(() => false)
+  const throwingValidator = field('nid').customClientValidator(() => {
+    throw new Error('customClientValidator ran on the server')
+  })
+
+  const nidField = (validator: typeof rejectingValidator): FieldConfig => ({
+    type: FieldType.TEXT,
+    id: 'nid',
+    label: { id: 'nid.label', defaultMessage: 'NID', description: '' },
+    required: true,
+    validation: [{ validator, message: errorMessage }]
+  })
+
+  const declareAction = (
+    conditionalType: typeof ConditionalType.SHOW | typeof ConditionalType.ENABLE
+  ): ActionConfig => {
+    const action = tennisClubMembershipEvent.actions.find(
+      ({ type }) => type === ActionType.DECLARE
+    )
+
+    if (!action) {
+      throw new Error('Fixture has no DECLARE action')
+    }
+
+    return {
+      ...action,
+      conditionals: [{ type: conditionalType, conditional: rejectingValidator }]
+    } as ActionConfig
+  }
+
+  const eventIndex = eventQueryDataGenerator({
+    declaration: { nid: '123456' }
+  })
+
+  it('does not run the validator in validate() and treats the check as passed', () => {
+    const context = buildClientFunctionContext({ form: { nid: '123456' } })
+
+    expect(validate(rejectingValidator, context)).toBe(true)
+    expect(validate(throwingValidator, context)).toBe(true)
+  })
+
+  it('does not run the validator in runFieldValidations()', () => {
+    for (const validator of [rejectingValidator, throwingValidator]) {
+      expect(
+        runFieldValidations({
+          field: nidField(validator),
+          value: '123456',
+          form: { nid: '123456' },
+          context: {}
+        })
+      ).toEqual([])
+    }
+  })
+
+  it('does not run the validator in a SHOW or ENABLE action conditional', () => {
+    const context = generateTestValidatorContext()
+
+    expect(
+      isActionVisible(declareAction(ConditionalType.SHOW), eventIndex, context)
+    ).toBe(true)
+    expect(
+      isActionEnabled(
+        declareAction(ConditionalType.ENABLE),
+        eventIndex,
+        context
+      )
+    ).toBe(true)
+  })
+
+  it('does not compile client functions', () => {
+    expect(() => compileClientFunction('() => 1')).toThrow(
+      'Client functions run only in the browser'
+    )
+  })
+
+  describe('in the browser', () => {
+    stubBrowserWindow()
+
+    it('runs the same validators', () => {
+      const context = buildClientFunctionContext({ form: { nid: '123456' } })
+
+      expect(validate(rejectingValidator, context)).toBe(false)
+      expect(() => validate(throwingValidator, context)).toThrow(
+        'customClientValidator ran on the server'
+      )
+      expect(
+        runFieldValidations({
+          field: nidField(rejectingValidator),
+          value: '123456',
+          form: { nid: '123456' },
+          context: {}
+        })
+      ).toEqual([{ message: errorMessage }])
+      expect(
+        isActionVisible(
+          declareAction(ConditionalType.SHOW),
+          eventIndex,
+          generateTestValidatorContext()
+        )
+      ).toBe(false)
+    })
   })
 })
 
