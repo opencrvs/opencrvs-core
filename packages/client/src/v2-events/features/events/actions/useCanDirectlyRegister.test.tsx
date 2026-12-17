@@ -22,6 +22,7 @@ import {
   defineConditional,
   event,
   EventConfig,
+  EventState,
   field,
   flag,
   generateEventConfig,
@@ -35,7 +36,6 @@ import {
 } from '@opencrvs/commons/client'
 import { AppRouter, queryClient, TRPCProvider } from '@client/v2-events/trpc'
 import { userDetails } from '@client/tests/util'
-import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
 import { useCanDirectlyRegister } from './useCanDirectlyRegister'
 
 /**
@@ -130,6 +130,11 @@ function withLateFlag(): EventConfig {
   }
 }
 
+const lateRecord = [
+  { type: ActionType.CREATE },
+  { type: ActionType.DECLARE, declarationOverrides: { late: 'yes' } }
+]
+
 const tRPCMsw = createTRPCMsw<AppRouter>({
   links: [httpLink({ url: '/api/events' })],
   transformer: { input: jsonTransformer, output: jsonTransformer }
@@ -169,10 +174,10 @@ async function canDirectlyRegister(
   config: EventConfig,
   {
     actions = [{ type: ActionType.CREATE }],
-    afterEdit = false
+    editDeclaration
   }: {
     actions?: Parameters<typeof generateEventDocument>[0]['actions']
-    afterEdit?: boolean
+    editDeclaration?: EventState
   } = {}
 ) {
   server.use(
@@ -183,7 +188,7 @@ async function canDirectlyRegister(
   const record = generateEventDocument({ configuration: config, actions })
 
   const { result } = renderHook(
-    () => useCanDirectlyRegister(record, afterEdit),
+    () => useCanDirectlyRegister(record, editDeclaration),
     { wrapper }
   )
   await waitFor(() => expect(result.current).not.toBeNull())
@@ -220,20 +225,41 @@ describe('useCanDirectlyRegister', () => {
   })
 
   test('allows register with edits when the edit removes the flag that blocks register', async () => {
-    const config = withLateFlag()
-    const lateRecord = [
-      { type: ActionType.CREATE },
-      { type: ActionType.DECLARE, declarationOverrides: { late: 'yes' } }
-    ]
-    useEventFormData.getState().setFormValues({ late: 'no' })
-
-    expect(await canDirectlyRegister(config, { actions: lateRecord })).toBe(
-      false
-    )
+    // The edit clears the field, so the declare does not add the flag again.
     expect(
-      await canDirectlyRegister(config, {
+      await canDirectlyRegister(withLateFlag(), { actions: lateRecord })
+    ).toBe(false)
+    expect(
+      await canDirectlyRegister(withLateFlag(), {
         actions: lateRecord,
-        afterEdit: true
+        editDeclaration: { late: null }
+      })
+    ).toBe(true)
+  })
+
+  test('checks the declare conditionals after the edit', async () => {
+    const config = withLateFlag()
+    const declareBlockedByLateFlag = {
+      ...config,
+      actions: config.actions.map((action) =>
+        action.type === ActionType.DECLARE
+          ? {
+              ...action,
+              conditionals: [
+                {
+                  type: ConditionalType.ENABLE,
+                  conditional: not(flag('late'))
+                }
+              ]
+            }
+          : action
+      )
+    }
+
+    expect(
+      await canDirectlyRegister(declareBlockedByLateFlag, {
+        actions: lateRecord,
+        editDeclaration: { late: null }
       })
     ).toBe(true)
   })

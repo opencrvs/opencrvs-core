@@ -207,7 +207,6 @@ function useEditActions(event: EventDocument) {
   const { isActionAllowed } = useUserAllowedActions(eventIndex)
   const [{ backTo }] = useTypedSearchParams(ROUTES.V2.EVENTS.EDIT.REVIEW)
   const { getAnnotation } = useActionAnnotation()
-  const canDirectlyRegister = useCanDirectlyRegister(event, true)
   const { closeActionView } = useEventFormNavigation()
   const [modal, openModal] = useModal()
   const events = useEvents()
@@ -229,6 +228,7 @@ function useEditActions(event: EventDocument) {
     eventConfiguration,
     conditionalContext
   )
+  const canDirectlyRegister = useCanDirectlyRegister(event, declarationDiff)
 
   const annotation = getAnnotation()
   const acceptedActions = getAcceptedActions(event)
