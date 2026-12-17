@@ -365,6 +365,12 @@ The data seeder checks the same rules, and reports each role that breaks them.
 
 `opencrvs upgrade` does not change the scopes, because which scope a role keeps is your decision. The `add-notify-config` codemod adds a TODO comment above each scope that breaks one of these rules: a `record.notify` for an event that the role also declares, and a `record.edit` that can match `DECLARED` records of an event that the role notifies.
 
+#### Action `icon` must be a name from the icon list
+
+The `icon` of an action is now checked against the list of available icons, both by TypeScript and when core loads the event configuration. Before, any string was accepted, and an unknown name showed the default pencil icon. Now an unknown name stops the configuration from loading. Replace each unknown name with one from `AvailableIcons` in [packages/commons/src/icons.ts](packages/commons/src/icons.ts).
+
+[#14781](https://github.com/opencrvs/opencrvs-core/issues/14781)
+
 #### `event.hasAction` counts only accepted actions
 
 `event.hasAction(...)` and its `minCount`, `maxCount`, `withFields` and `withTemplate` variants now match only actions with status `Accepted`. Before, an action awaiting confirmation (`Requested`) or refused by the country configuration (`Rejected`) counted too, and an action confirmed synchronously counted twice, once for its `Requested` and once for its `Accepted` document. A confirmed action is matched with the details of its request (`createdBy`, `createdByRole`, `createdAtLocation`, `declaration`, `annotation`, `content`), so `withTemplate` and `withFields` match what they matched before, also when the country configuration confirms the action asynchronously.
