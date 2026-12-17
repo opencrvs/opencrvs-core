@@ -884,6 +884,15 @@ export function createFieldConditionals(fieldId: string) {
      * just-in-time on the client only. External references (e.g. lodash) are not
      * available inside the function body — all logic must be self-contained.
      *
+     * Only the browser runs the function. On the server the check counts as passed,
+     * so the server does not enforce it:
+     * - In a field validation, the server accepts the value.
+     * - In an action conditional, only the UI changes. The server allows the action.
+     * - Inside `not(...)`, the server result is `false`.
+     *
+     * For a check that the server must enforce, use an action confirmation endpoint
+     * in the country configuration.
+     *
      * @example
      * field('nid').customClientValidator((value) => {
      *   // LUHN check — all logic must be inline
