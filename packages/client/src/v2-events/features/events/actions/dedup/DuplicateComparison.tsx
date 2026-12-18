@@ -478,6 +478,7 @@ export function DuplicateComparison({
                 {potentialDuplicateEventState.trackingId}
               </Text>
               <DocumentViewer
+                key={potentialDuplicateEvent.id}
                 comparisonView={true}
                 form={potentialDuplicate.declaration}
                 formConfig={getDeclaration(
