@@ -112,7 +112,9 @@ function useActionGuard(
     eventDocument: event,
     eventConfig: eventConfiguration
   })
+
   const actionConfig = getActionConfig({ eventConfiguration, actionType })
+
   const isEnabled = actionConfig
     ? isActionEnabled(
         actionConfig,
