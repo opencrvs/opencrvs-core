@@ -365,6 +365,12 @@ The data seeder checks the same rules, and reports each role that breaks them.
 
 `opencrvs upgrade` does not change the scopes, because which scope a role keeps is your decision. The `add-notify-config` codemod adds a TODO comment above each scope that breaks one of these rules: a `record.notify` for an event that the role also declares, and a `record.edit` that can match `DECLARED` records of an event that the role notifies.
 
+#### Action `icon` must be a name from the icon list
+
+The `icon` of an action is now checked against the list of available icons, both by TypeScript and when core loads the event configuration. Before, any string was accepted, and an unknown name showed the default pencil icon. Now an unknown name stops the configuration from loading. `opencrvs upgrade` removes each unknown action icon and lists it, so the action shows the default icon as before. To set an icon, pick a name from `AvailableIcons` in [packages/commons/src/icons.ts](packages/commons/src/icons.ts).
+
+[#14781](https://github.com/opencrvs/opencrvs-core/issues/14781)
+
 #### `event.hasAction` counts only accepted actions
 
 `event.hasAction(...)` and its `minCount`, `maxCount`, `withFields` and `withTemplate` variants now match only actions with status `Accepted`. Before, an action awaiting confirmation (`Requested`) or refused by the country configuration (`Rejected`) counted too, and an action confirmed synchronously counted twice, once for its `Requested` and once for its `Accepted` document. A confirmed action is matched with the details of its request (`createdBy`, `createdByRole`, `createdAtLocation`, `declaration`, `annotation`, `content`), so `withTemplate` and `withFields` match what they matched before, also when the country configuration confirms the action asynchronously.
@@ -529,10 +535,12 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - The edit flow now prefills only review fields from earlier actions, not the values of their dialog fields. Before, when a user used "Declare with edits" on a notified record and left "Additional comments" empty, the declare action stored the comment of the notify action, and the record audit showed it on both actions. [#13675](https://github.com/opencrvs/opencrvs-core/issues/13675)
 - The certificate of a record that a system user accepted, for example a birth registration that MOSIP confirmed, now shows the signature of the registrar. Before, `($action 'REGISTER')` gave the system user, which has no signature. Now an Accepted action takes the user, location and signature from its Requested action. [#14729](https://github.com/opencrvs/opencrvs-core/issues/14729)
+- The restore of `dump` backups of PostgreSQL now restores the roles of a database, and `postgres-on-deploy` lets the restored roles log in. [#14757](https://github.com/opencrvs/opencrvs-core/pull/14757)
 
 ### Security
 
 - Fixes two security vulnerabilities. Details will be published in security advisories.
+- The `dump` backups of PostgreSQL and RustFS derive the encryption key with 600000 PBKDF2 iterations. Before, they used 10000, the default of OpenSSL. A restore must use the same number as the backup. To restore a backup from before this change, set `BACKUP_ENCRYPTED_ITER` to `10000` in `restore.env` of the dependencies chart. [#14757](https://github.com/opencrvs/opencrvs-core/pull/14757)
 - Fixes a security vulnerability. Details will be published in a security advisory.
 - Removed the unused `POST /upload` endpoint from the documents service, together with the `file-type` library it used. That library had a denial-of-service vulnerability, where a crafted file could stop the service from responding ([CVE-2026-31808](https://nvd.nist.gov/vuln/detail/CVE-2026-31808), Medium). The endpoint has had no consumer since the user-mgnt service was removed, and file uploads go through `POST /files`, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload` directly is affected, and it should send the file to `POST /files` instead. [#14326](https://github.com/opencrvs/opencrvs-core/pull/14326)
 - Removed the unused `POST /upload-vs-export` endpoint from the documents service. It accepted requests without authentication and stored the request body as a CSV file in the documents bucket. Its only caller was the nightly VS export job of the `scheduler` service, which was removed in 2.0.0, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload-vs-export` directly is affected. [#14549](https://github.com/opencrvs/opencrvs-core/pull/14549)
@@ -543,7 +551,16 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 ### Bug fixes
 
 - The "Kubernetes Pods" view of the Kibana Infrastructure inventory shows the pods again. Dropped the `kubernetes.pod.uid` field from Filebeat and metricbeat `drop_fields` list, which this view needs. [#14620](https://github.com/opencrvs/opencrvs-core/pull/14620)
+- `npx @opencrvs/toolkit upgrade` now sets `version` and `@opencrvs/toolkit` in your `package.json` to the toolkit version it runs from, points scripts at `assets/` instead of `infrastructure/`, and removes scripts whose file no longer exists, such as `snapshot`, `port-forward` and `environment:init` [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- Without `--docker-swarm`, `npx @opencrvs/toolkit upgrade` now deletes what is left in `infrastructure/` once you confirm, as it said it would. Pass `--remove-infrastructure` to delete without asking. Files git does not track are never deleted [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - Tilt now forwards the ports of PostgreSQL (5432), Elasticsearch (9200), Redis (6379) and MinIO (3535 and 3536) to `localhost` while it runs, so a database client can connect without `kubectl port-forward`. Run `npx @opencrvs/toolkit upgrade` to get the new `tilt/common.tilt` in an existing country configuration. [#14687](https://github.com/opencrvs/opencrvs-core/pull/14687)
+- A record that was declared on time no longer becomes a late registration when a registrar validates, registers or corrects it after the deadline. Date rules could only compare with today. Now they can also compare with the date of an action on the record, for example `field('child.dob').isAfter().days(365).beforeAction(event.firstAction(ActionType.NOTIFY, ActionType.DECLARE))`. Use `event.firstAction(...)` or `event.lastAction(...)` with one or more action types, and `.beforeAction(...)` or `.afterAction(...)` after `isAfter().days(n)` or `isBefore().days(n)`. Only accepted actions count. Until a matching action exists, the rule compares with today. To get this behaviour, replace `.inPast()` with `.beforeAction(...)` in your late registration rules. [#14329](https://github.com/opencrvs/opencrvs-core/issues/14329)
+
+### Improvements
+
+- Add an alert when a server needs a restart
+- A time field, such as time of birth or time of death, no longer fills in a time when the user leaves it empty. Before, leaving the empty hour box set it to `01` (or `00` in 24-hour format), and the form saved `01:00` or `00:00` with no error. Now the empty box stays empty, and a required time field shows the "Required" error. [#14690](https://github.com/opencrvs/opencrvs-core/issues/14690)
 
 ## 2.1.4
 

@@ -760,6 +760,18 @@ kubectl create secret generic backup-encryption-secret \
   --from-literal=backup_encryption_key=<your-encryption-key>
 ```
 
+Use a random key of at least 32 characters, for example the output of `openssl rand -base64 32`. A person who steals a `dump` backup file can test keys offline, so the key must be too long to guess. When the secret does not exist, the chart creates it with a key of 32 random characters.
+
+The `dump` backups of PostgreSQL and RustFS are encrypted with `openssl enc` and AES-256-CBC. OpenSSL makes the key from the backup encryption key with 600000 iterations of PBKDF2-HMAC-SHA256. OpenSSL does not store the number of iterations in the file, so a restore must use the same number as the backup that it reads. 
+
+> [!WARNING] Backups from before 2.2.0 use 10000 iterations. To restore one, set `BACKUP_ENCRYPTED_ITER` to `10000` for the restore job, and remove it after the restore:
+> ```yaml
+> restore:
+>   env:
+>     BACKUP_ENCRYPTED_ITER: '10000'
+> ```
+> To decrypt a backup by hand, use the same number: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in <file> -out <file>.tar.gz -pass env:ENCRYPT_PASS`.
+
 ---
 
 #### c. Backup Server Known Hosts (`backup-server-known-hosts`)

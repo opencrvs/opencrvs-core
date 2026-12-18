@@ -56,7 +56,7 @@ const configuration = {
         description:
           'Country-configured label for the approve-correction action'
       },
-      icon: 'CircleWavyCheck',
+      icon: 'CircleWavyCheck' as const,
       flags: []
     },
     {
@@ -66,7 +66,7 @@ const configuration = {
         defaultMessage: 'Decline correction',
         description: 'Country-configured label for the reject-correction action'
       },
-      icon: 'WarningCircle',
+      icon: 'WarningCircle' as const,
       flags: []
     }
   ]
@@ -87,7 +87,7 @@ const configurationWithConditional = {
         description:
           'Country-configured label for the approve-correction action'
       },
-      icon: 'CircleWavyCheck',
+      icon: 'CircleWavyCheck' as const,
       flags: [],
       conditionals: [
         {
@@ -103,7 +103,7 @@ const configurationWithConditional = {
         defaultMessage: 'Decline correction',
         description: 'Country-configured label for the reject-correction action'
       },
-      icon: 'WarningCircle',
+      icon: 'WarningCircle' as const,
       flags: [],
       conditionals: [
         {
