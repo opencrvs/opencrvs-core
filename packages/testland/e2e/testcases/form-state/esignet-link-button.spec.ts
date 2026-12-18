@@ -11,7 +11,10 @@
 import { Page, expect, test } from '@playwright/test'
 import { goToSection, login } from '@e2e/support/helpers'
 import { openBirthDeclaration } from '@e2e/support/birth/helpers'
-import { CLIENT_URL } from '@e2e/support/constants'
+import {
+  CLIENT_URL,
+  SAFE_INPUT_CHANGE_TIMEOUT_MS
+} from '@e2e/support/constants'
 
 // Identity of John Dino Doe in packages/mosip-api/docs/mock-identities.json
 const KNOWN_NID = '1234567892'
@@ -19,6 +22,8 @@ const KNOWN_NID = '1234567892'
 const UNKNOWN_NID = '0000000000'
 
 async function authenticateInformantWithESignet(page: Page, nid = KNOWN_NID) {
+  // The redirect can happen before the form saves the informant type
+  await page.waitForTimeout(SAFE_INPUT_CHANGE_TIMEOUT_MS)
   await page.locator('#informant____verify').click()
 
   // Only tested with mosip-mock so far
