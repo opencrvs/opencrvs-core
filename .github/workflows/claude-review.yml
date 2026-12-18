@@ -106,6 +106,18 @@ jobs:
             --jq '.data.repository.pullRequest.suggestedReviewers[].reviewer.login' \
             > .claude-review/suggested-reviewers.txt || : > .claude-review/suggested-reviewers.txt
 
+      # `gh pr view --comments` does not show inline comments. Claude reads the
+      # earlier inline comments from this file, so that a new review does not
+      # post the same finding again. An empty file is normal.
+      - name: Get the earlier inline comments
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${{ github.repository }}/pulls/$PR_NUMBER/comments" \
+            --jq '.[] | "\(.user.login) on \(.path):\(.line // .original_line):\n\(.body)\n---"' \
+            > .claude-review/inline-comments.txt || : > .claude-review/inline-comments.txt
+
       - uses: anthropics/claude-code-action@v1
         id: claude
         if: steps.guard.outputs.skip != 'true'
@@ -179,15 +191,28 @@ jobs:
             part of the change, say so in the summary and name the document. That
             is a gap in the spec, not a fault in the code.
 
-            Use mcp__github_inline_comment__create_inline_comment with confirmed: true
-            for issues tied to specific lines. Use `gh pr comment` for one short
-            top-level summary, and start that summary with the line <!-- claude-review -->.
-            The second line of the summary is "**Risk: <level>.** <reason>". For a high
-            risk, the summary also names the area that a maintainer who knows it must
-            review. The next line is the verdict: "No findings", or the number of
-            "Must fix" findings and the number of suggestions.
-            If earlier review comments exist (check `gh pr view --comments`),
-            don't repeat points already made. Only post GitHub comments.
+            Post each finding, "Must fix" and "Suggestion", as an inline comment
+            with mcp__github_inline_comment__create_inline_comment and
+            confirmed: true. Put the comment on the changed line that the finding
+            is about. For a missing test, use the changed line that the test must
+            cover. GitHub accepts an inline comment only on a line in the diff. If
+            no changed line fits the finding, put the finding in the summary and
+            say why.
+
+            Use `gh pr comment` for one short top-level summary, and start that
+            summary with the line <!-- claude-review -->. The second line of the
+            summary is "**Risk: <level>.** <reason>". For a high risk, the summary
+            also names the area that a maintainer who knows it must review. The
+            next line is the verdict: "No findings", or the number of "Must fix"
+            findings and the number of suggestions. After the verdict, the summary
+            can have short notes for the person who reviews the PR, for example a
+            gap in the spec or a missing issue. Do not write the inline findings
+            again in the summary.
+
+            Do not repeat the points of earlier reviews. Read the earlier comments
+            with `gh pr view --comments`. That command does not show inline
+            comments, so read the earlier inline comments in
+            .claude-review/inline-comments.txt. Only post GitHub comments.
 
             Then choose the reviewers for a person to review the PR. Do this only
             when the PR author is opencrvs-factory[bot]. For any other author,
