@@ -212,7 +212,8 @@ export const e2eQuestions = [
     name: 'countryconfigReadToken',
     type: 'text' as const,
     message:
-      'Token used to check out the country configuration repository. Leave empty for a public repository. For a private one, enter a fine-grained token with read-only "Contents" access to that repository only (not your GH_TOKEN).',
+      'What token should the e2e workflow use to check out the country configuration repository? Enter a fine-grained token with read-only "Contents" access to that repository only (not your GH_TOKEN).',
+    validate: notEmpty,
     initial: process.env.COUNTRYCONFIG_READ_TOKEN,
     valueType: 'SECRET' as const,
     valueLabel: 'COUNTRYCONFIG_READ_TOKEN',
