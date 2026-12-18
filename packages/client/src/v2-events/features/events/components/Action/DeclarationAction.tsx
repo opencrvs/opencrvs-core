@@ -26,8 +26,10 @@ import {
   mergeDrafts,
   EventDocument,
   EventConfig,
+  getActionConfig,
   getAvailableActionsForEvent,
   getCurrentEventState,
+  isActionEnabled,
   applyDraftToEventIndex
 } from '@opencrvs/commons/client'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
@@ -40,6 +42,7 @@ import { ROUTES } from '@client/v2-events/routes'
 import { NavigationStack } from '@client/v2-events/components/NavigationStack'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
 import { useToastAndRedirect } from '@client/v2-events/features/events/useToastAndRedirect'
+import { useActionConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { useEventConfigurationForRecord } from '../../useEventConfiguration'
 import {
   AvailableActionTypes,
@@ -105,8 +108,21 @@ function useActionGuard(
   const availableActions = getAvailableActionsForEvent(eventState)
   const { isActionAllowed } = useUserAllowedActions(eventState)
   const { redirectToEventOverviewPage } = useToastAndRedirect()
-  // If the action is not available for the event, redirect to the overview page
-  if (!availableActions.includes(actionType)) {
+  const actionContext = useActionConditionalContext({
+    eventDocument: event,
+    eventConfig: eventConfiguration
+  })
+  const actionConfig = getActionConfig({ eventConfiguration, actionType })
+  const isEnabled = actionConfig
+    ? isActionEnabled(
+        actionConfig,
+        { declaration: eventState.declaration },
+        actionContext
+      )
+    : true
+
+  // If the action is not available or not enabled for the event, redirect to the overview page
+  if (!availableActions.includes(actionType) || !isEnabled) {
     const isProd = import.meta.env.PROD
 
     // Some Storybook tests expect the action guard to throw errors.
