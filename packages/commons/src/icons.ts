@@ -11,7 +11,6 @@
 
 import * as z from 'zod/v4'
 
-// How not to hardcode? these are defined in Component service
 export const AvailableIcons = z.enum([
   'Archived',
   'Assigned',
@@ -71,6 +70,7 @@ export const AvailableIcons = z.enum([
   'IdentificationCard',
   'List',
   'ListBullets',
+  'LinkBreak',
   'Lock',
   'LockOpen',
   'MagnifyingGlass',
@@ -117,7 +117,13 @@ export const AvailableIcons = z.enum([
   'Globe',
   'Fingerprint',
   'PushPin',
-  'Timer'
+  'Timer',
+  'CheckCircle',
+  'CircleDashed',
+  'FloppyDisk',
+  'Info',
+  'PauseCircle',
+  'XCircle'
 ])
 
 export type AvailableIcons = z.infer<typeof AvailableIcons>

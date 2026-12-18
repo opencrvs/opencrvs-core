@@ -63,6 +63,7 @@ export {
   Info,
   List,
   ListBullets,
+  LinkBreak,
   Lock,
   LockOpen,
   MagnifyingGlass,
