@@ -75,11 +75,11 @@ const LargeGreyedInfo = styled.div`
 
 const TableDiv = styled.div`
   overflow: auto;
+`
 
+const MobileMinWidth = styled.div`
   @media (max-width: ${({ theme }) => theme.grid.breakpoints.md}px) {
-    #listTable-task-history {
-      min-width: 600px;
-    }
+    min-width: 600px;
   }
 `
 
@@ -793,14 +793,16 @@ function EventHistory({ fullEvent }: { fullEvent: EventDocument }) {
       title={intl.formatMessage(messages.audit)}
     >
       <TableDiv>
-        <Table
-          highlightRowOnMouseOver
-          columns={columns}
-          content={historyRows}
-          id="task-history"
-          noResultText=""
-          pageSize={Math.max(historyRows.length, 1)}
-        />
+        <MobileMinWidth>
+          <Table
+            highlightRowOnMouseOver
+            columns={columns}
+            content={historyRows}
+            id="task-history"
+            noResultText=""
+            pageSize={Math.max(historyRows.length, 1)}
+          />
+        </MobileMinWidth>
         {displayableHistory.length > DEFAULT_HISTORY_RECORD_PAGE_SIZE && (
           <Pagination
             currentPage={currentPageNumber}
