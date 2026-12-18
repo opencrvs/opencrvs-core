@@ -79,7 +79,7 @@ const TableDiv = styled.div`
 
 const MobileMinWidth = styled.div`
   @media (max-width: ${({ theme }) => theme.grid.breakpoints.md}px) {
-    min-width: 600px;
+    min-width: ${({ theme }) => theme.grid.breakpoints.md}px;
   }
 `
 
