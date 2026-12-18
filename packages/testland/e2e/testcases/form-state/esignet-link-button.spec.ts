@@ -13,14 +13,18 @@ import { goToSection, login } from '@e2e/support/helpers'
 import { openBirthDeclaration } from '@e2e/support/birth/helpers'
 import { CLIENT_URL } from '@e2e/support/constants'
 
-async function authenticateInformantWithESignet(page: Page) {
+// Identity of John Dino Doe in packages/mosip-api/docs/mock-identities.json
+const KNOWN_NID = '1234567892'
+// Not in the mock identities, so eSignet returns an error
+const UNKNOWN_NID = '0000000000'
+
+async function authenticateInformantWithESignet(page: Page, nid = KNOWN_NID) {
   await page.locator('#informant____verify').click()
 
   // Only tested with mosip-mock so far
   // See the `/authorize` route in packages/esignet-mock/src/index.ts
   await page.waitForURL(/authorize/)
-  // Identity of John Dino Doe in packages/mosip-api/docs/mock-identities.json
-  await page.locator('#id-input').fill('1234567892')
+  await page.locator('#id-input').fill(nid)
   await page.locator('#authenticate').click()
 
   // Wait until we are back on the app, not just away from eSignet
@@ -75,4 +79,37 @@ test('E-Signet LINK_BUTTON inserts and locks informant data', async ({
   })
 
   await test.step.skip('Handle surnames with spaces', async () => {})
+})
+
+// https://github.com/opencrvs/opencrvs-core/issues/14740
+test('A failed E-Signet status resets when the informant type changes', async ({
+  page
+}) => {
+  await test.step('Login', async () => {
+    await login(page)
+  })
+
+  await test.step('E-Signet fails for the informant', async () => {
+    await openBirthDeclaration(page)
+    await goToSection(page, 'informant')
+
+    await page.locator('#informant____relation').click()
+    await page.getByText('Legal guardian', { exact: true }).click()
+
+    await authenticateInformantWithESignet(page, UNKNOWN_NID)
+
+    await expect(page.getByText('Unverified ID', { exact: true })).toBeVisible({
+      timeout: 60_000
+    })
+  })
+
+  await test.step('Changing the informant type resets the identity status', async () => {
+    await page.locator('#informant____relation').click()
+    await page.getByText('Grandmother', { exact: true }).click()
+
+    await expect(
+      page.getByText('Unverified ID', { exact: true })
+    ).not.toBeVisible()
+    await expect(page.getByText('Scan QR code')).toBeVisible()
+  })
 })

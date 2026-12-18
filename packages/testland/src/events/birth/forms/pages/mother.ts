@@ -112,8 +112,8 @@ export function motherPage(version: BirthVersion) {
         ]
       },
       // fields:
-      // mother.verified, mother.query-params, mother.verify-nid-http-fetch,
-      // mother.fetch-loader, mother.id-reader
+      // mother.query-params, mother.verify-nid-http-fetch,
+      // mother.fetch-loader, mother.id-reader, mother.verified
       ...getMOSIPIntegrationFields('mother', {
         existingConditionals: [
           {

@@ -20,6 +20,7 @@ import {
   FormConditionalContext,
   EventState,
   FieldConfig,
+  FieldReference,
   FieldValue,
   isAddressFieldType,
   isAdministrativeAreaFieldType,
@@ -255,6 +256,30 @@ function resolveOptions(
       )
       return { ...option, disabled: !isEnabled }
     })
+}
+
+/**
+ * Revoke clears the fields that an identity status reads from (`value`).
+ * Without `value`, it clears `parent` fields as before.
+ * A parent that is not a source, such as the informant type, only resets the
+ * status, so Revoke keeps it.
+ */
+function getRevokedFieldIds({
+  value,
+  parent
+}: {
+  value?: FieldReference | FieldReference[]
+  parent?: FieldReference | FieldReference[]
+}) {
+  const references = [
+    value && (!Array.isArray(value) || value.length > 0)
+      ? value
+      : (parent ?? [])
+  ].flat()
+
+  return references.map(({ $$field }) =>
+    makeFormFieldIdFormikCompatible($$field)
+  )
 }
 
 export const GeneratedInputField = <T extends FieldConfig>(
@@ -1049,32 +1074,16 @@ export const GeneratedInputField = <T extends FieldConfig>(
         required={inputFieldProps.required}
         value={field.value}
         onReset={() => {
-          if (Array.isArray(fieldDefinition.parent)) {
-            // Revoke clears a parent only if it is also in `value`,
-            // so that it does not clear a parent such as the informant type
-            // TODO: Rework how Revoke uses `value` and `parent`. https://github.com/opencrvs/opencrvs-core/issues/14767
-            const valueFields = [fieldDefinition.value ?? []].flat()
-            const inValue = ({ $$field }: { $$field: string }) =>
-              valueFields.length === 0 ||
-              valueFields.some((valueField) => valueField.$$field === $$field)
-            onBatchFieldValueChange([
-              ...fieldDefinition.parent.filter(inValue).map((parentField) => ({
-                name: makeFormFieldIdFormikCompatible(parentField.$$field),
-                value: undefined
-              })),
-              { name, value: null }
-            ])
-          } else if (fieldDefinition.parent) {
-            onBatchFieldValueChange([
-              {
-                name: makeFormFieldIdFormikCompatible(
-                  fieldDefinition.parent.$$field
-                ),
-                value: undefined
-              },
-              { name, value: null }
-            ])
+          // TODO: Rework how Revoke uses `value` and `parent`. https://github.com/opencrvs/opencrvs-core/issues/14767
+          const fieldIds = getRevokedFieldIds(fieldDefinition)
+          if (fieldIds.length === 0) {
+            return
           }
+
+          onBatchFieldValueChange([
+            ...fieldIds.map((id) => ({ name: id, value: undefined })),
+            { name, value: null }
+          ])
         }}
       />
     )
