@@ -1052,6 +1052,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
           if (Array.isArray(fieldDefinition.parent)) {
             // Revoke clears a parent only if it is also in `value`,
             // so that it does not clear a parent such as the informant type
+            // TODO: Rework how Revoke uses `value` and `parent`. https://github.com/opencrvs/opencrvs-core/issues/14767
             const valueFields = [fieldDefinition.value ?? []].flat()
             const inValue = ({ $$field }: { $$field: string }) =>
               valueFields.length === 0 ||
