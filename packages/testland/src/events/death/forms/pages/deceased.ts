@@ -149,8 +149,8 @@ export const deceased = defineFormPage({
       ]
     },
     // fields:
-    // deceased.verified, deceased.query-params, deceased.verify-nid-http-fetch,
-    // deceased.fetch-loader, deceased.id-reader
+    // deceased.query-params, deceased.verify-nid-http-fetch,
+    // deceased.fetch-loader, deceased.id-reader, deceased.verified
     ...getMOSIPIntegrationFields('deceased', {
       existingConditionals: [],
       esignet: false

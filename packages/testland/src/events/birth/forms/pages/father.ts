@@ -114,8 +114,8 @@ export function fatherPage(version: BirthVersion) {
         ]
       },
       // fields:
-      // father.verified, father.query-params, father.verify-nid-http-fetch,
-      // father.fetch-loader, father.id-reader
+      // father.query-params, father.verify-nid-http-fetch,
+      // father.fetch-loader, father.id-reader, father.verified
       ...getMOSIPIntegrationFields('father', {
         existingConditionals: [
           {
