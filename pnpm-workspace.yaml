@@ -37,7 +37,7 @@ overrides:
   h3: '1.15.6'
   defu: '6.1.5'
   msgpackr: '1.11.0'
-  ws: '8.21.0'
+  ws: '8.23.0'
   rollup: '4.59.0'
   cross-spawn: '7.0.6'
   flatted: '3.4.2'
