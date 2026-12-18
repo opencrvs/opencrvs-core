@@ -10,11 +10,11 @@
  */
 import * as React from 'react'
 import { Tab, Tabs } from './components/Tabs'
-import { colors } from '../tokens'
+import { IColor } from '../tokens'
 import { Text } from '../Text'
 import { Stack } from '../Stack'
 
-export type ITabColor = keyof typeof colors
+export type ITabColor = IColor
 export interface IFormTabs<T extends string | number = string> {
   id: T
   title: string

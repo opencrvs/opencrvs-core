@@ -30,6 +30,7 @@
     "start": "storybook dev --ci -p 6060",
     "build": "tsc",
     "lint": "pnpm lint:css && pnpm lint:ts && pnpm lint:public-surface",
+    "test": "vitest run",
     "test:compilation": "tsc",
     "lint:css": "stylelint 'src/**/*.{ts,tsx}'",
     "lint:ts": "eslint src",
@@ -64,6 +65,7 @@
     "stylelint": "^14.11.0",
     "stylelint-config-recommended": "^9.0.0",
     "stylelint-config-styled-components": "^0.1.1",
-    "stylelint-processor-styled-components": "^1.10.0"
+    "stylelint-processor-styled-components": "^1.10.0",
+    "vitest": "^4.1.10"
   }
 }
