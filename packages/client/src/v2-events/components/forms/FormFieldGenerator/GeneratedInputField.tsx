@@ -19,8 +19,8 @@ import { useField, useFormikContext } from 'formik'
 import {
   FormConditionalContext,
   EventState,
+  BaseField,
   FieldConfig,
-  FieldReference,
   FieldValue,
   isAddressFieldType,
   isAdministrativeAreaFieldType,
@@ -267,15 +267,8 @@ function resolveOptions(
 function getRevokedFieldIds({
   value,
   parent
-}: {
-  value?: FieldReference | FieldReference[]
-  parent?: FieldReference | FieldReference[]
-}) {
-  const references = [
-    value && (!Array.isArray(value) || value.length > 0)
-      ? value
-      : (parent ?? [])
-  ].flat()
+}: Pick<BaseField, 'value' | 'parent'>) {
+  const references = [value ?? parent ?? []].flat()
 
   return references.map(({ $$field }) =>
     makeFormFieldIdFormikCompatible($$field)
