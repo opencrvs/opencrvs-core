@@ -13,8 +13,8 @@ import {
   OIDPQuerySchema,
   OIDPUserInfoSchema,
   fetchToken,
-  getAuthorizeRedirectUri,
-  fetchUserInfo
+  fetchUserInfo,
+  getAuthorizeRedirectUri
 } from '../esignet-api'
 import { z } from 'zod'
 

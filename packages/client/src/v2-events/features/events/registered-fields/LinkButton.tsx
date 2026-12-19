@@ -36,9 +36,8 @@ function setRedirectURI(url: string) {
   const parsed = new URL(url)
   if (!parsed.searchParams.has('redirect_uri')) {
     // OAuth (e.g. E-Signet) requires the redirect_uri in the auth and token calls to match exactly.
-    // We remove fragments and search params (e.g. ?from=review, #field) except `backTo`,
-    // because they are navigation-specific and can cause redirect URI mismatches,
-    // especially with real E-Signet which validates strictly.
+    // We keep only `backTo`. We remove the other search params and the fragment (e.g. ?from=review, #field),
+    // because they are navigation-specific and real E-Signet validates strictly.
     // (see issue https://github.com/opencrvs/opencrvs-core/issues/11603).
     parsed.searchParams.set('redirect_uri', getCleanRedirectURI())
   }

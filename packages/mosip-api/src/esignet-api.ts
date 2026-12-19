@@ -67,7 +67,7 @@ const JWT_ALG = 'RS256'
 
 export const OIDPUserInfoSchema = z.object({
   clientId: z.string(),
-  redirectUri: z.string()
+  redirectUri: z.string().url()
 })
 
 export const OIDPQuerySchema = z.object({
