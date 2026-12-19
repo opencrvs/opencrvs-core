@@ -16,8 +16,10 @@ import {
   switchEventTab
 } from '@e2e/support/helpers'
 import { faker } from '@faker-js/faker'
-import { CREDENTIALS } from '@e2e/support/constants'
+import { CREDENTIALS, GATEWAY_HOST } from '@e2e/support/constants'
 import { createDeclaration } from '@e2e/support/test-data/birth-declaration-with-mother-father'
+import { createDeclaration as createDeathDeclaration } from '@e2e/support/test-data/death-declaration'
+import { createClient } from '@opencrvs/toolkit/api'
 import { formatV2ChildName } from '@e2e/support/birth/helpers'
 import { ActionType } from '@opencrvs/toolkit/events'
 import { ensureAssignedToUser, selectAction } from '@e2e/support/utils'
@@ -174,5 +176,43 @@ test('Mark as not a duplicate', async ({ page }) => {
         hasText: 'Review potential duplicates'
       })
     ).toHaveCount(0)
+  })
+})
+
+test("A death declaration with the deceased's age is flagged as a duplicate", async () => {
+  const token = await getToken(CREDENTIALS.REGISTRAR)
+  const details = {
+    'deceased.name': {
+      firstname: faker.person.firstName('male'),
+      surname: faker.person.lastName('male')
+    },
+    'deceased.nid': faker.string.numeric(10),
+    'deceased.dob': undefined,
+    'deceased.dobUnknown': true,
+    'deceased.age': { age: 70, asOfDateRef: 'eventDetails.date' }
+  }
+
+  let existingEventId: string
+  let flaggedEventId: string
+
+  await test.step('Register a death record with only the age of the deceased', async () => {
+    existingEventId = (await createDeathDeclaration(token, details)).eventId
+  })
+
+  await test.step('Declare the same death again', async () => {
+    flaggedEventId = (
+      await createDeathDeclaration(token, details, ActionType.DECLARE)
+    ).eventId
+  })
+
+  await test.step('The second declaration is flagged as a duplicate of the first', async () => {
+    const client = createClient(GATEWAY_HOST + '/events', `Bearer ${token}`)
+    const event = await client.event.get.query({ eventId: flaggedEventId })
+    const duplicates = event.actions.flatMap((action) =>
+      action.type === ActionType.DUPLICATE_DETECTED
+        ? action.content.duplicates
+        : []
+    )
+    expect(duplicates.map(({ id }) => id)).toContain(existingEventId)
   })
 })
