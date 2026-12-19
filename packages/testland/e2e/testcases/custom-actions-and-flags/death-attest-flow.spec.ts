@@ -63,7 +63,7 @@ test('Death notified at a health facility is held for attestation, then reaches 
 
     await expect(
       page.getByText(
-        "The action you're trying to perform is not available for this event anymore."
+        "The action you're trying to perform is not available for this event anymore"
       )
     ).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/events/${eventId}$`))
