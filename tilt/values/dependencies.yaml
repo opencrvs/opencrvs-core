@@ -1,0 +1,32 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# OpenCRVS is also distributed under the terms of the Civil Registration
+# & Healthcare Disclaimer located at http://opencrvs.org/license.
+#
+# Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
+
+# Values for charts/dependencies in local Tilt development.
+# A country configuration can add its own values in <countryconfig-path>/tilt/helm/dependencies/values.yaml.
+
+hostname: opencrvs.localhost
+
+ingress:
+  ssl_enabled: false
+
+storage_type: host_path
+
+# Default credentials are for local development only. Tilt renders the charts again on every reload.
+# Random passwords would change on each reload and the datastores would not know them.
+postgres:
+  use_default_credentials: true
+
+elasticsearch:
+  use_default_credentials: true
+
+rustfs:
+  use_default_credentials: true
+
+redis:
+  use_default_credentials: true

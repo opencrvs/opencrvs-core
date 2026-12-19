@@ -1,0 +1,295 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# OpenCRVS is also distributed under the terms of the Civil Registration
+# & Healthcare Disclaimer located at http://opencrvs.org/license.
+#
+# Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
+
+# Image definitions of the Tiltfile of opencrvs-core.
+# Paths in functions start at the directory of the Tiltfile.
+
+# The chart builds the image name of a service from platform.repository and image.name.
+PLATFORM_REPOSITORY = 'ghcr.io/opencrvs'
+
+# Every service Dockerfile starts from the base image. The published base image has no arm64
+# build for branch tags, so Tilt builds it from this checkout. This also keeps it in line with
+# the pnpm lockfile that the service images use.
+BASE_IMAGE = 'opencrvs/ocrvs-base'
+BASE_TAG = 'local'
+
+# Output of a build on the host, and files that a Docker build does not need.
+COMMON_IGNORE = [
+    '**/node_modules',
+    'packages/*/build',
+    '**/coverage',
+    '**/*.log',
+    '**/*.md',
+    '**/*.tsbuildinfo',
+    '**/.tsc-tests',
+    '**/.DS_Store',
+    '**/.env*',
+]
+
+# The CommonJS output of packages/commons. The backend services read it at run time.
+# With commons_sync, the `commons` resource of the Tiltfile builds it on the host,
+# and Tilt copies it into the running containers.
+COMMONS_BUILD = 'packages/commons/build/dist/common'
+# The whole output of commons. The Vite server of the client reads the ES module build in build/dist/esm.
+COMMONS_DIST = 'packages/commons/build/dist'
+
+# The packages that the Vite server of an interface reads from their source, as well as its own package.
+# Keep this in line with tilt/Dockerfile.<name>-vite.
+VITE_SOURCE_PACKAGES = {
+    'login': ['components'],
+    'client': ['components', 'gateway', 'events'],
+}
+# The interfaces that import @opencrvs/commons.
+VITE_READS_COMMONS = ['client']
+
+# The packages that each Dockerfile copies. Keep in sync with packages/<name>/Dockerfile.
+# The base image holds packages/commons.
+SERVICE_PACKAGES = {
+    'auth': ['events', 'auth'],
+    'events': ['events'],
+    'gateway': ['events', 'gateway'],
+    'documents': ['documents'],
+    'migration': ['migration'],
+    'data-seeder': ['events', 'data-seeder'],
+    'client': ['gateway', 'events', 'components', 'client'],
+    'login': ['components', 'login'],
+}
+
+def image_ref(name):
+    return '{}/ocrvs-{}'.format(PLATFORM_REPOSITORY, name)
+
+
+def _base_build_args():
+    return {'BASE_IMAGE': BASE_IMAGE, 'BRANCH': BASE_TAG}
+
+
+def _service_only(name):
+    only = ['packages/{}/Dockerfile'.format(name)]
+    for package in SERVICE_PACKAGES[name]:
+        only.append('packages/' + package)
+    return only
+
+
+def _ignore(commons_sync):
+    if not commons_sync:
+        return COMMON_IGNORE
+    # Tilt must see the build output of commons, to copy it. The output of the other packages stays out.
+    other_builds = ['packages/{}/build'.format(os.path.basename(path)) for path in listdir('packages') if os.path.basename(path) != 'commons']
+    return [pattern for pattern in COMMON_IGNORE if pattern != 'packages/*/build'] + other_builds
+
+
+def build_base_image(commons_sync):
+    """Builds the base image that every service image starts from.
+
+    Args:
+        commons_sync: True when the `commons` resource builds packages/commons on the host.
+            Tilt then copies the output into the running containers, and a change in
+            packages/commons/src builds no image. Otherwise, that change builds the base image
+            and every image that starts from it.
+    """
+    # The Dockerfile copies *.json from the root. Tilt needs the names of the files.
+    root_json_files = [os.path.basename(path) for path in listdir('.') if path.endswith('.json')]
+    dependency_files = root_json_files + [
+        'packages/Dockerfile.base',
+        '.pnpmfile.cjs',
+        'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
+        'patches',
+        'development-environment/link-ts6-api.js',
+    ]
+    if not commons_sync:
+        docker_build(
+            '{}:{}'.format(BASE_IMAGE, BASE_TAG),
+            '.',
+            dockerfile='packages/Dockerfile.base',
+            only=dependency_files + ['packages/commons'],
+            ignore=COMMON_IGNORE,
+        )
+        return
+    # custom_build watches only `deps`, and the script sends more files to Docker. The base image
+    # contains packages/commons/src, but Tilt does not build it again when that source changes.
+    commons_files = ['packages/commons/package.json'] + [path for path in listdir('packages/commons') if os.path.basename(path).startswith('tsconfig') and path.endswith('.json')]
+    custom_build(
+        '{}:{}'.format(BASE_IMAGE, BASE_TAG),
+        'tilt/build-base-image.sh',
+        deps=dependency_files + commons_files + ['tilt/build-base-image.sh'],
+    )
+
+
+def build_service_image(name, mode, commons_sync):
+    """Builds a service from this checkout.
+
+    Args:
+        name: Name of the package in packages/, for example gateway.
+        mode: 'live' runs the TypeScript source with nodemon and tsx, and copies changed files
+            into the running container. 'image' builds the image of the Dockerfile in full.
+        commons_sync: True when the `commons` resource builds packages/commons on the host.
+            In mode 'live', Tilt then also copies the build output of commons into the container,
+            and nodemon restarts the service.
+    """
+    package = 'packages/' + name
+    only = _service_only(name)
+    ignore = COMMON_IGNORE
+    options = {}
+    if mode == 'live':
+        # --exitcrash makes nodemon exit when the service crashes, so Kubernetes restarts the container.
+        # The production image does the same. Without it, nodemon waits for a file change, and a service
+        # that started before one of its dependencies stays down. The events service does this, for example.
+        #
+        # `pnpm start:prod` sets npm_package_version, but `pnpm exec` does not. The gateway sends this value
+        # in the header X-Version, and the login app and the client show a blank page when it is "undefined".
+        # The shell reads the version from package.json and sets the variable. `exec` keeps pnpm as PID 1.
+        nodemon_options = '--exitcrash --watch src'
+        sync_steps = [sync(package + '/src', '/app/{}/src'.format(package))]
+        if commons_sync:
+            # The build output of commons is in the image context only to let Tilt copy it. No Dockerfile copies it.
+            only = only + [COMMONS_BUILD]
+            ignore = _ignore(commons_sync)
+            # nodemon watches the extension of the start script by default, here ts and json. The output is js.
+            nodemon_options += ' --watch ../commons/build/dist/common --ext ts,js,json'
+            sync_steps.append(sync(COMMONS_BUILD, '/app/' + COMMONS_BUILD))
+        options['entrypoint'] = [
+            'sh',
+            '-c',
+            'export npm_package_version="$(node -p "require(\'./package.json\').version")"; exec pnpm exec nodemon {} --exec tsx src/index.ts'.format(nodemon_options),
+        ]
+        options['live_update'] = [
+            # A change in a dependency needs a new image. Tilt also builds a new image
+            # for a file that no sync step covers, for example a change in packages/events.
+            fall_back_on(['pnpm-lock.yaml', package + '/package.json', package + '/tsconfig.json', package + '/Dockerfile']),
+        ] + sync_steps
+    docker_build(
+        image_ref(name),
+        '.',
+        dockerfile=package + '/Dockerfile',
+        build_args=_base_build_args(),
+        only=only,
+        ignore=ignore,
+        **options
+    )
+
+
+def build_ui_image(name, mode, commons_sync):
+    """Builds the image of client or login.
+
+    Args:
+        name: 'client' or 'login'.
+        mode: 'image' builds the image of the Dockerfile in full, as CI does.
+            'vite' runs the Vite dev server in the container (tilt/Dockerfile.<name>-vite).
+            Tilt syncs a changed source file into the running container, and Vite reloads it.
+        commons_sync: True when the `commons` resource builds packages/commons on the host.
+            In mode 'vite', Tilt then also copies the build output of commons into the
+            container of an interface that imports commons, and Vite reloads the page.
+    """
+    package = 'packages/' + name
+    if mode == 'vite':
+        dockerfile = 'tilt/Dockerfile.{}-vite'.format(name)
+        vite_config = 'tilt/vite.{}.config.ts'.format(name)
+        app_package = '/app/' + package
+        source_packages = ['packages/' + source for source in VITE_SOURCE_PACKAGES[name]]
+        only = [dockerfile, vite_config, package] + source_packages
+        ignore = COMMON_IGNORE
+        live_update = [
+            # A change in a dependency needs a new image.
+            fall_back_on([dockerfile, package + '/package.json'] + [source + '/package.json' for source in source_packages]),
+            # Vite watches these files in the container. It restarts itself when a configuration file changes.
+            sync(vite_config, app_package + '/vite.tilt.config.ts'),
+            sync(package + '/vite.config.ts', app_package + '/vite.config.ts'),
+            sync(package + '/index.html', app_package + '/index.html'),
+            sync(package + '/public', app_package + '/public'),
+            sync(package + '/src', app_package + '/src'),
+        ]
+        # Vite reads these packages from their source.
+        live_update += [sync(source + '/src', '/app/{}/src'.format(source)) for source in source_packages]
+        if commons_sync and name in VITE_READS_COMMONS:
+            # The build output of commons is in the image context only to let Tilt copy it. No Dockerfile copies it.
+            only.append(COMMONS_DIST)
+            ignore = _ignore(commons_sync)
+            live_update.append(sync(COMMONS_DIST, '/app/' + COMMONS_DIST))
+        docker_build(
+            image_ref(name),
+            '.',
+            dockerfile=dockerfile,
+            build_args=_base_build_args(),
+            only=only,
+            ignore=ignore,
+            live_update=live_update,
+        )
+        return
+    docker_build(
+        image_ref(name),
+        '.',
+        dockerfile=package + '/Dockerfile',
+        build_args=_base_build_args(),
+        only=_service_only(name),
+        ignore=COMMON_IGNORE,
+    )
+
+
+def build_countryconfig(path, image_name, image_tag):
+    """Builds the country configuration image and the image of its assets.
+
+    Args:
+        path: Absolute path of the country configuration package.
+        image_name: Name of the image, for example opencrvs/ocrvs-countryconfig.
+        image_tag: Tag of the image, for example local.
+    """
+    for required in ['Dockerfile', 'Dockerfile.assets', 'package.json', 'src']:
+        if not os.path.exists(os.path.join(path, required)):
+            fail("The country configuration path '{}' has no {}. Set countryconfig-path to the directory of a country configuration package.".format(path, required))
+
+    # FIXME: remove the yarn branch when country configurations no longer use yarn.
+    # The package manager follows the lockfile, as in packages/countryconfig-template/Tiltfile.
+    if os.path.exists(os.path.join(path, 'pnpm-lock.yaml')):
+        package_manager = 'pnpm'
+        startup_script = 'start:tilt'
+        lockfile = 'pnpm-lock.yaml'
+    elif os.path.exists(os.path.join(path, 'yarn.lock')):
+        package_manager = 'yarn'
+        startup_script = 'start:prod'
+        lockfile = 'yarn.lock'
+    else:
+        fail("The country configuration path '{}' has no pnpm-lock.yaml or yarn.lock. Its Dockerfile installs the dependencies from that lockfile, so the package needs its own.".format(path))
+
+    scripts = decode_json(read_file(os.path.join(path, 'package.json'))).get('scripts', {})
+    if startup_script not in scripts:
+        fail("package.json in '{}' has no '{}' script. Tilt runs it in the country configuration container.".format(path, startup_script))
+
+    dependency_files = [lockfile]
+    if os.path.exists(os.path.join(path, '.pnpmfile.cjs')):
+        dependency_files.append('.pnpmfile.cjs')
+
+    docker_build(
+        '{}:{}'.format(image_name, image_tag),
+        path,
+        dockerfile=os.path.join(path, 'Dockerfile'),
+        network='host',
+        entrypoint=[package_manager, startup_script],
+        only=['./src', './package.json', './tsconfig.json', './Dockerfile'] + dependency_files,
+        live_update=[
+            # Fall back to a full rebuild if the dependencies change.
+            fall_back_on([os.path.join(path, file) for file in ['package.json', lockfile, 'Dockerfile']]),
+            sync(os.path.join(path, 'src'), '/usr/src/app/src'),
+        ],
+    )
+
+    # Image with the Postgres, Metabase and Elasticsearch assets
+    docker_build(
+        '{}:{}-assets'.format(image_name, image_tag),
+        path,
+        dockerfile=os.path.join(path, 'Dockerfile.assets'),
+        network='host',
+        only=[
+            'assets/metabase',
+            'assets/postgres',
+            'assets/deployment',
+            'assets/elasticsearch',
+            './Dockerfile.assets',
+        ],
+    )

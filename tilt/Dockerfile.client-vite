@@ -1,0 +1,42 @@
+# Image of client for ui-mode=vite (see tilt/README.md).
+#
+# It runs the Vite dev server in the pod. Tilt syncs a changed source file into the running
+# container, and Vite updates the browser with hot reload. Traefik routes to this pod.
+#
+# It starts from the base image, as packages/client/Dockerfile does. The base image holds packages/commons
+# with its build output. Keep the dependency steps in line with packages/client/Dockerfile.
+ARG BASE_IMAGE=opencrvs/ocrvs-base
+ARG BRANCH=local
+FROM ${BASE_IMAGE}:${BRANCH}
+
+USER node
+
+# Install the dependencies first. Docker reuses these layers until a package.json changes.
+# Vite reads packages/components, packages/gateway and packages/events from their source, so this image
+# builds none of them. The client imports gateway and events through the paths @gateway/* and @events/*.
+WORKDIR /app/packages/gateway
+COPY --chown=node:node packages/gateway/package.json ./
+
+WORKDIR /app/packages/events
+COPY --chown=node:node packages/events/package.json ./
+
+WORKDIR /app/packages/components
+COPY --chown=node:node packages/components/package.json ./
+
+WORKDIR /app/packages/client
+COPY --chown=node:node packages/client/package.json ./
+RUN pnpm install --frozen-lockfile
+
+COPY --chown=node:node packages/gateway /app/packages/gateway
+COPY --chown=node:node packages/events /app/packages/events
+COPY --chown=node:node packages/components /app/packages/components
+COPY --chown=node:node packages/client /app/packages/client
+# The Vite configuration of Tilt imports vite.config.ts and changes the proxy targets and the host.
+COPY --chown=node:node tilt/vite.client.config.ts ./vite.tilt.config.ts
+
+EXPOSE 3000
+
+# The chart sets NODE_ENV=production for all services. Vite then runs its development server in production
+# mode, and React Fast Refresh does not work. `pnpm run` sets npm_package_version, which vite.config.ts
+# reads for APP_VERSION. The gateway sends the same version in the header X-Version.
+CMD ["sh", "-c", "NODE_ENV=development exec pnpm run start --config vite.tilt.config.ts --host 0.0.0.0 --strictPort"]

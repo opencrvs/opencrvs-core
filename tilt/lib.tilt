@@ -1,0 +1,63 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# OpenCRVS is also distributed under the terms of the Civil Registration
+# & Healthcare Disclaimer located at http://opencrvs.org/license.
+#
+# Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
+
+# Data tasks. Adapted from packages/countryconfig-template/tilt/lib.tilt.
+# The functions render a Job with `helm template` and make it a manual resource.
+# They take the same values files and --set arguments as the chart of the services.
+# Paths in functions start at the directory of the Tiltfile.
+
+
+def copy_secrets(dependencies_namespace, opencrvs_namespace):
+    secrets_to_copy = [
+        'elasticsearch-admin-user',
+        'redis-opencrvs-users',
+        's3-opencrvs-users',
+        'postgres-admin-user',
+    ]
+    # The services chart renders some of these secrets too, so the name alone matches two objects.
+    # Name the namespace to select the secret that the dependencies chart creates.
+    k8s_resource(
+        new_name='deps-secrets',
+        objects=['{}:secret:{}'.format(secret, dependencies_namespace) for secret in secrets_to_copy],
+        labels=['4.Dependencies'],
+    )
+    local_resource(
+        'copy-secrets',
+        cmd="""kubectl get secret {2} -n {0} -o yaml \
+             | sed "s#namespace: {0}#namespace: {1}#" | grep -v 'resourceVersion\\|uid\\|creationTimestamp' \
+             | kubectl apply -n {1} -f -""".format(dependencies_namespace, opencrvs_namespace, ' '.join(secrets_to_copy)),
+        resource_deps=['deps-secrets'],
+        # Without this, Tilt runs it only when no other build runs, and the services wait for it.
+        allow_parallel=True,
+        labels=['2.Data-tasks'],
+    )
+
+
+def _render_job(chart_path, namespace, values_files, set_args, enable_flag, template):
+    command = ['helm', 'template', chart_path, '--namespace', namespace]
+    for values_file in values_files:
+        command += ['-f', values_file]
+    # The services use data_seed.enabled=false. Leave it out, so that the enable flag is the only value.
+    enable_key = enable_flag.split('=')[0]
+    for set_arg in [arg for arg in set_args if arg.split('=')[0] != enable_key] + [enable_flag]:
+        command += ['--set', set_arg]
+    command += ['--show-only', template]
+    return local(command, quiet=True)
+
+
+def data_cleanup(chart_path, namespace, values_files, set_args):
+    k8s_yaml(_render_job(chart_path, namespace, values_files, set_args, 'data_cleanup.enabled=true', 'templates/data-cleanup-job.yaml'))
+    k8s_resource('data-cleanup', labels=['2.Data-tasks'], auto_init=False)
+
+
+def seed_data(chart_path, namespace, values_files, set_args, resource_deps):
+    k8s_yaml(_render_job(chart_path, namespace, values_files, set_args, 'data_seed.enabled=true', 'templates/data-seed-job.yaml'))
+    # The seed runs only when you trigger it. It waits until every resource in resource_deps is up.
+    # The seed Job has no retry, so a failed seed stays failed until you trigger it again.
+    k8s_resource('data-seed', labels=['2.Data-tasks'], resource_deps=resource_deps, auto_init=False, trigger_mode=TRIGGER_MODE_MANUAL)
