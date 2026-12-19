@@ -15,7 +15,9 @@ import { Outlet } from 'react-router-dom'
 import { expect, waitFor, within, userEvent } from 'storybook/test'
 import {
   ActionType,
+  ConditionalType,
   EventDocument,
+  flag,
   generateActionDocument,
   generateActionDocuments,
   generateTrackingId,
@@ -484,5 +486,68 @@ export const RepeatedCorrectionRequestShowsLatestRequester: Story = {
     await expect(
       canvas.queryByText('Another registration agent or field agent')
     ).not.toBeInTheDocument()
+  }
+}
+
+const configurationWithApproveDisabled = {
+  ...tennisClubMembershipEvent,
+  actions: [
+    ...tennisClubMembershipEvent.actions,
+    {
+      type: ActionType.APPROVE_CORRECTION,
+      label: {
+        id: 'storybook.action.approve-correction.label',
+        defaultMessage: 'Approve',
+        description: 'x'
+      },
+      flags: [],
+      conditionals: [
+        {
+          type: ConditionalType.ENABLE,
+          conditional: flag('never-set')
+        }
+      ]
+    }
+  ]
+}
+
+export const RejectEnabledWhenApproveIsDisabled: Story = {
+  loaders: [
+    async () => {
+      window.localStorage.setItem(
+        'opencrvs',
+        generator.user.token.localRegistrar
+      )
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+  ],
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    offline: {
+      configs: [configurationWithApproveDisabled],
+      events: [tennisClubMembershipEventWithCorrectionRequest]
+    },
+    reactRouter: {
+      router: {
+        path: '/',
+        element: <Outlet />,
+        children: [router]
+      },
+      initialPath: ROUTES.V2.EVENTS.REVIEW_CORRECTION.REVIEW.buildPath({
+        eventId: tennisClubMembershipEventWithCorrectionRequest.id
+      })
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await waitFor(async () => {
+      await expect(
+        canvas.getByRole('button', { name: /reject/i })
+      ).toBeEnabled()
+    })
+    await expect(
+      canvas.getByRole('button', { name: /approve/i })
+    ).toBeDisabled()
   }
 }

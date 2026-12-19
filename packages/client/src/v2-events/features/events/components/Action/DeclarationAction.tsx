@@ -26,8 +26,10 @@ import {
   mergeDrafts,
   EventDocument,
   EventConfig,
+  getActionConfig,
   getAvailableActionsForEvent,
   getCurrentEventState,
+  isActionAvailable,
   applyDraftToEventIndex
 } from '@opencrvs/commons/client'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
@@ -40,6 +42,7 @@ import { ROUTES } from '@client/v2-events/routes'
 import { NavigationStack } from '@client/v2-events/components/NavigationStack'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
 import { useToastAndRedirect } from '@client/v2-events/features/events/useToastAndRedirect'
+import { useActionConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { useEventConfigurationForRecord } from '../../useEventConfiguration'
 import {
   AvailableActionTypes,
@@ -105,8 +108,33 @@ function useActionGuard(
   const availableActions = getAvailableActionsForEvent(eventState)
   const { isActionAllowed } = useUserAllowedActions(eventState)
   const { redirectToEventOverviewPage } = useToastAndRedirect()
-  // If the action is not available for the event, redirect to the overview page
-  if (!availableActions.includes(actionType)) {
+  const actionContext = useActionConditionalContext({
+    eventDocument: event,
+    eventConfig: eventConfiguration
+  })
+
+  // The correction review page serves both approve and reject
+  const guardedActionTypes =
+    actionType === ActionType.APPROVE_CORRECTION
+      ? [ActionType.APPROVE_CORRECTION, ActionType.REJECT_CORRECTION]
+      : [actionType]
+
+  const isConfigAvailable = guardedActionTypes.some((type) => {
+    const actionConfig = getActionConfig({
+      eventConfiguration,
+      actionType: type
+    })
+    return actionConfig
+      ? isActionAvailable(
+          actionConfig,
+          { declaration: eventState.declaration },
+          actionContext
+        )
+      : true
+  })
+
+  // If the action is not available for the event or by its config, redirect to the overview page
+  if (!availableActions.includes(actionType) || !isConfigAvailable) {
     const isProd = import.meta.env.PROD
 
     // Some Storybook tests expect the action guard to throw errors.
