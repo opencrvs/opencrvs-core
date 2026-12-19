@@ -29,7 +29,7 @@ import {
   getActionConfig,
   getAvailableActionsForEvent,
   getCurrentEventState,
-  isActionEnabled,
+  isActionAvailable,
   applyDraftToEventIndex
 } from '@opencrvs/commons/client'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
@@ -113,18 +113,28 @@ function useActionGuard(
     eventConfig: eventConfiguration
   })
 
-  const actionConfig = getActionConfig({ eventConfiguration, actionType })
+  // The correction review page serves both approve and reject
+  const guardedActionTypes =
+    actionType === ActionType.APPROVE_CORRECTION
+      ? [ActionType.APPROVE_CORRECTION, ActionType.REJECT_CORRECTION]
+      : [actionType]
 
-  const isEnabled = actionConfig
-    ? isActionEnabled(
-        actionConfig,
-        { declaration: eventState.declaration },
-        actionContext
-      )
-    : true
+  const isConfigAvailable = guardedActionTypes.some((type) => {
+    const actionConfig = getActionConfig({
+      eventConfiguration,
+      actionType: type
+    })
+    return actionConfig
+      ? isActionAvailable(
+          actionConfig,
+          { declaration: eventState.declaration },
+          actionContext
+        )
+      : true
+  })
 
-  // If the action is not available or not enabled for the event, redirect to the overview page
-  if (!availableActions.includes(actionType) || !isEnabled) {
+  // If the action is not available for the event or by its config, redirect to the overview page
+  if (!availableActions.includes(actionType) || !isConfigAvailable) {
     const isProd = import.meta.env.PROD
 
     // Some Storybook tests expect the action guard to throw errors.
