@@ -192,9 +192,8 @@ app.get('/authorize', {
     const htmlFilePath = path.join(__dirname, './mock-authorizer/index.html')
     const html = readFileSync(htmlFilePath, 'utf-8')
 
-    /** See `packages/mosip-api/src/esignet-api.ts` for `redirect_uri: redirectUri?.split("?")[0] ?? redirectUri` to understand the matching of this */
     /** @see VALID_REDIRECT_URIS for explanation */
-    VALID_REDIRECT_URIS.push(request.query.redirect_uri.split('?')[0])
+    VALID_REDIRECT_URIS.push(request.query.redirect_uri)
 
     return reply.type('text/html').send(html)
   }
