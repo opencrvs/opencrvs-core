@@ -16,9 +16,18 @@ import { Button, Icon } from '@opencrvs/components'
 import { useOnlineStatus } from '@client/utils'
 import { throwIfUnsupportedIcon } from './Button'
 
+const REDIRECT_URI_SEARCH_PARAMS = ['backTo']
+
 export function getCleanRedirectURI() {
   const url = new URL(window.location.href)
-  url.search = ''
+  const kept = new URLSearchParams()
+  for (const key of REDIRECT_URI_SEARCH_PARAMS) {
+    const value = url.searchParams.get(key)
+    if (value !== null) {
+      kept.set(key, value)
+    }
+  }
+  url.search = kept.toString()
   url.hash = ''
   return url.toString()
 }
@@ -27,9 +36,8 @@ function setRedirectURI(url: string) {
   const parsed = new URL(url)
   if (!parsed.searchParams.has('redirect_uri')) {
     // OAuth (e.g. E-Signet) requires the redirect_uri in the auth and token calls to match exactly.
-    // We remove search params and fragments (e.g. ?from=review, #field)
-    // because they are navigation-specific and can cause redirect URI mismatches,
-    // especially with real E-Signet which validates strictly.
+    // We keep only `backTo`. We remove the other search params and the fragment (e.g. ?from=review, #field),
+    // because they are navigation-specific and real E-Signet validates strictly.
     // (see issue https://github.com/opencrvs/opencrvs-core/issues/11603).
     parsed.searchParams.set('redirect_uri', getCleanRedirectURI())
   }

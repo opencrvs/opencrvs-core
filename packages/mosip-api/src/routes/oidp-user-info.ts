@@ -13,7 +13,8 @@ import {
   OIDPQuerySchema,
   OIDPUserInfoSchema,
   fetchToken,
-  fetchUserInfo
+  fetchUserInfo,
+  getAuthorizeRedirectUri
 } from '../esignet-api'
 import { z } from 'zod'
 
@@ -32,7 +33,7 @@ export const OIDPUserInfoHandler = async (
   request.log.info({
     event: 'esignet.userinfo.request.received',
     clientId,
-    redirectUri: redirectUri.split('?')[0],
+    redirectUri: getAuthorizeRedirectUri(redirectUri),
     hasCode: Boolean(code)
   })
 

@@ -67,7 +67,7 @@ const JWT_ALG = 'RS256'
 
 export const OIDPUserInfoSchema = z.object({
   clientId: z.string(),
-  redirectUri: z.string()
+  redirectUri: z.string().url()
 })
 
 export const OIDPQuerySchema = z.object({
@@ -107,6 +107,27 @@ const generateSignedJwt = async (clientId: string) => {
     .sign(privateKey)
 }
 
+const OAUTH_RESPONSE_PARAMS = [
+  'code',
+  'state',
+  'session_state',
+  'error',
+  'error_description'
+]
+
+/**
+ * The token request must use the same redirect_uri as the authorize request.
+ * The client sends the current URL, which has the authorize response params added.
+ */
+export function getAuthorizeRedirectUri(redirectUri: string) {
+  const url = new URL(redirectUri)
+  for (const param of OAUTH_RESPONSE_PARAMS) {
+    url.searchParams.delete(param)
+  }
+  url.hash = ''
+  return url.toString()
+}
+
 export const fetchToken = async ({
   code,
   clientId,
@@ -115,11 +136,11 @@ export const fetchToken = async ({
 }: FetchTokenProps) => {
   const clientAssertion = await generateSignedJwt(clientId)
 
-  const redirectUriWithoutQuery = redirectUri?.split('?')[0] ?? redirectUri
+  const authorizeRedirectUri = getAuthorizeRedirectUri(redirectUri)
   const body = new URLSearchParams({
     code: code,
     client_id: clientId,
-    redirect_uri: redirectUriWithoutQuery,
+    redirect_uri: authorizeRedirectUri,
     grant_type: 'authorization_code',
     client_assertion_type:
       'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
@@ -130,7 +151,7 @@ export const fetchToken = async ({
     {
       event: 'esignet.token.request',
       tokenUrl: env.ESIGNET_TOKEN_URL,
-      redirectUri: redirectUriWithoutQuery
+      redirectUri: authorizeRedirectUri
     },
     'Requesting E-Signet token'
   )
