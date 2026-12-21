@@ -68,7 +68,8 @@ test.describe("Validate 'Death Certificate Certified Copy' PDF details", () => {
     })
 
     await test.step('Validate registrar name', async () => {
-      await expectInPdf(page, 'Registrar: Kennedy Mweene')
+      await expectInPdf(page, "Registrar / L'Officier de l'État Civil")
+      await expectInPdf(page, 'Kennedy Mweene')
     })
 
     await test.step('Place of registration includes the office name', async () => {
