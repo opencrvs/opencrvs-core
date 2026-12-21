@@ -152,7 +152,7 @@ test('Death notified at a health facility is held for attestation, then reaches 
   })
 
   await test.step('Record reaches the Registration Official Notifications workqueue', async () => {
-    await login(page, CREDENTIALS.REGISTRAR)
+    await login(page, CREDENTIALS.REGISTRAR, true)
 
     await navigateToWorkqueue(page, 'Notifications')
     await expect(page.getByRole('button', { name })).toBeVisible()
