@@ -249,7 +249,7 @@ function mothersPage(version: BirthVersion) {
                     },
                     validator: field('mother.dob')
                       .isBefore()
-                      .days(6575)
+                      .days(6574)
                       .fromDate(field('child.dob'))
                   }
                 ]
