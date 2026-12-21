@@ -311,6 +311,24 @@ test('REQUEST_CORRECTION prevents correcting a field which is configured as unco
   ).rejects.matchSnapshot()
 })
 
+test('REQUEST_CORRECTION fails when the declaration has no changes', async () => {
+  const { user, generator } = await setupTestCase()
+  const client = createTestClient(user)
+
+  const event = await createEvent(client, generator, [
+    ActionType.DECLARE,
+    ActionType.REGISTER
+  ])
+
+  const payload = generator.event.actions.correction.request(event.id, {
+    declaration: {}
+  })
+
+  await expect(
+    client.event.actions.correction.request.request(payload)
+  ).rejects.toThrow('Correction request must change at least one field')
+})
+
 describe('when a correction request exists', () => {
   let withCorrectionRequest: EventDocument
   let client: ReturnType<typeof createTestClient>

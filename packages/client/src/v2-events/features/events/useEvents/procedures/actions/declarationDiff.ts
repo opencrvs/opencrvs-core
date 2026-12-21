@@ -8,7 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { isEmpty, isEqual, isNil, isUndefined, omitBy, pickBy } from 'lodash'
+import { isEmpty, isEqual, isUndefined, omitBy, pickBy } from 'lodash'
 import {
   FormConditionalContext,
   ActionUpdate,
@@ -43,6 +43,29 @@ export function isEqualFieldValue<T extends FieldUpdateValue>(a: T, b: T) {
   return isEqual(a, b)
 }
 
+/**
+ * Structurally empty: `undefined`/`null`/`''`, or an array/object whose every
+ * leaf is empty. Complex fields (NAME, ADDRESS) clear to nested objects of empty
+ * strings (e.g. `{ firstname: '', surname: '' }`), which a shallow truthiness
+ * check would wrongly treat as filled. `0` and `false` are real values and are
+ * not considered empty.
+ */
+export function isDeeplyEmpty(value: unknown): boolean {
+  if (value === undefined || value === null || value === '') {
+    return true
+  }
+
+  if (Array.isArray(value)) {
+    return value.every(isDeeplyEmpty)
+  }
+
+  if (typeof value === 'object') {
+    return Object.values(value).every(isDeeplyEmpty)
+  }
+
+  return false
+}
+
 export function hasFieldChanged(
   f: FieldConfig,
   form: EventState,
@@ -54,12 +77,12 @@ export function hasFieldChanged(
   const prevValue = previousFormValues[f.id]
   const currValue = form[f.id]
 
-  // Ensure that if previous value is 'undefined' and current value is 'null'
-  // it doesn't get detected as a value change
-  const bothNil = isNil(prevValue) && isNil(currValue)
+  // A field that the user fills and then clears holds an empty value, e.g. ''.
+  // Do not detect this as a change when the previous value was also empty.
+  const bothEmpty = isDeeplyEmpty(prevValue) && isDeeplyEmpty(currValue)
   const valueHasChanged =
     !isEqualFieldValue(deepDropNulls(prevValue), deepDropNulls(currValue)) &&
-    !bothNil
+    !bothEmpty
 
   return isVisible && valueHasChanged
 }
@@ -107,29 +130,6 @@ export function getSubmissionForm(
   return NOTIFY_SUBMISSIONS.has(submission)
     ? getNotificationForm(eventConfiguration)
     : undefined
-}
-
-/**
- * Structurally empty: `undefined`/`null`/`''`, or an array/object whose every
- * leaf is empty. Complex fields (NAME, ADDRESS) clear to nested objects of empty
- * strings (e.g. `{ firstname: '', surname: '' }`), which a shallow truthiness
- * check would wrongly treat as filled. `0` and `false` are real values and are
- * not considered empty.
- */
-export function isDeeplyEmpty(value: unknown): boolean {
-  if (value === undefined || value === null || value === '') {
-    return true
-  }
-
-  if (Array.isArray(value)) {
-    return value.every(isDeeplyEmpty)
-  }
-
-  if (typeof value === 'object') {
-    return Object.values(value).every(isDeeplyEmpty)
-  }
-
-  return false
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

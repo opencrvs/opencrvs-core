@@ -143,6 +143,18 @@ describe('getChangedDeclarationDiff', () => {
     expect(result).toEqual({})
   })
 
+  it('does not include an empty field that was filled and cleared', () => {
+    const result = getChangedDeclarationDiff(
+      fields,
+      { 'applicant.email': '' },
+      {},
+      eventConfiguration,
+      conditionalContext
+    )
+
+    expect(result).toEqual({})
+  })
+
   it('nulls a field that was filled but is now hidden by a sibling toggle', () => {
     const previousFormValues: EventState = {
       'recommender.none': false,

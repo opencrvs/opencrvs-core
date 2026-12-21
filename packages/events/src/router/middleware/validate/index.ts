@@ -15,6 +15,7 @@ import {
   TRPCError
 } from '@trpc/server/unstable-core-do-not-import'
 import { OpenApiMeta } from 'trpc-to-openapi'
+import { isEqual } from 'lodash'
 import {
   ActionInputWithType,
   ActionType,
@@ -556,6 +557,40 @@ function validateCorrectableFields({
   return errors
 }
 
+/** Returns an error when no field in `declarationUpdate` changes the current declaration. */
+function validateCorrectionHasChanges({
+  declarationUpdate,
+  context,
+  eventConfig
+}: {
+  declarationUpdate: ActionUpdate
+  context: ActionFormConditionalContext
+  eventConfig: EventConfig
+}) {
+  const { declaration } = getCurrentEventState(
+    context.eventDocument,
+    eventConfig
+  )
+
+  const hasChanges = Object.entries(declarationUpdate).some(
+    ([key, value]) =>
+      !isEqual(
+        deepDropNulls(value ?? undefined),
+        deepDropNulls(declaration[key])
+      )
+  )
+
+  return hasChanges
+    ? []
+    : [
+        {
+          message: errorMessages.correctionWithoutChanges.defaultMessage,
+          id: 'declaration',
+          value: declarationUpdate
+        }
+      ]
+}
+
 /** Throws when an action that is not in `DeclarationUpdateActions` sends a declaration. */
 function throwWhenUnexpectedDeclaration(input: ActionInputWithType) {
   if (DeclarationUpdateActions.validate(input.type)) {
@@ -602,6 +637,13 @@ function validateAction({
       validateCorrectableFields({
         eventConfig,
         declarationUpdate: input.declaration
+      })
+    )
+    throwWhenNotEmpty(
+      validateCorrectionHasChanges({
+        declarationUpdate: input.declaration,
+        context,
+        eventConfig
       })
     )
   }
