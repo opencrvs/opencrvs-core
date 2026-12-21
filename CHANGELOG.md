@@ -1,5 +1,7 @@
 # Changelog
 
+## 2.1.6
+
 ## 2.1.5
 
 ### Bug fixes
