@@ -16,7 +16,8 @@
  *
  * <dir> holds one sub-directory per shard artifact
  * (`retries-shard-<n>-attempt-<run attempt>`), each
- * with a retries.json. Writes a table to the job summary, a warning annotation
+ * with a retries.json in version 0 or 1 (see readRetries). Writes a table to
+ * the job summary, a warning annotation
  * with the totals, and a `slack` step output (empty when nothing was retried)
  * for workflows that post to Slack. Plain .mjs so it runs on bare Node, with no
  * install, in both e2e-tests.yml here and opencrvs-testland-infrastructure.
@@ -44,7 +45,7 @@ if (dir && fs.existsSync(dir)) {
 }
 
 for (const [shard, { file }] of latestByShard) {
-  for (const test of JSON.parse(fs.readFileSync(file, 'utf8'))) {
+  for (const test of readRetries(file)) {
     tests.push({ ...test, shard })
   }
 }
@@ -69,6 +70,24 @@ writeSlackOutput()
 if (tests.length > 0) {
   // eslint-disable-next-line no-console
   console.log(`::warning title=E2E retries::${headline}`)
+}
+
+/**
+ * Returns the tests in one retries.json. The release lines still write
+ * version 0, a bare array. retry-reporter.ts on develop writes version 1,
+ * `{ schemaVersion: 1, tests }`.
+ */
+function readRetries(file) {
+  const content = JSON.parse(fs.readFileSync(file, 'utf8'))
+  if (Array.isArray(content)) {
+    return content
+  }
+  if (content?.schemaVersion === 1 && Array.isArray(content.tests)) {
+    return content.tests
+  }
+  throw new Error(
+    `${file} has a format that this script cannot read (schemaVersion: ${content?.schemaVersion})`
+  )
 }
 
 function writeSummary() {

@@ -62,10 +62,36 @@ export const RetrievalStepInformation = z.object({
    * because links emailed before this field existed lack it — treat a missing
    * value as unknown, never guess.
    */
-  retrieveFlow: RetrieveFlow.optional()
+  retrieveFlow: RetrieveFlow.optional(),
+  /**
+   * The token that the email carried. It does not change when the nonce
+   * rotates, so every step can check that the record comes from the latest
+   * link that was sent to the user.
+   */
+  linkId: z.string()
 })
 
 export type IRetrievalStepInformation = z.infer<typeof RetrievalStepInformation>
+
+/**
+ * Only the latest recovery link sent to a user is valid.
+ */
+function latestRecoveryLinkKey(userId: string) {
+  return `latest_recovery_link_${userId}`
+}
+
+/**
+ * Makes `linkId` the only recovery link that works for the user. The key
+ * expires with the link, so a recovery must finish within the link expiry.
+ */
+export async function setLatestRecoveryLink(userId: string, linkId: string) {
+  await redis.setEx(
+    latestRecoveryLinkKey(userId),
+    env.CONFIG_RECOVERY_LINK_EXPIRY_SECONDS,
+    linkId
+  )
+}
+
 export async function storeRetrievalStepInformation(
   nonce: string,
   status: RetrievalSteps,
@@ -85,7 +111,19 @@ export async function getRetrievalStepInformation(
   if (record === null) {
     throw new Error('password/username retrieval step information not found')
   }
-  return RetrievalStepInformation.parse(JSON.parse(record))
+
+  const information = RetrievalStepInformation.parse(JSON.parse(record))
+
+  // Only the latest recovery link sent to a user is valid.
+  const latestLinkId = await redis.get(
+    latestRecoveryLinkKey(information.userId)
+  )
+
+  if (information.linkId !== latestLinkId) {
+    throw new Error('password/username recovery link is not the latest link')
+  }
+
+  return information
 }
 export async function deleteRetrievalStepInformation(nonce: string) {
   await redis.del(`retrieval_step_${nonce}`)

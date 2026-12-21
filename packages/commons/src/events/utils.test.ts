@@ -28,6 +28,7 @@ import {
   dropSecuredDeclarationFields,
   findAllFields,
   findLastAssignmentAction,
+  getAcceptedActions,
   getActionAnnotationFields,
   getActionConfig,
   getActionFormFields,
@@ -53,11 +54,13 @@ import {
 import {
   eventQueryDataGenerator,
   generateActionDocument,
+  generateActionDocuments,
   generateTranslationConfig,
   withDeclaration,
   generateEmptyTestConditionalContext
 } from './test.utils'
 import { DeclarationFormConfig } from './FormConfig'
+import { DocumentPath } from '../documents'
 import { toNotificationForm } from './toNotificationForm'
 
 const commonAction = {
@@ -1354,5 +1357,49 @@ describe('findAllFields()', () => {
     expect(findAllFields(config)).toEqual(
       expect.arrayContaining(getDeclarationFields(config))
     )
+  })
+})
+
+describe('getAcceptedActions()', () => {
+  it('attributes an asynchronously accepted action to the user who requested it', () => {
+    const [requestedRegister, acceptedRegister] = generateActionDocuments({
+      configuration: tennisClubMembershipEvent,
+      action: ActionType.REGISTER,
+      defaults: {
+        createdBy: 'registrar-id',
+        createdByUserType: TokenUserType.enum.user,
+        createdBySignature: 'registrar-id/signature.png' as DocumentPath
+      },
+      confirmation: {
+        defaults: {
+          createdBy: 'mosip-system-client-id',
+          createdByUserType: TokenUserType.enum.system,
+          createdBySignature: null
+        }
+      }
+    })
+
+    const event: EventDocument = {
+      id: 'event-id-1' as UUID,
+      type: 'TENNIS_CLUB_MEMBERSHIP',
+      createdAt: '2023-01-01T00:00:00Z',
+      updatedAt: '2023-01-01T00:00:00Z',
+      trackingId: 'tracking-id-1',
+      configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
+      actions: [requestedRegister, acceptedRegister]
+    }
+
+    const register = getAcceptedActions(event).find(
+      ({ type }) => type === ActionType.REGISTER
+    )
+
+    expect(register).toMatchObject({
+      id: acceptedRegister.id,
+      status: ActionStatus.Accepted,
+      createdAt: acceptedRegister.createdAt,
+      createdBy: 'registrar-id',
+      createdByUserType: TokenUserType.enum.user,
+      createdBySignature: 'registrar-id/signature.png'
+    })
   })
 })

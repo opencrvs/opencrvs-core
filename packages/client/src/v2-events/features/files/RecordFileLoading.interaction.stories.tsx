@@ -41,6 +41,7 @@ import { testDataGenerator } from '@client/tests/test-data-generators'
 
 const generator = testDataGenerator()
 const declarer = generator.user.registrationAgent().v2
+const declarerSignature = `users/${declarer.id}/signature.svg` as DocumentPath
 
 /**
  * A declared record with one document and the declarer's signature, both stored under the record.
@@ -48,7 +49,15 @@ const declarer = generator.user.registrationAgent().v2
  */
 function recordWithFiles(
   documentName: string,
-  { assignedToMe = false, otherDocuments = 0 } = {}
+  {
+    assignedToMe = false,
+    otherDocuments = 0,
+    createdBySignature
+  }: {
+    assignedToMe?: boolean
+    otherDocuments?: number
+    createdBySignature?: DocumentPath
+  } = {}
 ) {
   const generated = generateEventDocument({
     configuration: tennisClubMembershipEvent,
@@ -79,6 +88,7 @@ function recordWithFiles(
       action.type === ActionType.DECLARE && 'declaration' in action
         ? {
             ...action,
+            createdBySignature,
             declaration: {
               ...Object.fromEntries(
                 otherFiles.map((path, index) => [
@@ -119,7 +129,10 @@ function recordWithFiles(
 const signatureRecord = recordWithFiles('document.svg')
 const pdfRecord = recordWithFiles('document.pdf')
 const viewedRecord = recordWithFiles('document.svg')
-const assignedRecord = recordWithFiles('document.svg', { assignedToMe: true })
+const assignedRecord = recordWithFiles('document.svg', {
+  assignedToMe: true,
+  createdBySignature: declarerSignature
+})
 const busyRecord = recordWithFiles('document.pdf', { otherDocuments: 5 })
 
 const allFiles = [
@@ -424,7 +437,11 @@ export const UnassignKeepsRecordAndDocuments: StoryObj = {
     isUnassigned = false
     // The assigned record's files are downloaded already.
     await Promise.all(
-      [assignedRecord.document, assignedRecord.signature].map(async (path) =>
+      [
+        assignedRecord.document,
+        assignedRecord.signature,
+        declarerSignature
+      ].map(async (path) =>
         cacheFile({
           url: path,
           file: new File([TestImage.Fish], path, { type: 'image/svg+xml' })
@@ -456,6 +473,22 @@ export const UnassignKeepsRecordAndDocuments: StoryObj = {
         await cache.match(toFileUrl(assignedRecord.document))
       ).toBeDefined()
     })
+
+    await step(
+      'Leaving the record keeps the signature of the user, which other records use',
+      async () => {
+        await userEvent.click(canvas.getByTestId('exit-event'))
+        const cache = await caches.open(CACHE_NAME)
+        await waitFor(async () =>
+          expect(
+            await cache.match(toFileUrl(assignedRecord.document))
+          ).toBeUndefined()
+        )
+        await expect(
+          await cache.match(toFileUrl(declarerSignature))
+        ).toBeDefined()
+      }
+    )
   }
 }
 

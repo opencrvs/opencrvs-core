@@ -21,6 +21,11 @@ nx run @opencrvs/gateway:test              # one package, dependencies resolved
 lerna run test --scope @opencrvs/gateway   # equivalent
 ```
 
+## Agent sandboxes
+
+- The checkout can be shallow (`git rev-parse --is-shallow-repository` prints `true`). Then `git log -- <file>` shows only one commit. Use `gh api 'repos/opencrvs/opencrvs-core/commits?path=<file>&sha=develop'` to get the history of a file.
+- A sandbox without root access and without the Chromium system libraries (for example `libnss3` and `libnspr4`) cannot run the E2E tests. Use the `playwright-report-*` artifacts of the CI run instead. See `packages/testland/e2e/README.md`.
+
 ## Communication
 
 Write everything a person reads (chat replies, PRs, issues, commits, code comments, docs) in Simplified Technical English (ASD-STE100):

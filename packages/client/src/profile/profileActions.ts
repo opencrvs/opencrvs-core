@@ -29,7 +29,7 @@ export const USER_DETAILS_AVAILABLE = 'PROFILE/USER_DETAILS_AVAILABLE' as const
  * Why the client sends the user to the login page. The login page reads it
  * from the `reason` query parameter and shows a message for it.
  */
-export type LogoutReason = 'password-changed'
+export type LogoutReason = 'password-changed' | 'office-inactive'
 
 type RedirectToAuthenticationAction = {
   type: typeof REDIRECT_TO_AUTHENTICATION

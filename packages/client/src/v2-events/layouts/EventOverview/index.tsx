@@ -65,6 +65,13 @@ const Tab = styled.button`
   cursor: pointer;
   height: 100%;
   box-sizing: border-box;
+  flex-shrink: 0;
+  white-space: nowrap;
+
+  @media (max-width: ${({ theme }) => theme.grid.breakpoints.md}px) {
+    ${({ theme }) => theme.fonts.bold14};
+    padding: 0 4px;
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.primary};
@@ -82,6 +89,11 @@ const Tab = styled.button`
 const TabContainer = styled(Stack)`
   height: 56px;
   width: 100%;
+  overflow-x: auto;
+
+  @media (max-width: ${({ theme }) => theme.grid.breakpoints.md}px) {
+    gap: 8px;
+  }
 `
 
 export const messages = defineMessages({

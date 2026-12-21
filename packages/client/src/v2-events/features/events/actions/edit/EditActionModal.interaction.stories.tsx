@@ -10,17 +10,22 @@
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import { expect, screen, userEvent, within } from 'storybook/test'
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
 import {
   ActionType,
   ConditionalType,
+  EventConfig,
+  EventDocument,
   field,
   FieldConfig,
   FieldType,
+  generateActionDocument,
   generateEventConfig,
   generateEventDocument,
   generateTranslationConfig,
+  getCurrentEventState,
   jsonTransformer,
+  tennisClubMembershipEvent,
   TestUserRole,
   toVersionedEventConfig
 } from '@opencrvs/commons/client'
@@ -173,5 +178,125 @@ export const DialogValidatesAgainstEditedDeclaration: Story = {
         await expect(confirmButton).toBeEnabled()
       }
     )
+  }
+}
+
+const commentsField: FieldConfig = {
+  id: 'comments',
+  type: FieldType.TEXTAREA,
+  label: generateTranslationConfig('Additional comments')
+}
+
+// Country configs give the NOTIFY and DECLARE dialogs the same comment field.
+const eventConfigurationWithCommentDialogs: EventConfig = {
+  ...tennisClubMembershipEvent,
+  id: 'edit-dialog-comments',
+  actions: tennisClubMembershipEvent.actions.map((action) =>
+    action.type === ActionType.NOTIFY || action.type === ActionType.DECLARE
+      ? { ...action, form: [commentsField] }
+      : action
+  )
+}
+
+const notifyAnnotation = {
+  comments: 'Comment given during notify',
+  'review.comment': 'Review comment given during notify'
+}
+
+const createdEvent = generateEventDocument({
+  configuration: eventConfigurationWithCommentDialogs,
+  actions: [{ type: ActionType.CREATE }]
+})
+
+const notifiedEventWithComment: EventDocument = {
+  ...createdEvent,
+  actions: [
+    ...createdEvent.actions,
+    generateActionDocument({
+      configuration: eventConfigurationWithCommentDialogs,
+      action: ActionType.NOTIFY,
+      defaults: { annotation: notifyAnnotation }
+    })
+  ]
+}
+
+const completeEditedDeclaration = {
+  ...getCurrentEventState(
+    generateEventDocument({
+      configuration: eventConfigurationWithCommentDialogs,
+      actions: [{ type: ActionType.CREATE }, { type: ActionType.DECLARE }]
+    }),
+    eventConfigurationWithCommentDialogs
+  ).declaration,
+  'applicant.name': { firstname: 'Editedfirst', surname: 'Editedlast' }
+}
+
+const declaredAnnotations: Record<string, unknown>[] = []
+
+/**
+ * A value of a dialog field belongs to the action that collected it. "Declare with edits"
+ * with an empty comment must not send the comment given during notify, but keeps its review values.
+ */
+export const DeclareWithEditsDoesNotReuseNotifyComment: Story = {
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    userRole: TestUserRole.enum.LOCAL_REGISTRAR,
+    offline: {
+      configs: [eventConfigurationWithCommentDialogs],
+      events: [notifiedEventWithComment]
+    },
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.EVENTS.EDIT.REVIEW.buildPath({
+        eventId: notifiedEventWithComment.id
+      })
+    },
+    msw: {
+      handlers: {
+        events: [
+          tRPCMsw.event.config.get.query(() => [
+            toVersionedEventConfig(eventConfigurationWithCommentDialogs)
+          ]),
+          tRPCMsw.event.get.query(() => notifiedEventWithComment),
+          tRPCMsw.event.actions.edit.request.mutation(
+            () => notifiedEventWithComment
+          ),
+          tRPCMsw.event.actions.declare.request.mutation((payload) => {
+            declaredAnnotations.push(payload.annotation ?? {})
+            return notifiedEventWithComment
+          })
+        ],
+        user: [
+          tRPCMsw.user.list.query(() => [
+            generator.user.localRegistrar().summary
+          ]),
+          tRPCMsw.user.get.query(() => generator.user.localRegistrar().v2)
+        ]
+      }
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    declaredAnnotations.length = 0
+
+    await step('Declare with edits and leave the comment empty', async () => {
+      const actionButton = await canvas.findByRole('button', { name: 'Action' })
+      useEventFormData.setState({ formValues: completeEditedDeclaration })
+      await userEvent.click(actionButton)
+      await userEvent.click(await canvas.findByText('Declare with edits'))
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Confirm' })
+      )
+    })
+
+    await step('DECLARE carries only the review values of NOTIFY', async () => {
+      await waitFor(async () => expect(declaredAnnotations).toHaveLength(1), {
+        timeout: 10000
+      })
+      await expect(declaredAnnotations[0]).not.toHaveProperty('comments')
+      await expect(declaredAnnotations[0]).toMatchObject({
+        'review.comment': notifyAnnotation['review.comment']
+      })
+    })
   }
 }

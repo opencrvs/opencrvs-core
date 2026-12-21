@@ -115,6 +115,36 @@ describe('verifyUser handler', () => {
       const stored = await getRetrievalStepInformation('token-found-username')
       expect(stored.retrieveFlow).toBe('username')
     })
+
+    it('stops an older link from working when a newer link is sent', async () => {
+      jest.spyOn(verifyUserService, 'verifyUser').mockResolvedValue(foundUser)
+      jest
+        .spyOn(codeService, 'generateNonce')
+        .mockReturnValueOnce('token-older')
+        .mockReturnValueOnce('token-newer')
+
+      for (const _ of [1, 2]) {
+        await server.server.inject({
+          method: 'POST',
+          url: '/verifyUser',
+          payload: { email: 'a@b.co', retrieveFlow: 'password' }
+        })
+      }
+
+      const older = await server.server.inject({
+        method: 'POST',
+        url: '/verifyRecoveryToken',
+        payload: { token: 'token-older' }
+      })
+      const newer = await server.server.inject({
+        method: 'POST',
+        url: '/verifyRecoveryToken',
+        payload: { token: 'token-newer' }
+      })
+
+      expect(older.statusCode).toBe(401)
+      expect(newer.statusCode).toBe(200)
+    })
   })
 
   describe('when the account does not exist', () => {

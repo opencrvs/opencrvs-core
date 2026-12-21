@@ -9,6 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
+import { randomBytes } from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import * as yaml from 'js-yaml'
@@ -22,7 +23,9 @@ const INFRASTRUCTURE_VERSION_PLACEHOLDER = '<infrastructure version>'
 // If the INFRASTRUCTURE_VERSION environment variable is set, it will be used instead
 export function getInfrastructureTag(): string {
   if (process.env.INFRASTRUCTURE_VERSION) {
-    info('⚠️  Using the INFRASTRUCTURE_VERSION environment variable to determine the infrastructure version')
+    info(
+      '⚠️  Using the INFRASTRUCTURE_VERSION environment variable to determine the infrastructure version'
+    )
     return process.env.INFRASTRUCTURE_VERSION
   }
   try {
@@ -52,6 +55,11 @@ export function generateLongPassword() {
   for (let i = 16; i > 0; --i)
     result += chars[Math.floor(Math.random() * chars.length)]
   return result
+}
+
+// The `secretbox` provider of Kubernetes needs a key of 32 random bytes, encoded in base64.
+export function generateEtcdEncryptionKey() {
+  return randomBytes(32).toString('base64')
 }
 
 export function findExistingValue<T extends string>(

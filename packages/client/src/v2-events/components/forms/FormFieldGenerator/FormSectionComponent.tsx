@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 /*
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -19,7 +20,8 @@ import {
   unset,
   isNil,
   difference,
-  intersection
+  intersection,
+  isEqual
 } from 'lodash'
 import {
   FormConditionalContext,
@@ -184,6 +186,8 @@ function getVisibleFieldIds(
  * Fields in `resetFieldIds` are excluded from the cache: their values were
  * intentionally invalidated by a parent field change, so they are cleared
  * without caching and never restored from a stale cache entry.
+ *
+ * Returns the ids of the fields that became hidden or visible.
  */
 function applyVisibilityTransitions({
   eventConfig,
@@ -207,7 +211,7 @@ function applyVisibilityTransitions({
   cacheHiddenFieldValue: (key: string, value: FieldValue) => void
   popHiddenFieldValue: (key: string) => FieldValue | undefined
   resetFieldIds: Set<string>
-}): void {
+}): string[] {
   const prevVisibleIds = getVisibleFieldIds(
     getDeclaration(eventConfig),
     prevForm,
@@ -250,6 +254,8 @@ function applyVisibilityTransitions({
       set(fieldValues, makeFormFieldIdFormikCompatible(key), cachedValue)
     }
   })
+
+  return [...newHiddenKeys, ...newVisibleKeys]
 }
 
 export function FormSectionComponent({
@@ -300,25 +306,13 @@ export function FormSectionComponent({
     : pageFields
   const listenerFieldsByParentId = getParentsOfListenerFields(fullFormFields)
 
-  /** Sets the value for fields that listen to another field via `parent` and `value` properties */
-  const setValueForListenerField = (
-    [path, listenerField]: [string[], InteractiveFieldType],
-    fieldValues: Record<string, FieldValue>
+  /** Returns the value that a listener field gets from the fields in its `value` property. */
+  const getSyncedValue = (
+    listenerField: InteractiveFieldType,
+    eventState: EventState
   ) => {
-    // this can be any field. Even though we call this only when parent triggers the change.
-    const formikCompatibleListenerFieldPath = path.map(
-      makeFormFieldIdFormikCompatible
-    )
-
     // The referenced field can be on another page, or in the declaration that the form annotates.
-    const fieldForm = formForConditionals(
-      {
-        ...ocrvsFullForm,
-        ...makeFormikFieldIdsOpenCRVSCompatible(fieldValues)
-      },
-      annotates,
-      siblingValues
-    )
+    const fieldForm = formForConditionals(eventState, annotates, siblingValues)
     const fullForm = mergeFormValues(fieldForm)
     const clientFunctionContext = buildClientFunctionContext({
       form: fullForm,
@@ -352,6 +346,27 @@ export function FormSectionComponent({
       }
     )
 
+    return { fieldForm, fullForm, firstNonFalsyValue }
+  }
+
+  /** Sets the value for fields that listen to another field via `parent` and `value` properties */
+  const setValueForListenerField = (
+    [path, listenerField]: [string[], InteractiveFieldType],
+    fieldValues: Record<string, FieldValue>
+  ) => {
+    // this can be any field. Even though we call this only when parent triggers the change.
+    const formikCompatibleListenerFieldPath = path.map(
+      makeFormFieldIdFormikCompatible
+    )
+
+    const { fieldForm, fullForm, firstNonFalsyValue } = getSyncedValue(
+      listenerField,
+      {
+        ...ocrvsFullForm,
+        ...makeFormikFieldIdsOpenCRVSCompatible(fieldValues)
+      }
+    )
+
     if (firstNonFalsyValue) {
       set(fieldValues, formikCompatibleListenerFieldPath, firstNonFalsyValue)
       return
@@ -381,6 +396,65 @@ export function FormSectionComponent({
     return
   }
 
+  /**
+   * A field that becomes hidden is set to null, and a field that becomes
+   * visible can get its cached value back. If a listener field of that field
+   * then gets a different value from its `value` fields than before the
+   * change, the listener field is reset, the same as after a parent change.
+   */
+  const applyVisibilityChanges = (
+    fieldValues: Record<string, FieldValue>,
+    resetFieldIds: Set<string>
+  ) => {
+    if (!eventConfig) {
+      return
+    }
+
+    const changedFieldIds = applyVisibilityTransitions({
+      eventConfig,
+      prevForm: ocrvsFullForm,
+      currentForm: {
+        ...ocrvsFullForm,
+        ...makeFormikFieldIdsOpenCRVSCompatible(fieldValues)
+      },
+      fieldValues,
+      annotates,
+      siblingValues,
+      conditionalContext,
+      cacheHiddenFieldValue,
+      popHiddenFieldValue,
+      resetFieldIds
+    })
+
+    const updatedFullForm = {
+      ...ocrvsFullForm,
+      ...makeFormikFieldIdsOpenCRVSCompatible(fieldValues)
+    }
+
+    const listenerFields = changedFieldIds
+      .flatMap((fieldId) => listenerFieldsByParentId[fieldId] ?? [])
+      .filter(
+        (fieldWithPath): fieldWithPath is [string[], InteractiveFieldType] =>
+          !isNonInteractiveFieldType(fieldWithPath[1])
+      )
+
+    for (const [path, listenerField] of listenerFields) {
+      const previousValue = getSyncedValue(
+        listenerField,
+        ocrvsFullForm
+      ).firstNonFalsyValue
+      const currentValue = getSyncedValue(
+        listenerField,
+        updatedFullForm
+      ).firstNonFalsyValue
+
+      if (!isEqual(previousValue, currentValue)) {
+        setValueForListenerField([path, listenerField], fieldValues)
+        popHiddenFieldValue(path.join('.'))
+      }
+    }
+  }
+
   const onFieldValueChange = (
     formikFieldId: string,
     value: FieldValue | null | undefined
@@ -407,25 +481,7 @@ export function FormSectionComponent({
       resetFieldIds.add(fieldId)
     }
 
-    if (eventConfig) {
-      const updatedFullForm = {
-        ...ocrvsFullForm,
-        ...makeFormikFieldIdsOpenCRVSCompatible(updatedFormikPageForm)
-      }
-
-      applyVisibilityTransitions({
-        eventConfig,
-        prevForm: ocrvsFullForm,
-        currentForm: updatedFullForm,
-        fieldValues: updatedFormikPageForm,
-        annotates,
-        siblingValues,
-        conditionalContext,
-        cacheHiddenFieldValue,
-        popHiddenFieldValue,
-        resetFieldIds
-      })
-    }
+    applyVisibilityChanges(updatedFormikPageForm, resetFieldIds)
 
     const formikListenerFieldPaths = listenerFields.map(([p]) =>
       p.map(makeFormFieldIdFormikCompatible).join('.')
@@ -476,25 +532,7 @@ export function FormSectionComponent({
       }
     }
 
-    if (eventConfig) {
-      const updatedFullForm = {
-        ...ocrvsFullForm,
-        ...makeFormikFieldIdsOpenCRVSCompatible(updatedValues)
-      }
-
-      applyVisibilityTransitions({
-        eventConfig,
-        prevForm: ocrvsFullForm,
-        currentForm: updatedFullForm,
-        fieldValues: updatedValues,
-        annotates,
-        siblingValues,
-        conditionalContext,
-        cacheHiddenFieldValue,
-        popHiddenFieldValue,
-        resetFieldIds
-      })
-    }
+    applyVisibilityChanges(updatedValues, resetFieldIds)
 
     void setValues(updatedValues)
     void setTouched(updatedTouched)
