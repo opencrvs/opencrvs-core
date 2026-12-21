@@ -101,6 +101,31 @@ test('Approval of late birth registration', async ({ page }) => {
       await openRecordByTitle(page, formatV2ChildName(declaration))
     })
 
+    await test.step('Register with edits should be available after changing child dob to recent date', async () => {
+      await ensureAssignedToUser(page, CREDENTIALS.REGISTRAR)
+      await selectAction(page, 'Edit')
+
+      await page.getByTestId('change-button-child.dob').click()
+      const [recentYear, recentMonth, recentDay] = recentDateString.split('-')
+      await page.getByPlaceholder('dd').fill(recentDay)
+      await page.getByPlaceholder('mm').fill(recentMonth)
+      await page.getByPlaceholder('yyyy').fill(recentYear)
+      await page.getByRole('button', { name: 'Go to review' }).click()
+
+      await validateActionMenuButton(page, 'Register with edits')
+
+      await page.getByRole('button', { name: 'Action', exact: true }).click()
+      await page.getByText('Cancel edits').click()
+
+      const unassignResponse = page.waitForResponse(
+        (res) =>
+          res.url().includes('event.actions.assignment.unassign') && res.ok()
+      )
+      await selectAction(page, 'Unassign')
+      await page.getByRole('button', { name: 'Unassign' }).click()
+      await unassignResponse
+    })
+
     await test.step('LR should not have the option to Approve', async () => {
       await page.getByRole('button', { name: 'Action', exact: true }).click()
       await expect(page.getByText('Approve', { exact: true })).not.toBeVisible()

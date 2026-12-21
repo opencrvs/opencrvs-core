@@ -64,6 +64,19 @@ test("BRN search on deceased's details finds a registered birth record but not a
     await expect(page.locator('#surname')).toHaveValue(birthChildName.surname)
   })
 
+  await test.step('Changing nationality clears the details from the birth record', async () => {
+    await page.locator('#deceased____nationality').click()
+    await page.getByText('Gabon', { exact: true }).click()
+
+    await expect(page.locator('#search')).toBeHidden()
+    await expect(page.locator('#firstname')).toHaveValue('')
+    await expect(page.locator('#surname')).toHaveValue('')
+
+    await page.locator('#deceased____nationality').click()
+    await page.keyboard.type('Farajaland')
+    await page.keyboard.press('Enter')
+  })
+
   await test.step('Revoke the birth registration via API', async () => {
     await revokeViaApi(
       await getToken(CREDENTIALS.REGISTRAR_GENERAL),

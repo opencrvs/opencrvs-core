@@ -14,11 +14,8 @@ import { declaredIntegrationsHandler } from './declared'
 
 // The entries in INTEGRATIONS are built from these at module load
 const constants = vi.hoisted(() => ({
-  COUNTRY_CONFIG_CLIENT_ID: '3c726498-2b2f-47ae-8e53-f6e406a0de13',
-  COUNTRY_CONFIG_CLIENT_SECRET: '0fe62f63-657a-40fb-a406-cec6657dc0cc',
-  MOSIP_INTEGRATION_CLIENT_ID: '5f10f0e9-dafa-48d6-b5e6-551809efa0ab',
-  MOSIP_INTEGRATION_CLIENT_SECRET: '7514fe5f-6401-429b-8ac3-1f1c3dc40359',
-  EVENTS_URL: 'http://events:5555/'
+  COUNTRY_CONFIG_CLIENT_ID: 'c0b6b0f4-6b37-4c39-9d2e-0c6f2a8e4d51',
+  MOSIP_INTEGRATION_CLIENT_ID: '5f10f0e9-dafa-48d6-b5e6-551809efa0ab'
 }))
 vi.mock('../../constants', () => constants)
 
@@ -45,17 +42,10 @@ describe('declaredIntegrationsHandler', () => {
       },
       {
         name: 'Testland',
-        clientId: '3c726498-2b2f-47ae-8e53-f6e406a0de13',
+        clientId: 'c0b6b0f4-6b37-4c39-9d2e-0c6f2a8e4d51',
         scopes: [encodeScope({ type: 'organisation.read-locations' })]
       }
     ])
-  })
-
-  it('never returns a secret', () => {
-    const body = JSON.stringify(declaredIntegrationsHandler())
-
-    expect(body).not.toContain(constants.COUNTRY_CONFIG_CLIENT_SECRET)
-    expect(body).not.toContain(constants.MOSIP_INTEGRATION_CLIENT_SECRET)
   })
 
   it('leaves out an integration that has no client id', async () => {

@@ -289,9 +289,9 @@ describe('syncDeclaredIntegrations', () => {
 
   test('keeps the rows that a previous system/ready call made', async () => {
     const clientId = getUUID()
-    // system/ready calls integrations.create with a system token, so the row
-    // has the default source and no creator. #14241 removes system/ready.
-    // Until then, its rows must keep working with their bcrypt secret.
+    // Before 2.2, system/ready called integrations.create with a system token,
+    // so the row has the default source and no creator. After an upgrade, the
+    // row must keep working with its bcrypt secret.
     await createSystemClient({
       id: clientId,
       name: 'Legacy MOSIP',

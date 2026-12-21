@@ -249,7 +249,10 @@ export const Workqueues = defineWorkqueues([
     },
     query: {
       ...createdInMyAdminArea,
-      status: { type: 'noneOf', terms: [EventStatus.enum.REVOKED] },
+      status: {
+        type: 'noneOf',
+        terms: [EventStatus.enum.REVOKED, EventStatus.enum.ARCHIVED]
+      },
       flags: {
         anyOf: [
           'escalated-to-registrar-general',
@@ -268,7 +271,10 @@ export const Workqueues = defineWorkqueues([
       description: 'Title of pending feedback workqueue'
     },
     query: {
-      status: { type: 'noneOf', terms: [EventStatus.enum.REVOKED] },
+      status: {
+        type: 'noneOf',
+        terms: [EventStatus.enum.REVOKED, EventStatus.enum.ARCHIVED]
+      },
       flags: { anyOf: ['escalated-to-registrar-general'] }
     },
     action: { type: ActionType.READ }
@@ -282,7 +288,10 @@ export const Workqueues = defineWorkqueues([
       description: 'Title of pending feedback workqueue'
     },
     query: {
-      status: { type: 'noneOf', terms: [EventStatus.enum.REVOKED] },
+      status: {
+        type: 'noneOf',
+        terms: [EventStatus.enum.REVOKED, EventStatus.enum.ARCHIVED]
+      },
       flags: { anyOf: ['escalated-to-provincial-registrar'] }
     },
     action: { type: ActionType.READ }

@@ -68,7 +68,7 @@ const configuration = {
         description:
           'Country-configured label for the mark-as-not-duplicate action'
       },
-      icon: 'MagnifyingGlass',
+      icon: 'MagnifyingGlass' as const,
       flags: []
     },
     {
@@ -78,7 +78,7 @@ const configuration = {
         defaultMessage: 'Compare duplicates',
         description: 'Country-configured label for the mark-as-duplicate action'
       },
-      icon: 'Copy',
+      icon: 'Copy' as const,
       flags: []
     }
   ]
@@ -176,7 +176,7 @@ const configurationWithConditional = {
         description:
           'Country-configured label for the mark-as-not-duplicate action'
       },
-      icon: 'MagnifyingGlass',
+      icon: 'MagnifyingGlass' as const,
       flags: [],
       conditionals: [
         {
@@ -192,7 +192,7 @@ const configurationWithConditional = {
         defaultMessage: 'Compare duplicates',
         description: 'Country-configured label for the mark-as-duplicate action'
       },
-      icon: 'Copy',
+      icon: 'Copy' as const,
       flags: [],
       conditionals: [
         {

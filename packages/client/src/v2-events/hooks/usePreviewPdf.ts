@@ -11,6 +11,7 @@
 
 import * as React from 'react'
 import { useIntl } from 'react-intl'
+import type { PDFDocumentLoadingTask, PDFWorker } from 'pdfjs-dist'
 import { DocumentPath } from '@opencrvs/commons/client'
 import {
   toFileUrl,
@@ -29,6 +30,19 @@ async function loadPdfJs() {
   pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'
 
   return pdfjsLib
+}
+
+let pdfWorker: PDFWorker | undefined
+
+/**
+ * One worker reads all the PDFs. Without it, pdf.js starts a new worker for
+ * each PDF, and each worker stays in memory.
+ */
+function getPdfWorker(pdfjsLib: typeof import('pdfjs-dist')) {
+  if (!pdfWorker || pdfWorker.destroyed) {
+    pdfWorker = new pdfjsLib.PDFWorker()
+  }
+  return pdfWorker
 }
 
 const pdfLoadErrorMessage = {
@@ -51,6 +65,7 @@ export function usePreviewPdf(path: DocumentPath) {
   // Shared across the initial load and any retry, since both call loadPdf().
   const cancelledRef = React.useRef(false)
   const canvasesRef = React.useRef<HTMLCanvasElement[]>([])
+  const loadingTaskRef = React.useRef<PDFDocumentLoadingTask>()
 
   const loadPdf = React.useCallback(async () => {
     setLoading(true)
@@ -78,10 +93,12 @@ export function usePreviewPdf(path: DocumentPath) {
      * programs with new Function, which the Content-Security-Policy would otherwise
      * have to permit. See #13246.
      */
-    const pdf = await pdfjsLib.getDocument({
+    loadingTaskRef.current = pdfjsLib.getDocument({
       data: arrayBuffer,
-      isEvalSupported: false
-    }).promise
+      isEvalSupported: false,
+      worker: getPdfWorker(pdfjsLib)
+    })
+    const pdf = await loadingTaskRef.current.promise
     if (cancelledRef.current) {
       return
     }
@@ -165,6 +182,8 @@ export function usePreviewPdf(path: DocumentPath) {
 
     return () => {
       cancelledRef.current = true
+      // Removes the PDF from the worker and stops the rendering of its pages.
+      void loadingTaskRef.current?.destroy()
     }
   }, [runLoadPdf])
 

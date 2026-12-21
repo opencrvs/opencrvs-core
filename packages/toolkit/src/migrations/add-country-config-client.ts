@@ -15,8 +15,8 @@
  * Core signs its requests to country config and sends no token that country
  * config could reuse. The codemod reads COUNTRY_CONFIG_CLIENT_ID and
  * COUNTRY_CONFIG_CLIENT_SECRET from the environment, copies
- * `src/api/core-api-token.ts` from the template, and adds the
- * "Country config" integration, which events registers on startup.
+ * `src/api/core-api-token.ts` from the template, and declares the
+ * "Country config" integration in `GET /config/integrations`.
  *
  * It lists what it cannot change.
  */
@@ -39,7 +39,8 @@ import {
 const ENVIRONMENT_FILE = 'src/environment.ts'
 const CONSTANTS_FILE = 'src/constants.ts'
 const TOKEN_FILE = 'src/api/core-api-token.ts'
-const INTEGRATION_FILE = 'src/api/integration/handler.ts'
+const INTEGRATION_FILE = 'src/api/integration/declared.ts'
+const INDEX_FILE = 'src/index.ts'
 const INTEGRATION_NAME = 'Country config'
 
 const UUID_VALIDATOR = [
@@ -239,8 +240,7 @@ export function addCountryConfigIntegration(sourceFile: SourceFile): {
     `{`,
     `  name: '${INTEGRATION_NAME}',`,
     `  scopes: [{ type: 'organisation.read-locations' }],`,
-    `  clientId: COUNTRY_CONFIG_CLIENT_ID,`,
-    `  clientSecret: COUNTRY_CONFIG_CLIENT_SECRET`,
+    `  clientId: COUNTRY_CONFIG_CLIENT_ID`,
     `}`
   ]
     .map((line) => `${indent}${line}`)
@@ -256,29 +256,42 @@ export function addCountryConfigIntegration(sourceFile: SourceFile): {
         }
   ])
 
-  for (const name of CLIENT_VARIABLE_NAMES) {
-    if (!sourceFile.getLocal(name)) {
-      addNamedImport(sourceFile, CONSTANTS_MODULE, name)
-    }
+  if (!sourceFile.getLocal('COUNTRY_CONFIG_CLIENT_ID')) {
+    addNamedImport(sourceFile, CONSTANTS_MODULE, 'COUNTRY_CONFIG_CLIENT_ID')
   }
 
   return { status: 'added' }
 }
 
-/** Copies the token helper from the template, unless the file exists. */
-function copyTokenHelper(cwd: string, templateDir: string) {
-  const target = path.join(cwd, TOKEN_FILE)
+/** Copies the file from the template, unless the file exists. */
+function copyFromTemplate(cwd: string, templateDir: string, file: string) {
+  const target = path.join(cwd, file)
 
   if (existsSync(target)) {
     return false
   }
 
   mkdirSync(path.dirname(target), { recursive: true })
-  writeFileSync(
-    target,
-    readFileSync(path.join(templateDir, TOKEN_FILE), 'utf8')
-  )
+  writeFileSync(target, readFileSync(path.join(templateDir, file), 'utf8'))
   return true
+}
+
+/** What to change by hand in the routes, because events reads `GET /config/integrations`. */
+export function findRouteTasks(indexSource: string) {
+  const tasks: string[] = []
+
+  if (!indexSource.includes("'/config/integrations'")) {
+    tasks.push(
+      `Add the GET /config/integrations route with declaredIntegrationsHandler from ${INTEGRATION_FILE}, as in the template.`
+    )
+  }
+  if (indexSource.includes("'/trigger/system/ready'")) {
+    tasks.push(
+      'Remove the /trigger/system/ready route. Events does not call it any more. Move the integrations that it made to INTEGRATIONS, without a secret.'
+    )
+  }
+
+  return tasks
 }
 
 const PackageJson = z.object({
@@ -355,7 +368,9 @@ export async function main() {
     task: `Export ${variableNames} from ${CONSTANTS_MODULE} yourself.`
   })
 
-  if (copyTokenHelper(cwd, await findTemplateDir())) {
+  const templateDir = await findTemplateDir()
+
+  if (copyFromTemplate(cwd, templateDir, TOKEN_FILE)) {
     console.log(`  ✓ created ${TOKEN_FILE}`)
   }
 
@@ -366,11 +381,23 @@ export async function main() {
     )
   }
 
-  runStep(INTEGRATION_FILE, addCountryConfigIntegration, {
-    added: () => `added the "${INTEGRATION_NAME}" integration`,
-    problem: 'has no INTEGRATIONS list',
-    task: `Events must register the "${INTEGRATION_NAME}" integration with the client ID and secret, or getCoreApiToken() fails. Copy ${INTEGRATION_FILE} from the country config template, and use its systemReadyHandler on the /trigger/system/ready route.`
-  })
+  // The template file declares the "Country config" integration already
+  if (copyFromTemplate(cwd, templateDir, INTEGRATION_FILE)) {
+    console.log(`  ✓ created ${INTEGRATION_FILE}`)
+  } else {
+    runStep(INTEGRATION_FILE, addCountryConfigIntegration, {
+      added: () => `added the "${INTEGRATION_NAME}" integration`,
+      problem: 'has no INTEGRATIONS list',
+      task: `Declare the "${INTEGRATION_NAME}" integration with COUNTRY_CONFIG_CLIENT_ID, or getCoreApiToken() fails. See ${INTEGRATION_FILE} in the country config template.`
+    })
+  }
+
+  const indexPath = path.join(cwd, INDEX_FILE)
+  if (existsSync(indexPath)) {
+    for (const task of findRouteTasks(readFileSync(indexPath, 'utf8'))) {
+      console.warn(`  ⚠️  [${INDEX_FILE}] ${task}`)
+    }
+  }
 
   await project.save()
 }

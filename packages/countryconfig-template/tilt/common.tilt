@@ -102,8 +102,17 @@ dependencies = [
   'postgres',
 ]
 
+# Tilt forwards these ports to localhost while it runs, for example for a database client.
+# MinIO has the S3 API on port 3535 and the console on port 3536.
+dependency_port_forwards = {
+  'elasticsearch': ['9200:9200'],
+  'minio': ['3535:3535', '3536:3536'],
+  'redis': ['6379:6379'],
+  'postgres': ['5432:5432'],
+}
+
 for workload in dependencies:
-  k8s_resource(workload, labels=[tilt_label])
+  k8s_resource(workload, labels=[tilt_label], port_forwards=dependency_port_forwards[workload])
 
 ######################################################
 # Add labels to resources to OpenCRVS services

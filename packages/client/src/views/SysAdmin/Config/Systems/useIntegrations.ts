@@ -67,6 +67,14 @@ function getSystemScopesFromType(
   return []
 }
 
+/**
+ * By default React Query pauses a mutation while the client is offline and
+ * runs it when the client is online again. A paused change to an integration
+ * runs even after the user closes the dialog, and each click adds one more.
+ * So the request runs at once and fails when the client is offline.
+ */
+const RUN_NOW_ONCE = { networkMode: 'always', retry: false } as const
+
 export function useIntegrations() {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
@@ -77,6 +85,7 @@ export function useIntegrations() {
 
   // Create integration via TRPC directly
   const createMutation = useMutation({
+    ...RUN_NOW_ONCE,
     mutationFn: (input: { name: string; type: SystemIntegrationType }) => {
       const eventIds = eventConfigurations.map((config) => config.id)
       const scopes = getSystemScopesFromType(input.type, eventIds)
@@ -91,6 +100,7 @@ export function useIntegrations() {
 
   // Deactivate integration
   const deactivateMutation = useMutation({
+    ...RUN_NOW_ONCE,
     mutationFn: (id: string) =>
       trpcClient.integrations.deactivate.mutate({ id: id as UUID }),
     onSuccess: () => {
@@ -102,6 +112,7 @@ export function useIntegrations() {
 
   // Activate integration
   const activateMutation = useMutation({
+    ...RUN_NOW_ONCE,
     mutationFn: (id: string) =>
       trpcClient.integrations.activate.mutate({ id: id as UUID }),
     onSuccess: () => {
@@ -113,6 +124,7 @@ export function useIntegrations() {
 
   // Delete integration
   const deleteMutation = useMutation({
+    ...RUN_NOW_ONCE,
     mutationFn: (id: string) =>
       trpcClient.integrations.delete.mutate({ id: id as UUID }),
     onSuccess: () => {
@@ -129,6 +141,7 @@ export function useIntegrations() {
 
   // Refresh client secret
   const refreshSecretMutation = useMutation({
+    ...RUN_NOW_ONCE,
     mutationFn: (id: string) =>
       trpcClient.integrations.refreshSecret.mutate({ id: id as UUID })
   })
@@ -137,7 +150,7 @@ export function useIntegrations() {
     integrations: (listQuery.data ?? []) as IntegrationItem[],
     isLoading: listQuery.isLoading,
     isError: listQuery.isError,
-    createIntegration: createMutation.mutateAsync,
+    createIntegration: createMutation.mutate,
     createResult: (createMutation.data ??
       null) as CreateIntegrationResult | null,
     isCreating: createMutation.isPending,

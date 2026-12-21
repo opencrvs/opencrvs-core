@@ -151,3 +151,40 @@ export const CustomActionOfOlderVersionShowsLabel: Story = {
     await expect(canvas.queryByText('ESCALATE')).not.toBeInTheDocument()
   }
 }
+
+export const PasswordResetByAdminShowsResetPassword: Story = {
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    msw: {
+      handlers: {
+        user: [
+          tRPCMsw.user.audit.list.query((input) => ({
+            results: [
+              {
+                id: '1',
+                clientId: input.userId,
+                clientType: 'user' as const,
+                operation: 'user.password_reset_by_admin',
+                requestData: { subjectId: 'ea2d18f5-d6e7-4d18-a323' },
+                createdAt: new Date().toISOString()
+              }
+            ],
+            total: 1
+          })),
+          ...handlers.user
+        ]
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await expect(
+      await canvas.findByRole(
+        'button',
+        { name: 'Reset password' },
+        { timeout: 5000 }
+      )
+    ).toBeVisible()
+  }
+}

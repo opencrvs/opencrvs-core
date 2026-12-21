@@ -371,7 +371,7 @@ export function TRPCProvider({
 
 export function hasConflict(error: unknown) {
   if (error instanceof TRPCClientError) {
-    return error.data.code === 'CONFLICT'
+    return error.data?.code === 'CONFLICT'
   }
   return false
 }

@@ -144,6 +144,17 @@ function TimeInput12(props: ITimeFieldProps) {
   const hh = React.useRef<HTMLInputElement>(null)
   const mm = React.useRef<HTMLInputElement>(null)
 
+  // Only user edits send a value, so a prefilled time stays when the field loads.
+  // An incomplete time sends an empty value, so the form never keeps an old time.
+  function update(next: TimeAs12Hours) {
+    setState(next)
+    onChange(
+      isValidHours(next.hh, true) && isValidMinutes(next.mm)
+        ? get24HourNormalisedFormat(next)
+        : ''
+    )
+  }
+
   function change(event: React.ChangeEvent<HTMLInputElement>) {
     const val = event.target.value
     if (event.target.id.includes('hh')) {
@@ -151,30 +162,25 @@ function TimeInput12(props: ITimeFieldProps) {
       if (val.length === 2 && mm?.current !== null) {
         mm.current.focus()
       }
-      setState((state) => ({ ...state, hh: val }))
+      update({ ...state, hh: val })
     } else if (event.target.id.includes('mm')) {
       if (Number(val) < 0 || Number(val) > 59 || val.length > 2) return
-      setState((state) => ({ ...state, mm: val }))
+      update({ ...state, mm: val })
     }
   }
 
   function padStart(part: 'hh' | 'mm') {
     return (event: React.FocusEvent<HTMLInputElement>) => {
-      let val = event.target.value
-      if (part === 'hh' && (!val || val === '0')) {
-        val = '01'
+      const val = event.target.value
+      // Do not fill in a time that the user did not enter.
+      // A lone '0' is not a valid 12-hour hour, so keep it as typed.
+      if (!val || (part === 'hh' && val === '0')) {
+        return
       }
-      const paddedValue = val.padStart(2, '0')
 
-      setState((state) => ({ ...state, [part]: paddedValue }))
+      update({ ...state, [part]: val.padStart(2, '0') })
     }
   }
-
-  React.useEffect(() => {
-    if (isValidHours(state.hh, true) && isValidMinutes(state.mm)) {
-      onChange(get24HourNormalisedFormat(state))
-    }
-  }, [state, onChange])
 
   return (
     <Container id={id}>
@@ -237,7 +243,7 @@ function TimeInput12(props: ITimeFieldProps) {
         ]}
         value={state.amPm}
         onChange={(value: string) =>
-          setState({
+          update({
             ...state,
             amPm: value as 'AM' | 'PM'
           })
@@ -290,6 +296,17 @@ function TimeInput24(props: ITimeFieldProps) {
   const hh = React.useRef<HTMLInputElement>(null)
   const mm = React.useRef<HTMLInputElement>(null)
 
+  // Only user edits send a value, so a prefilled time stays when the field loads.
+  // An incomplete time sends an empty value, so the form never keeps an old time.
+  function update(next: TimeAs24Hours) {
+    setState(next)
+    onChange(
+      isValidHours(next.hh, false) && isValidMinutes(next.mm)
+        ? stringify24HourTime(next)
+        : ''
+    )
+  }
+
   function change(event: React.ChangeEvent<HTMLInputElement>) {
     const val = event.target.value
     if (event.target.id.includes('hh')) {
@@ -297,29 +314,24 @@ function TimeInput24(props: ITimeFieldProps) {
       if (val.length === 2 && mm?.current !== null) {
         mm.current.focus()
       }
-      setState((state) => ({ ...state, hh: val }))
+      update({ ...state, hh: val })
     } else if (event.target.id.includes('mm')) {
       if (Number(val) < 0 || Number(val) > 59 || val.length > 2) return
-      setState((state) => ({ ...state, mm: val }))
+      update({ ...state, mm: val })
     }
   }
 
   function padStart(part: 'hh' | 'mm') {
     return (event: React.FocusEvent<HTMLInputElement>) => {
       const val = event.target.value
-      if (part === 'hh') {
-        setState((state) => ({ ...state, hh: val.padStart(2, '0') }))
-      } else if (part === 'mm') {
-        setState((state) => ({ ...state, mm: val.padStart(2, '0') }))
+      // Do not fill in a time that the user did not enter.
+      if (!val) {
+        return
       }
+
+      update({ ...state, [part]: val.padStart(2, '0') })
     }
   }
-
-  React.useEffect(() => {
-    if (isValidHours(state.hh, false) && isValidMinutes(state.mm)) {
-      onChange(stringify24HourTime(state))
-    }
-  }, [state, onChange])
 
   return (
     <Container id={id}>

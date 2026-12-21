@@ -62,7 +62,6 @@ import { rolesHandler } from './api/roles/handler'
 import { usersHandler } from './data-seeding/employees/handler'
 import { applicationConfigHandler } from './api/application/handler'
 import { handlebarsHandler } from './certificate/handlebars/handler'
-import { systemReadyHandler } from './api/integration/handler'
 import { declaredIntegrationsHandler } from './api/integration/declared'
 import { fontsHandler } from './api/fonts/handler'
 import {
@@ -593,18 +592,6 @@ export async function createServer() {
     }
   })
 
-  server.route({
-    method: 'GET',
-    path: '/trigger/system/ready',
-    handler: systemReadyHandler,
-    options: {
-      auth: 'core',
-      tags: ['api', 'integration'],
-      description:
-        'Called by events on startup. Registers integrations in the events service using the provided bootstrap token.'
-    }
-  })
-
   server.ext('onPostHandler', async (request, h) => {
     const response = request.response as Hapi.ResponseObject
     const parsedPath = /^\/trigger\/events\/[^/]+\/actions\/([^/]+)$/.exec(
@@ -662,7 +649,10 @@ export async function createServer() {
   let runningLocationSync: Promise<void> | undefined
 
   function startLocationSync() {
-    runningLocationSync ??= syncLocations()
+    if (runningLocationSync) {
+      return
+    }
+    runningLocationSync = syncLocations()
       .finally(() => {
         runningLocationSync = undefined
       })

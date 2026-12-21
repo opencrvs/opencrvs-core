@@ -26,8 +26,11 @@ import styled from 'styled-components'
 import {
   ActionType,
   applyDraftToEventIndex,
+  AssignmentStatus,
   deepDropNulls,
-  EventStatus
+  EventStatus,
+  getAssignmentStatus,
+  getOrThrow
 } from '@opencrvs/commons/client'
 import {
   AppBar,
@@ -52,6 +55,7 @@ import { constantsMessages } from '@client/i18n/messages/constants'
 import { useLocations } from '@client/v2-events/hooks/useLocations'
 import { useCanAccessEventWithScopes } from '@client/v2-events/hooks/useCanAccessEventWithScopes'
 import { useEventActionConfigurationResolver } from '@client/v2-events/features/workqueues/Actions/useActionConfigurationResolver'
+import { useAuthentication } from '@client/utils/userUtils'
 
 const Tab = styled.button`
   border: none;
@@ -61,6 +65,13 @@ const Tab = styled.button`
   cursor: pointer;
   height: 100%;
   box-sizing: border-box;
+  flex-shrink: 0;
+  white-space: nowrap;
+
+  @media (max-width: ${({ theme }) => theme.grid.breakpoints.md}px) {
+    ${({ theme }) => theme.fonts.bold14};
+    padding: 0 4px;
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.primary};
@@ -78,6 +89,11 @@ const Tab = styled.button`
 const TabContainer = styled(Stack)`
   height: 56px;
   width: 100%;
+  overflow-x: auto;
+
+  @media (max-width: ${({ theme }) => theme.grid.breakpoints.md}px) {
+    gap: 8px;
+  }
 `
 
 export const messages = defineMessages({
@@ -170,7 +186,11 @@ export function EventOverviewLayout({
 }) {
   const { eventId } = useTypedParams(ROUTES.V2.EVENTS.EVENT)
   const [{ backTo }] = useTypedSearchParams(ROUTES.V2.EVENTS.EVENT)
-  const { searchEventById } = useEvents()
+  const { searchEventById, getEvent } = useEvents()
+  const authentication = getOrThrow(
+    useAuthentication(),
+    'Authentication is not available but is required'
+  )
   const { useRemoteDraftByEventId } = useDrafts()
   const draft = useRemoteDraftByEventId(eventId)
   const { getUsers } = useUsers()
@@ -191,6 +211,12 @@ export function EventOverviewLayout({
   const event = eventResults.results[0]
   const { resolveAction } = useEventActionConfigurationResolver(event)
   const readActionStatus = resolveAction(ActionType.READ)
+
+  getEvent.useViewedEventLifetime(
+    eventId,
+    getAssignmentStatus(event, authentication.sub) ===
+      AssignmentStatus.ASSIGNED_TO_SELF
+  )
 
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const eventIndexWithDraftApplied = draft

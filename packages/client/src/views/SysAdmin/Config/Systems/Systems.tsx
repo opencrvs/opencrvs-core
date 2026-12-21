@@ -10,6 +10,8 @@
  */
 import { buttonMessages } from '@client/i18n/messages'
 import { integrationMessages } from '@client/i18n/messages/views/integrations'
+import { messages as notificationMessages } from '@client/i18n/messages/views/notifications'
+import { useOnlineStatus } from '@client/utils'
 import { EMPTY_STRING } from '@client/utils/constants'
 import { useUsers } from '@client/v2-events/hooks/useUsers'
 import { getUsersFullName } from '@client/v2-events/utils'
@@ -162,6 +164,12 @@ export function SystemList() {
 
   const { getUsers } = useUsers()
   const users = getUsers.getAllCached()
+  const isOnline = useOnlineStatus()
+
+  const isClientNameUsed = integrations.some(
+    ({ name }) =>
+      name.trim().toLowerCase() === newClientName.trim().toLowerCase()
+  )
 
   const onChangeClientName = (event: React.ChangeEvent<HTMLInputElement>) => {
     setNewClientName(String(event.target.value))
@@ -172,12 +180,12 @@ export function SystemList() {
     setNewSystemType(SystemRole.enum.HEALTH)
   }
 
-  const handleRegisterSystem = async () => {
+  const handleRegisterSystem = () => {
     const type = newSystemType
     if (type !== 'HEALTH' && type !== 'RECORD_SEARCH') {
       return
     }
-    await createIntegration({ name: newClientName, type })
+    createIntegration({ name: newClientName, type })
   }
 
   const handleToggleActivation = async () => {
@@ -675,7 +683,13 @@ export function SystemList() {
                 <Button
                   key="submit-client-form"
                   id="submitClientForm"
-                  disabled={!newSystemType || newClientName === EMPTY_STRING}
+                  disabled={
+                    !isOnline ||
+                    !newSystemType ||
+                    newClientName === EMPTY_STRING ||
+                    isClientNameUsed ||
+                    isCreating
+                  }
                   onClick={() => {
                     handleRegisterSystem()
                   }}
@@ -711,7 +725,12 @@ export function SystemList() {
             <Field>
               <InputField
                 id="name_of_client"
-                touched={false}
+                touched={isClientNameUsed}
+                error={
+                  isClientNameUsed
+                    ? intl.formatMessage(integrationMessages.nameAlreadyUsed)
+                    : undefined
+                }
                 required={true}
                 label={intl.formatMessage(integrationMessages.name)}
               >
@@ -720,7 +739,7 @@ export function SystemList() {
                   type="text"
                   value={newClientName}
                   onChange={onChangeClientName}
-                  error={false}
+                  error={isClientNameUsed}
                 />
               </InputField>
             </Field>
@@ -789,6 +808,14 @@ export function SystemList() {
                 >
                   documentation.opencrvs.org
                 </Link>
+              </PaddedAlert>
+            )}
+
+            {!isOnline && (
+              <PaddedAlert type="warning">
+                {intl.formatMessage(
+                  notificationMessages.userFormFailForOffline
+                )}
               </PaddedAlert>
             )}
           </>

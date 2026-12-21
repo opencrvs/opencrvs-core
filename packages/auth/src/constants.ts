@@ -23,3 +23,7 @@ export const REFRESH_TOKEN_AUDIENCE = ['opencrvs:auth-refresh']
 export const JWT_ISSUER = 'opencrvs:auth-service'
 export const INVALID_TOKEN_NAMESPACE = 'invalidToken'
 export const DEFAULT_TIMEOUT = 600000
+
+/** The message that login and refresh return with 423 for an inactive office. */
+export const INACTIVE_OFFICE_MESSAGE =
+  'Your assigned office has been made inactive. Please contact your administrator to be reassigned'

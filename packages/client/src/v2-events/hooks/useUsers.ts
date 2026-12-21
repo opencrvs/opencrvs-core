@@ -76,7 +76,14 @@ setQueryDefaults<
   }
 })
 
+/**
+ * Other sessions can change a user (e.g. their avatar). Users fetched longer
+ * ago than this are fetched again instead of reused.
+ */
+const USER_LIST_STALE_TIME_MS = 3 * 60 * 1000
+
 setQueryDefaults(trpcOptionsProxy.user.list, {
+  staleTime: USER_LIST_STALE_TIME_MS,
   queryFn: async (...params) => {
     const {
       queryKey: [procedurePath, input]
@@ -88,9 +95,9 @@ setQueryDefaults(trpcOptionsProxy.user.list, {
       queryClient
         .getQueriesData<inferOutput<typeof trpcOptionsProxy.user.list>>({
           queryKey: trpcOptionsProxy.user.list.queryKey(),
-          // An invalidated query holds out-of-date users (e.g. after an
-          // avatar change), so they are fetched again instead of reused
-          predicate: (query) => !query.state.isInvalidated
+          // A stale or invalidated query can hold out-of-date users (e.g.
+          // after an avatar change), so they are fetched again instead of reused
+          predicate: (query) => !query.isStaleByTime(USER_LIST_STALE_TIME_MS)
         })
         .flatMap(([, data]) => data ?? [])
         .map((user) => [user.id as string, user])

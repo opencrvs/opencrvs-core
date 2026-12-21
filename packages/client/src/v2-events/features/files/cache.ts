@@ -17,7 +17,8 @@ import {
   EventDocument,
   isFileFieldValue,
   isFileFieldWithOptionValue,
-  getAcceptedActions
+  getAcceptedActions,
+  parseDocumentPath
 } from '@opencrvs/commons/client'
 import { precacheFiles, removeCached } from '@client/v2-events/cache'
 
@@ -36,7 +37,12 @@ export function getFilepathsFromActionDocument(
       .map((key) => metadata[key])
       .filter((value): value is DocumentPath => !!value)
 
-    const actionFilePaths = [...declarationValues, ...annotationValues].flatMap(
+    /*
+     * The annotation files, for example the informant's signature, and the action signatures
+     * come before the declaration documents. They are small, and the record shows them while
+     * the documents download.
+     */
+    const actionFilePaths = [...annotationValues, ...declarationValues].flatMap(
       (value): DocumentPath[] => {
         // Handle single file field & signatures
         if (isFileFieldValue(value)) {
@@ -52,7 +58,7 @@ export function getFilepathsFromActionDocument(
       }
     )
 
-    return [...actionFilePaths, ...metadataSignatureFilepaths]
+    return [...metadataSignatureFilepaths, ...actionFilePaths]
   })
 
   return _.uniq(filepaths)
@@ -64,9 +70,18 @@ export function getEventFilepaths(event: EventDocument): DocumentPath[] {
 }
 
 export async function cacheFilesFromEventDocument(event: EventDocument) {
-  return precacheFiles(getEventFilepaths(event), { eventId: event.id })
+  return precacheFiles(
+    getEventFilepaths(event),
+    { eventId: event.id },
+    { inBackground: true }
+  )
 }
 
+/** Keeps the files of users, for example their signatures. Other records use them too. */
 export async function removeCachedFiles(event: EventDocument) {
-  return Promise.all(getEventFilepaths(event).map(removeCached))
+  return Promise.all(
+    getEventFilepaths(event)
+      .filter((path) => parseDocumentPath(path)?.kind !== 'user')
+      .map(removeCached)
+  )
 }

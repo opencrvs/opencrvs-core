@@ -154,9 +154,9 @@ export const advancedSearchBirth = [
           searchFields: ['father.firstname', 'father.surname', 'father.name']
         },
         label: {
-          defaultMessage: "Father's name",
-          description: 'This is the label for the field',
-          id: 'event.birth.action.declare.form.section.father.field.name.label'
+          defaultMessage: '',
+          description: 'Label of the father name search input',
+          id: 'birth.search.field.father.name'
         }
       }
     ]

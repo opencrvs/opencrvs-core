@@ -49,16 +49,22 @@ jobs:
       - name: Build toolkit
         run: pnpm build:all
         working-directory: packages/toolkit
+      - name: Build MOSIP client
+        run: pnpm build
+        working-directory: packages/mosip
       - name: Checkout the correct opencrvs-farajaland branch
         run: |
           git clone -b ${{ env.FARAJALAND_BRANCH }} https://github.com/opencrvs/opencrvs-farajaland.git
       - name: Install opencrvs-farajaland dependencies
         working-directory: opencrvs-farajaland
         run: yarn install
-      - name: Link toolkit
+      - name: Link toolkit and MOSIP client
         run: |
           cd packages/toolkit && yarn link
-          cd ../../opencrvs-farajaland && yarn link @opencrvs/toolkit
+          cd ../mosip && yarn link
+          cd ../../opencrvs-farajaland
+          yarn link @opencrvs/toolkit
+          yarn link @opencrvs/mosip
       - name: Run upgrade script on farajaland
         env:
           # Test the template of this pull request. Without it, the upgrade
@@ -69,8 +75,8 @@ jobs:
           ./node_modules/@opencrvs/toolkit/dist/cli.js upgrade
           # remove unused files
           rm -rf src/api/notification/testData.ts
-          # The upgrade points @opencrvs/toolkit at the version of the linked
-          # build, which is not published to npm
+          # The upgrade points @opencrvs/toolkit and @opencrvs/mosip at the
+          # version of the linked builds, which is not published to npm
           git checkout package.json
           yarn --force
       - name: Check the sample e2e suite was added

@@ -49,7 +49,7 @@ postgres:
 
 platform:
   imagePullSecrets:
-    # Default value for credentials created while yarn environment:init
+    # Default value for credentials created while pnpm environment:init
     - name: registry-credentials
 
 auth:
@@ -60,6 +60,14 @@ events:
   env:
     TWO_FA_ENABLED: {{two_fa_enabled}}
 
+{{#if integrations.length}}
+integrations:
+{{#each integrations}}
+  - name: {{name}}
+    secretName: {{secretName}}
+{{/each}}
+
+{{/if}}
 countryconfig:
   secrets:
     smtp-config:

@@ -158,6 +158,15 @@ Core no longer sends a token with its requests to country config. It signs each 
 
 [#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
 
+#### Backup and restore jobs check the SSH host key of the backup server
+
+The backup and restore jobs of the `dependencies` chart used to accept any SSH host key. They now connect only to a backup server that presents a host key from the secret `backup-server-known-hosts`, in the key `known_hosts`. Set another name with `backup.backup_known_hosts_secret` and `restore.backup_known_hosts_secret`, or per datastore with `known_hosts_secret` in `postgres.backup`, `postgres.restore`, `rustfs.backup` and `rustfs.restore`.
+
+The secret must exist before the upgrade: a Postgres or RustFS pod with differential backup or restore does not start without it, and the dump jobs fail.
+
+- **Environments deployed with the GitHub workflows of the infrastructure repository:** upgrade the infrastructure repository first. `Deploy Dependencies` then creates the secret from `BACKUP_HOST` and `RESTORE_HOST`, and never changes it. When a backup server later presents another host key, the workflow fails and says how to continue.
+- **Other environments:** create the secret yourself, see [Backup Server Known Hosts](charts/dependencies/README.md#c-backup-server-known-hosts-backup-server-known-hosts).
+
 ### Breaking changes
 
 #### Core's requests to country config are signed, and the service token is removed
@@ -170,6 +179,14 @@ See [Upgrade guidance](#core-signs-its-requests-to-country-config-migrate-your-c
 - Core also signs the batches of records that it sends to `POST /reindex` on country config, and sends no token with them. `opencrvs upgrade` sets `auth: 'core'` on the `/reindex` route.
 
 [#14240](https://github.com/opencrvs/opencrvs-core/issues/14240)
+
+#### Only users can make integrations
+
+`POST /integrations` (`integrations.create`) now rejects a system client with `403 FORBIDDEN`, even when the client has the `integration.create` scope. Before, a system client with this scope could make a new client with scopes that it does not have itself. A National System Admin makes integrations on the Integrations page, as before. The other integration endpoints do not change.
+
+`opencrvs upgrade` adds a TODO comment above each call to `integrations.create.mutate()` in country config. Declare the integration in `INTEGRATIONS` instead, or give its scopes to the "Country config" integration and call core with `getCoreApiToken()`.
+
+[#14241](https://github.com/opencrvs/opencrvs-core/issues/14241)
 
 #### The Elasticsearch reindex runs as a job in the events image
 
@@ -261,6 +278,8 @@ Core 2.2 reads event configurations only in the versioned shape, so a country co
 
 **Records carry `configVersionId`.** Event documents and search results have the id of the version the record was created under. `event.create` takes an optional `configVersionId`: without it, the record is created under the version in effect. A given `configVersionId` must be a configured version already in effect, or the call fails with HTTP 400.
 
+An `EventDocument` that the code of a country config writes out, for example in its tests, must have `configVersionId`. `opencrvs upgrade` adds `configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID` to each object literal that is declared as an `EventDocument` and has none.
+
 The record overview does not show the version. To show it, add a custom field to `summary.fields` with the value `{event.configVersionLabel}` (the label of the version) or `{event.configVersionId}` (its id).
 
 **The client shows each record with its own version.** Record pages, actions, validation, workqueue rows and the duplicate comparison use the version that the record was created under. When a new version takes effect at midnight, the client uses it for new records. A form that is already open does not change.
@@ -288,7 +307,7 @@ The client did not read `FEATURES.V2_EVENTS`, and the `?V2_EVENTS` query paramet
 +  status: { type: 'exact', term: EventStatus.enum.NOTIFIED },
 ```
 
-Unlike the flag, an archived notification no longer matches, since its status is `ARCHIVED`. Remove the `flags.builtin.incomplete.label` translation, and reindex after upgrading. The `NOTIFIED` status now reads "Notified" in workqueues and search too, not "In progress".
+Unlike the flag, an archived notification no longer matches, since its status is `ARCHIVED`. `opencrvs upgrade` also removes the `flags.builtin.incomplete.label` translation from `src/translations/client.csv`. Reindex after upgrading. The `NOTIFIED` status now reads "Notified" in workqueues and search too, not "In progress".
 
 #### `NOTIFY` action supports `notificationForm` and `review` configuration
 
@@ -297,9 +316,11 @@ Unlike the flag, an archived notification no longer matches, since its status is
 - **`actions[NOTIFY].notificationForm`** is the notify form. Every field in it must also exist in the `DECLARE` declaration form with the same type, and its values pre-fill the declaration. A `NOTIFY` is rejected when a required `notificationForm` field is missing or invalid, or when its `declaration` contains a field that is not in the notification form.
 - **`actions[NOTIFY].review`** holds the notify review page fields. Notify-only data, such as a notifier's signature, is configured as `NOTIFY` `review` or `form` fields and stored in the `NOTIFY` action annotation. Required `review` and dialog `form` fields are enforced on `NOTIFY`. When the record is later declared, `review` fields that also exist on the `DECLARE` review page are pre-filled with the values captured at notify.
 
-`NOTIFY` is optional: an event without a `NOTIFY` action cannot be notified. A `NOTIFY` action must configure both `notificationForm` and `review`, and nothing is generated from the `DECLARE` action. The notification form is validated like any form, so a plain copy of the declaration form would reject incomplete records. To keep `NOTIFY` accepting them, use `toNotificationForm(<declaration form>)` and `toNotificationReview(<DECLARE review>)`, which copy the `DECLARE` form and review with every field optional and without validations. A role holding `record.notify` for an event type needs a `NOTIFY` action on that event.
+`NOTIFY` is optional: an event without a `NOTIFY` action cannot be notified. A `NOTIFY` action must configure both `notificationForm` and `review`, and nothing is generated from the `DECLARE` action. The notification form is validated like any form, so a plain copy of the declaration form would reject incomplete records. To keep `NOTIFY` accepting them, use `toNotificationForm(<declaration form>)` and `toNotificationReview(<DECLARE review>)`. They copy the `DECLARE` form and review with every field and every name part optional. They keep the field validations, so a value that is given must be valid. Core does not validate empty fields. They remove the validations of field groups and addresses, because these can reject an incomplete value. Core runs the validations of a field group also when the group is empty. An address always has a country and an address type, so it is never empty, and address validations such as `isValidAdministrativeLeafLevel()` require a complete address. A role holding `record.notify` for an event type needs a `NOTIFY` action on that event.
 
 `opencrvs upgrade` does it for you: the `add-notify-config` codemod adds `notificationForm: toNotificationForm(...)` and `review: toNotificationReview(...)`, copied from the `DECLARE` action, to every `NOTIFY` action under `src/` that lacks them, then lists every event without a `NOTIFY` action and every config it could not rewrite — a `DECLARE` form or review written inline, a `NOTIFY` action not written inline — for you to change by hand.
+
+When a role holds `record.notify` for an event that has no `NOTIFY` action, the codemod adds one after the `DECLARE` action. Its `notificationForm` and `review` are empty, so the country config compiles, but a notifier sees no fields until you define them. A TODO comment above each one tells you to define a notification form of your own, or to use `toNotificationForm(...)` and `toNotificationReview(...)`.
 
 #### Notifiers get their own notify flow
 
@@ -341,6 +362,14 @@ export default defineRoles(roles, eventConfigs)
 ```
 
 The data seeder checks the same rules, and reports each role that breaks them.
+
+`opencrvs upgrade` does not change the scopes, because which scope a role keeps is your decision. The `add-notify-config` codemod adds a TODO comment above each scope that breaks one of these rules: a `record.notify` for an event that the role also declares, and a `record.edit` that can match `DECLARED` records of an event that the role notifies.
+
+#### Action `icon` must be a name from the icon list
+
+The `icon` of an action is now checked against the list of available icons, both by TypeScript and when core loads the event configuration. Before, any string was accepted, and an unknown name showed the default pencil icon. Now an unknown name stops the configuration from loading. `opencrvs upgrade` removes each unknown action icon and lists it, so the action shows the default icon as before. To set an icon, pick a name from `AvailableIcons` in [packages/commons/src/icons.ts](packages/commons/src/icons.ts).
+
+[#14781](https://github.com/opencrvs/opencrvs-core/issues/14781)
 
 #### `event.hasAction` counts only accepted actions
 
@@ -477,6 +506,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - The client logs the user out after they change their password in Settings. The login page then shows the message "Your password changed. Log in with your new password." Country configurations can translate it with the new `login.passwordChanged` row in `login.csv`. The client does not use `system.user.settings.passwordUpdated` any more, so country configurations can delete it from `client.csv`.
 - Review auth_mode secret management for OpenCRVS helm chart [#14234](https://github.com/opencrvs/opencrvs-core/issues/14234)
 - The `opencrvs-addon` chart has a `tolerations` value. With it, an add-on can run on a node that has a taint, for example a node that is kept for one app.
+- The `opencrvs-services` chart has `node_selector` and `tolerations` values [#14736](https://github.com/opencrvs/opencrvs-core/pull/14736)
 - Roles no longer need a `label`. Nothing read it: the client names roles with the `event.history.role` message in `client.csv`, keyed by role id. The data seeder no longer rejects a role without a `label`, and ignores one that is still there. Country configurations can delete `label` from each role in `src/api/roles/roles.ts`, and the `userRole.*` rows it pointed to in `countryconfig.csv`. A role id that `event.history.role` does not list is shown as "Unknown". [#13981](https://github.com/opencrvs/opencrvs-core/issues/13981)
 - Refresh workqueues faster after an action on a record: only the searches the action can change are fetched again, instead of every search cached in the session [#14013](https://github.com/opencrvs/opencrvs-core/pull/14013)
 - Open the form page directly when changing a value on the declaration review page, without a confirmation dialog [#13975](https://github.com/opencrvs/opencrvs-core/issues/13975)
@@ -490,18 +520,47 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 
 ### Bug fixes
 
+- The init container of Kibana now creates the users `kibana_system`, `beats_system` and `apm_system` on an Elasticsearch cluster that ECK manages. [#14585](https://github.com/opencrvs/opencrvs-core/pull/14585)
 - The loading screens of the client now show the country logo from `COUNTRY_LOGO` in the application config. Before, they always showed the OpenCRVS logo. The client gets the logo from the `/content/country-logo` endpoint of the country config. [#14180](https://github.com/opencrvs/opencrvs-core/issues/14180)
 - Keep a 24px gutter beside a `Content` card at every width, so the workqueue and other card pages no longer sit flush against the side navigation and the browser window on screens narrower than the card's maximum [#13391](https://github.com/opencrvs/opencrvs-core/issues/13391)
 - Show images from the declaration and from the print form on the certificate preview. Files from `FILE` and `FILE_WITH_OPTIONS` fields reached the certificate as relative paths, so the browser did not find them in its cache and showed a broken image [#14187](https://github.com/opencrvs/opencrvs-core/issues/14187)
 - Store the signature that an administrator attaches when they create a user. Before, the client did not upload the file, and the user was saved with a path to a file that did not exist. Other sessions showed a broken image on the "Edit details" page of the user and on certificates. Now the user editor chooses the id of the new user, uploads the signature to `users/<id>/`, and sends the id to `user.create`. `user.create` accepts an optional `id`, and rejects the request if the signature file does not exist yet. Users that were created with a signature before this fix have no stored file, so an administrator must add their signature again. To find these users: `SELECT id FROM app.users WHERE signature_path LIKE 'users/tmp-%';` [#14350](https://github.com/opencrvs/opencrvs-core/issues/14350)
 - Declaring and registering in one step now applies the register action's conditionals that read the record's history (`$event`), for example a rule that a declaration must be on display for 10 days before it can be registered. Before, such rules were ignored there and Register stayed enabled, although the same record declared first could not be registered. [#13953](https://github.com/opencrvs/opencrvs-core/issues/13953)
+- Access tokens now last 10 minutes, the default of the auth service. The services chart and `docker-compose.yml` set `CONFIG_TOKEN_EXPIRY_SECONDS` to one week, so the client did not refresh the token, and a deactivated user could keep working in an open session. A country can still set its own value in `auth.env`. When the client starts offline with an expired access token, it keeps the session and refreshes the token when it is online again. [#14647](https://github.com/opencrvs/opencrvs-core/issues/14647)
+- When a user requests a new password reset or username reminder link, all of their older recovery links stop working. Before, every link worked until it was used or expired. A recovery must now finish within `CONFIG_RECOVERY_LINK_EXPIRY_SECONDS` (default 1 hour) of when the link was sent. Links that were sent before the upgrade stop working, so users must request a new link. [#14670](https://github.com/opencrvs/opencrvs-core/issues/14670)
+- `npx @opencrvs/toolkit upgrade` now also sets `@opencrvs/mosip` to the toolkit version, and adds `eventId` to each MOSIP `register()` payload that has none. mosip-api has required `eventId` since v2.1.0 (see "Registration confirmation no longer uses OAuth token exchange" under 2.1.0), and the client of the new version types it as required.
+- `npx @opencrvs/toolkit upgrade` now lists the changes to make by hand again when it finishes, so you do not have to find them between the lines of progress.
+- `npx @opencrvs/toolkit upgrade` now formats the TypeScript and JavaScript files that it changes or adds, with the Prettier and the Prettier config of your country config. It leaves the other files alone. Do not run Prettier on all of `src/`: it breaks the Handlebars email templates.
+- `npx @opencrvs/toolkit upgrade` now also sets `version` in your `package.json` to the toolkit version it runs from, so it matches `@opencrvs/toolkit` [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- The edit flow now prefills only review fields from earlier actions, not the values of their dialog fields. Before, when a user used "Declare with edits" on a notified record and left "Additional comments" empty, the declare action stored the comment of the notify action, and the record audit showed it on both actions. [#13675](https://github.com/opencrvs/opencrvs-core/issues/13675)
+- The certificate of a record that a system user accepted, for example a birth registration that MOSIP confirmed, now shows the signature of the registrar. Before, `($action 'REGISTER')` gave the system user, which has no signature. Now an Accepted action takes the user, location and signature from its Requested action. [#14729](https://github.com/opencrvs/opencrvs-core/issues/14729)
+- The restore of `dump` backups of PostgreSQL now restores the roles of a database, and `postgres-on-deploy` lets the restored roles log in. [#14757](https://github.com/opencrvs/opencrvs-core/pull/14757)
 
 ### Security
 
 - Fixes two security vulnerabilities. Details will be published in security advisories.
+- The `dump` backups of PostgreSQL and RustFS derive the encryption key with 600000 PBKDF2 iterations. Before, they used 10000, the default of OpenSSL. A restore must use the same number as the backup. To restore a backup from before this change, set `BACKUP_ENCRYPTED_ITER` to `10000` in `restore.env` of the dependencies chart. [#14757](https://github.com/opencrvs/opencrvs-core/pull/14757)
 - Fixes a security vulnerability. Details will be published in a security advisory.
 - Removed the unused `POST /upload` endpoint from the documents service, together with the `file-type` library it used. That library had a denial-of-service vulnerability, where a crafted file could stop the service from responding ([CVE-2026-31808](https://nvd.nist.gov/vuln/detail/CVE-2026-31808), Medium). The endpoint has had no consumer since the user-mgnt service was removed, and file uploads go through `POST /files`, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload` directly is affected, and it should send the file to `POST /files` instead. [#14326](https://github.com/opencrvs/opencrvs-core/pull/14326)
 - Removed the unused `POST /upload-vs-export` endpoint from the documents service. It accepted requests without authentication and stored the request body as a CSV file in the documents bucket. Its only caller was the nightly VS export job of the `scheduler` service, which was removed in 2.0.0, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload-vs-export` directly is affected. [#14549](https://github.com/opencrvs/opencrvs-core/pull/14549)
+- `rsync` is replaced with `rclone` for the RustFS `differential` backup. [#14722](https://github.com/opencrvs/opencrvs-core/pull/14722)
+
+## 2.1.5
+
+### Bug fixes
+
+- The "Kubernetes Pods" view of the Kibana Infrastructure inventory shows the pods again. Dropped the `kubernetes.pod.uid` field from Filebeat and metricbeat `drop_fields` list, which this view needs. [#14620](https://github.com/opencrvs/opencrvs-core/pull/14620)
+- `npx @opencrvs/toolkit upgrade` now sets `version` and `@opencrvs/toolkit` in your `package.json` to the toolkit version it runs from, points scripts at `assets/` instead of `infrastructure/`, and removes scripts whose file no longer exists, such as `snapshot`, `port-forward` and `environment:init` [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- Without `--docker-swarm`, `npx @opencrvs/toolkit upgrade` now deletes what is left in `infrastructure/` once you confirm, as it said it would. Pass `--remove-infrastructure` to delete without asking. Files git does not track are never deleted [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- Tilt now forwards the ports of PostgreSQL (5432), Elasticsearch (9200), Redis (6379) and MinIO (3535 and 3536) to `localhost` while it runs, so a database client can connect without `kubectl port-forward`. Run `npx @opencrvs/toolkit upgrade` to get the new `tilt/common.tilt` in an existing country configuration. [#14687](https://github.com/opencrvs/opencrvs-core/pull/14687)
+- A record that was declared on time no longer becomes a late registration when a registrar validates, registers or corrects it after the deadline. Date rules could only compare with today. Now they can also compare with the date of an action on the record, for example `field('child.dob').isAfter().days(365).beforeAction(event.firstAction(ActionType.NOTIFY, ActionType.DECLARE))`. Use `event.firstAction(...)` or `event.lastAction(...)` with one or more action types, and `.beforeAction(...)` or `.afterAction(...)` after `isAfter().days(n)` or `isBefore().days(n)`. Only accepted actions count. Until a matching action exists, the rule compares with today. To get this behaviour, replace `.inPast()` with `.beforeAction(...)` in your late registration rules. [#14329](https://github.com/opencrvs/opencrvs-core/issues/14329)
+
+### Improvements
+
+- Add an alert when a server needs a restart
+- A time field, such as time of birth or time of death, no longer fills in a time when the user leaves it empty. Before, leaving the empty hour box set it to `01` (or `00` in 24-hour format), and the form saved `01:00` or `00:00` with no error. Now the empty box stays empty, and a required time field shows the "Required" error. [#14690](https://github.com/opencrvs/opencrvs-core/issues/14690)
 
 ## 2.1.4
 

@@ -13,7 +13,8 @@ import { describe, expect, it } from 'vitest'
 import {
   addClientToConstants,
   addClientToEnvironment,
-  addCountryConfigIntegration
+  addCountryConfigIntegration,
+  findRouteTasks
 } from './add-country-config-client'
 
 function run<T>(source: string, change: (sourceFile: SourceFile) => T) {
@@ -148,7 +149,7 @@ const INTEGRATIONS: IntegrationConfig[] = []
 
     expect(result).toEqual({ status: 'added' })
     expect(text)
-      .toBe(`import { EVENTS_URL, COUNTRY_CONFIG_CLIENT_ID, COUNTRY_CONFIG_CLIENT_SECRET } from '@countryconfig/constants'
+      .toBe(`import { EVENTS_URL, COUNTRY_CONFIG_CLIENT_ID } from '@countryconfig/constants'
 
 const INTEGRATIONS: IntegrationConfig[] = [
   // The client of country config for its calls to core. Core signs its
@@ -156,8 +157,7 @@ const INTEGRATIONS: IntegrationConfig[] = [
   {
     name: 'Country config',
     scopes: [{ type: 'organisation.read-locations' }],
-    clientId: COUNTRY_CONFIG_CLIENT_ID,
-    clientSecret: COUNTRY_CONFIG_CLIENT_SECRET
+    clientId: COUNTRY_CONFIG_CLIENT_ID
   }
 ]
 `)
@@ -183,13 +183,13 @@ const INTEGRATIONS: IntegrationConfig[] = [
   },
   // The client of country config`)
     expect(text).toContain(
-      `import { COUNTRY_CONFIG_CLIENT_ID, COUNTRY_CONFIG_CLIENT_SECRET } from '@countryconfig/constants'`
+      `import { COUNTRY_CONFIG_CLIENT_ID } from '@countryconfig/constants'`
     )
   })
 
   it('finds the integration when its name has double quotes', () => {
     const source = `const INTEGRATIONS: IntegrationConfig[] = [
-  { name: "Country config", scopes: [], clientId: ID, clientSecret: SECRET }
+  { name: "Country config", scopes: [], clientId: ID }
 ]
 `
 
@@ -203,5 +203,23 @@ const INTEGRATIONS: IntegrationConfig[] = [
     expect(run(`export {}\n`, addCountryConfigIntegration).result).toEqual({
       status: 'none'
     })
+  })
+})
+
+describe('findRouteTasks', () => {
+  it('asks for the integrations route and the removal of system/ready', () => {
+    const tasks = findRouteTasks(
+      `server.route({ path: '/trigger/system/ready' })`
+    )
+
+    expect(tasks).toHaveLength(2)
+    expect(tasks[0]).toContain('GET /config/integrations')
+    expect(tasks[1]).toContain('Remove the /trigger/system/ready route')
+  })
+
+  it('asks for nothing when the routes are as in the template', () => {
+    expect(
+      findRouteTasks(`server.route({ path: '/config/integrations' })`)
+    ).toEqual([])
   })
 })

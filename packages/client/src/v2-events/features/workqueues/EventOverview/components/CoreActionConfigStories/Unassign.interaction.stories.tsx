@@ -52,7 +52,7 @@ const configuration = {
         defaultMessage: 'Put back',
         description: 'Country-configured label for the unassign action'
       },
-      icon: 'SignOut',
+      icon: 'SignOut' as const,
       conditionals: [
         {
           type: ConditionalType.SHOW,
