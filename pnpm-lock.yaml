@@ -226,9 +226,9 @@ importers:
       '@opencrvs/components':
         specifier: workspace:*
         version: link:../components
-      '@opencrvs/gateway':
+      '@opencrvs/events':
         specifier: workspace:*
-        version: link:../gateway
+        version: link:../events
       '@reduxjs/toolkit':
         specifier: ^1.8.3
         version: 1.9.7(react-redux@7.2.9(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react@18.3.1)

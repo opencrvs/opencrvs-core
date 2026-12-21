@@ -254,12 +254,12 @@ async function presignOwnerFiles(
   owner: FileOwner
 ): Promise<Record<string, string>> {
   if ('eventId' in owner) {
-    return await trpcClient.event.files.presign.query({
+    return trpcClient.event.files.presign.query({
       eventId: owner.eventId
     })
   }
 
-  return await trpcClient.user.files.presign.query({ userIds: [owner.userId] })
+  return trpcClient.user.files.presign.query({ userIds: [owner.userId] })
 }
 
 /**
