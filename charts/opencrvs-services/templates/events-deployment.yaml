@@ -22,6 +22,8 @@ spec:
     spec:
       {{- include "opencrvs.imagePullSecrets" (dict "root" . "service" .Values.events) | nindent 6 }}
       {{- include "pod-service-account-values-helper" (dict "service_name" "events" "Values" .Values) | nindent 6 }}
+      {{- include "node-affinity-helper" (dict "service_name" "events" "Values" .Values) | nindent 6 }}
+      {{- include "tolerations-helper" (dict "service_name" "events" "Values" .Values) | nindent 6 }}
       containers:
         - name: events
           image: {{ include "opencrvs.image" (dict "root" . "service" .Values.events) }}

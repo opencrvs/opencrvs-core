@@ -8,7 +8,11 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { JWT_ISSUER, WEB_USER_JWT_AUDIENCES } from '@auth/constants'
+import {
+  INACTIVE_OFFICE_MESSAGE,
+  JWT_ISSUER,
+  WEB_USER_JWT_AUDIENCES
+} from '@auth/constants'
 import {
   IAuthentication,
   authenticate,
@@ -60,9 +64,7 @@ export default async function authenticateHandler(
     await assertOfficeIsActive(result.primaryOfficeId)
   } catch (err) {
     if (err instanceof InactiveOfficeError) {
-      throw locked(
-        'Your assigned office has been made inactive. Please contact your administrator to be reassigned'
-      )
+      throw locked(INACTIVE_OFFICE_MESSAGE)
     }
     throw err
   }

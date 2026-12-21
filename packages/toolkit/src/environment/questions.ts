@@ -207,6 +207,17 @@ export const e2eQuestions = [
     format: (value: string) => toGithubRepositorySlug(value) ?? value,
     initial: process.env.COUNTRYCONFIG_REPOSITORY,
     scope: 'REPOSITORY' as const
+  },
+  {
+    name: 'countryconfigReadToken',
+    type: 'text' as const,
+    message:
+      'What token should the e2e workflow use to check out the country configuration repository? Enter a fine-grained token with read-only "Contents" access to that repository only (not your GH_TOKEN).',
+    validate: notEmpty,
+    initial: process.env.COUNTRYCONFIG_READ_TOKEN,
+    valueType: 'SECRET' as const,
+    valueLabel: 'COUNTRYCONFIG_READ_TOKEN',
+    scope: 'REPOSITORY' as const
   }
 ]
 

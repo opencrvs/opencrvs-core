@@ -9,10 +9,13 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
+import { http, HttpResponse } from 'msw'
+import { onlineManager } from '@tanstack/react-query'
 import { TestUserRole } from '@opencrvs/commons/client'
 import { AppRouter } from '@client/v2-events/trpc'
+import { setNavigatorOnline } from '@client/tests/storybook-utils'
 import { routesConfig } from '@client/v2-events/routes'
 import { SYSTEM_LIST } from '@client/navigation/routes'
 import { SystemList } from './Systems'
@@ -57,6 +60,21 @@ async function openMenu(canvasElement: HTMLElement, integrationId: string) {
     throw new Error(`Menu not found for integration ${integrationId}`)
   }
   return within(menu)
+}
+
+/** Opens the create client dialog and returns the client name input. */
+async function openCreateClientDialog(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement)
+  await canvas.findByText(userManaged.name)
+  await userEvent.click(canvas.getByRole('button', { name: 'Create client' }))
+
+  return waitFor(() => {
+    const input = canvasElement.querySelector<HTMLInputElement>('#client_name')
+    if (!input) {
+      throw new Error('Client name input not found')
+    }
+    return input
+  })
 }
 
 const meta: Meta<typeof SystemList> = {
@@ -126,6 +144,91 @@ export const ConfigManagedIntegrationHasReadOnlyMenu: Story = {
         await expect(menu.queryByText('Refresh secret')).toBeNull()
         await expect(menu.queryByText('Deactivate')).toBeNull()
         await expect(menu.queryByText('Delete')).toBeNull()
+      }
+    )
+  }
+}
+
+export const ClientNameAlreadyUsed: Story = {
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const nameInput = await openCreateClientDialog(canvasElement)
+
+    await step('A name that another client has shows an error', async () => {
+      await userEvent.type(nameInput, 'health facility system')
+      await expect(
+        await canvas.findByText('Client name already being used')
+      ).toBeVisible()
+      await expect(
+        canvas.getByRole('button', { name: 'Create' })
+      ).toBeDisabled()
+    })
+
+    await step('A new name shows no error', async () => {
+      await userEvent.clear(nameInput)
+      await userEvent.type(nameInput, 'New system')
+      await expect(
+        canvas.queryByText('Client name already being used')
+      ).toBeNull()
+      await expect(canvas.getByRole('button', { name: 'Create' })).toBeEnabled()
+    })
+  }
+}
+
+let createRequests = 0
+
+/**
+ * A create that React Query paused while offline ran once for each click when
+ * the client was online again, so the user got more than one client.
+ */
+export const CreateClientWhileOffline: Story = {
+  beforeEach: () => {
+    createRequests = 0
+    return () => {
+      setNavigatorOnline(true)
+      onlineManager.setOnline(true)
+    }
+  },
+  parameters: {
+    msw: {
+      handlers: {
+        integrations: [
+          tRPCMsw.integrations.list.query(() => [userManaged, configManaged]),
+          http.post('/api/events/integrations.create', () => {
+            createRequests++
+            return HttpResponse.error()
+          })
+        ]
+      }
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const nameInput = await openCreateClientDialog(canvasElement)
+    await userEvent.type(nameInput, 'Offline system')
+
+    await step('Create is disabled while the browser is offline', async () => {
+      setNavigatorOnline(false)
+      await expect(
+        await canvas.findByText('Offline. Try again when reconnected')
+      ).toBeVisible()
+      await expect(
+        canvas.getByRole('button', { name: 'Create' })
+      ).toBeDisabled()
+    })
+
+    await step(
+      'A create that fails while React Query is offline is sent only once',
+      async () => {
+        setNavigatorOnline(true)
+        onlineManager.setOnline(false)
+        const createButton = canvas.getByRole('button', { name: 'Create' })
+        await waitFor(async () => expect(createButton).toBeEnabled())
+        await userEvent.click(createButton)
+        await expect(
+          await canvas.findByText('Something went wrong', {}, { timeout: 5000 })
+        ).toBeVisible()
+        await expect(createRequests).toBe(1)
       }
     )
   }

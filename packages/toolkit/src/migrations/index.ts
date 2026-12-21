@@ -11,6 +11,11 @@
 import { main as addTranslations } from './persistent/add-translations'
 import { main as updateToolkitDependency } from './persistent/update-toolkit-dependency'
 import { main as upgradeNodeVersion } from './upgrade-node-version'
+import {
+  main as formatChangedFiles,
+  snapshotSources
+} from './persistent/format-changed-files'
+import { printManualSteps, recordWarnings } from './persistent/manual-steps'
 
 /**
  * Run the upgrade process for the country config in the current working
@@ -21,10 +26,22 @@ import { main as upgradeNodeVersion } from './upgrade-node-version'
  */
 export async function runUpgrade(toolkitVersion: string) {
   const [major, minor] = toolkitVersion.split('.')
+  // Before any step, so that only the files that the upgrade changes are formatted
+  const sources = snapshotSources()
 
-  // Add the steps of the 2.2 -> 2.3 upgrade here
-  await addTranslations(`${major}.${minor}`)
-  await upgradeNodeVersion()
-  // Last, so a failed upgrade leaves the version it upgrades from in place
-  await updateToolkitDependency(toolkitVersion)
+  const recording = recordWarnings()
+  let manualSteps: string[]
+
+  try {
+    // Add the steps of the 2.2 -> 2.3 upgrade here
+    await addTranslations(`${major}.${minor}`)
+    await upgradeNodeVersion()
+    await formatChangedFiles(sources)
+    // Last, so a failed upgrade leaves the version it upgrades from in place
+    await updateToolkitDependency(toolkitVersion)
+  } finally {
+    manualSteps = recording.stop()
+  }
+
+  printManualSteps(manualSteps, `${major}.${minor}`)
 }

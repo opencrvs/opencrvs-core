@@ -690,10 +690,12 @@ const slowUnassignEvent = generateEventDocument({
   ]
 })
 let printRequestCount = 0
+let unassignRequested = false
 
-export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
+export const PrintButtonStaysDisabledWhileUnassignIsPending: Story = {
   beforeEach: () => {
     printRequestCount = 0
+    unassignRequested = false
   },
   parameters: {
     chromatic: { disableSnapshot: true },
@@ -705,6 +707,7 @@ export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
       handlers: {
         event: [
           tRPCMsw.event.actions.assignment.unassign.mutation(async () => {
+            unassignRequested = true
             await delay(20000)
             return EventDocumentOnlyLastAction.parse({
               ...slowUnassignEvent,
@@ -754,9 +757,11 @@ export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
     const canvas = within(canvasElement)
 
     await step('Print once', async () => {
-      await userEvent.click(
-        await canvas.findByRole('button', { name: 'Yes, print certificate' })
-      )
+      const printButton = await canvas.findByRole('button', {
+        name: 'Yes, print certificate'
+      })
+      await expect(printButton).toBeEnabled()
+      await userEvent.click(printButton)
       await userEvent.click(
         await canvas.findByRole('button', { name: 'Print' })
       )
@@ -768,23 +773,17 @@ export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
       )
     })
 
-    await step('Print again while unassign is still pending', async () => {
-      const printButton = await canvas.findByRole('button', {
-        name: 'Yes, print certificate'
-      })
-      await waitFor(async () => {
-        await expect(printButton).toBeEnabled()
-      })
-      await userEvent.click(printButton)
-
-      const confirmButton = canvas.queryByRole('button', { name: 'Print' })
-      if (confirmButton) {
-        await userEvent.click(confirmButton)
+    await step(
+      'Print button stays disabled while unassign is pending',
+      async () => {
+        await waitFor(async () => {
+          await expect(unassignRequested).toBe(true)
+        })
+        await expect(
+          canvas.getByRole('button', { name: 'Yes, print certificate' })
+        ).toBeDisabled()
       }
-
-      await new Promise((resolve) => setTimeout(resolve, 5000))
-      await expect(printRequestCount).toBe(1)
-    })
+    )
   }
 }
 

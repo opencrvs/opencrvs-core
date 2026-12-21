@@ -12,6 +12,7 @@ import { Locator, Page, expect } from '@playwright/test'
 import { CLIENT_URL } from './constants'
 import { isMobile } from './mobile-helpers'
 import { getEventIdFromUrl, waitForActionResponses } from './helpers'
+import { hasPersistedEventGet } from './persisted-queries'
 
 // tRPC route fragments fired when confirming a correction action. The same
 // approve endpoint backs both "approve a request" and "make a direct correction".
@@ -282,30 +283,7 @@ export async function waitForPersistedEvent(page: Page) {
     }
     const eventId = getEventIdFromUrl(page)
     const entries = await readKeyValuePairs(page)
-    const queries = entries.flatMap(
-      (entry) =>
-        (
-          entry as {
-            clientState?: {
-              queries?: { queryKey: unknown[]; state: { status: string } }[]
-            }
-          } | null
-        )?.clientState?.queries ?? []
-    )
-
-    return queries.some(({ queryKey, state }) => {
-      const [path, options] = queryKey as [
-        unknown,
-        { input?: { eventId?: string } } | undefined
-      ]
-      // Only tRPC keys start with a path array. Skip the other keys.
-      return (
-        Array.isArray(path) &&
-        path.join('.') === 'event.get' &&
-        options?.input?.eventId === eventId &&
-        state.status === 'success'
-      )
-    })
+    return hasPersistedEventGet(entries, eventId)
   }
 
   await expect.poll(isEventPersisted, { timeout: 15_000 }).toBe(true)

@@ -209,7 +209,7 @@ function securedDetail(status: CheckStatus): string {
  * serves the copy core requires *at that version*, which is the same template
  * the `add-translations` codemod adds rows from.
  */
-const TEMPLATE_VERSION = '2.1'
+const TEMPLATE_VERSION = '2.2'
 
 /** The translation bundles a country config serves, one per CSV file core owns. */
 const TRANSLATED_APPLICATIONS = ['client', 'login'] as const

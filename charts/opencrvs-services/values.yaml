@@ -271,6 +271,31 @@ service_account:
   annotations: {}
   automount_service_account_token: true
 
+# Node selector for all OpenCRVS workloads (Deployments and Jobs).
+# A node must have all the labels of the node selector to run a POD.
+# A service can set its own node selector under <service>.node_selector, for example auth.node_selector.
+# The service value replaces this value. The two are not merged.
+# The Helm hook Jobs and the restore CronJob use deployment_jobs.node_selector.
+# Example:
+# node_selector:
+#   role: app
+node_selector: {}
+
+# Tolerations for taints on nodes. Kubernetes does not start a POD on a node that has a taint
+# that the POD does not tolerate, for example a node that is kept for one app with
+# `kubectl taint nodes <node> dedicated=<value>:NoSchedule`.
+# Use it with node_selector to run the PODs on that node.
+# A service can set its own tolerations under <service>.tolerations, for example auth.tolerations.
+# The service value replaces this value. The two are not merged.
+# The Helm hook Jobs and the restore CronJob use deployment_jobs.tolerations.
+# Example:
+# tolerations:
+#   - key: dedicated
+#     operator: Equal
+#     value: app
+#     effect: NoSchedule
+tolerations: []
+
 # Deployment rollout strategy, applied to all services below unless
 # overridden per-service under <service>.strategy (e.g. auth.strategy).
 # - Recreate: terminate all existing pods before creating replacements.

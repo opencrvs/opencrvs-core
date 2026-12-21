@@ -9,6 +9,7 @@ In opencrvs-core, each release line has one branch, `release/X.Y.x`. All the pat
 1. Verify no open PRs are pending for the release.
 2. Confirm that X.Y.Z is started. The [`init-release` workflow](https://github.com/opencrvs/opencrvs-core/actions/workflows/init-release.yml) starts it when the previous release of the line is published. For the first release of a line, X.Y.0, dispatch the workflow by hand from `release/X.Y.x`, with `version: X.Y.0`. The workflow does these steps:
    - It bumps the `version` fields in the `package.json` files and adds a `## X.Y.Z` section to `CHANGELOG.md` on `release/X.Y.x`. If the section is already there, it does not add it again.
+   - It sets `vX.Y.Z` as the version of every chart in `charts/*/Chart.yaml`, as the image tags in `charts/opencrvs-services/values.yaml` and `charts/dependencies/values.yaml`, and as the `OPENCRVS_CORE_IMAGE_TAG` default in `packages/countryconfig-template/Tiltfile`, whose `OPENCRVS_CORE_REF` default becomes `release/X.Y.x`. Each file is updated and committed in a step of its own, and all the commits are pushed together.
    - It triggers the companion `init-release` in **infrastructure**. That workflow makes the same changes on `release/X.Y.x` in infrastructure, and creates the branch if it does not exist.
    - It creates `release/X.Y.x` in the **e2e** repo if that branch does not exist.
    - It creates a draft release `vX.Y.Z`.

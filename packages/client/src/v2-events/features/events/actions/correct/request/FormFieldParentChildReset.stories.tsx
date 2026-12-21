@@ -37,7 +37,6 @@ import { ROUTES } from '@client/v2-events/routes'
 import { AppRouter } from '@client/v2-events/trpc'
 import { EventOverviewLayout } from '@client/v2-events/layouts'
 import { EventOverviewIndex } from '@client/v2-events/features/workqueues/EventOverview/EventOverview'
-import { setEventData, addLocalEventConfig } from '../../../useEvents/api'
 import { router } from './router'
 import * as Request from './index'
 
@@ -223,14 +222,11 @@ const overridenEvent = {
   updatedAt: new Date(Date.now()).toISOString()
 }
 export const FormFieldParentChildReset: Story = {
-  beforeEach: () => {
-    /*
-     * Ensure record is "downloaded offline" in the user's browser
-     */
-    addLocalEventConfig(toVersionedEventConfig(overriddenEventConfig))
-    setEventData(overridenEvent.id, overridenEvent)
-  },
   parameters: {
+    offline: {
+      configs: [overriddenEventConfig],
+      events: [overridenEvent]
+    },
     reactRouter: {
       router: {
         path: '/',
@@ -261,7 +257,8 @@ export const FormFieldParentChildReset: Story = {
         event: [
           tRPCMsw.event.get.query(() => {
             return overridenEvent
-          })
+          }),
+          tRPCMsw.event.search.query(() => ({ results: [], total: 0 }))
         ],
         actions: [
           tRPCMsw.event.actions.correction.request.request.mutation(

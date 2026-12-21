@@ -26,6 +26,7 @@ import {
   removeAccessToken,
   getRefreshToken,
   storeRefreshToken,
+  ReauthenticationError,
   ensureFreshAccessToken
 } from '@client/utils/authUtils'
 import { queries } from '@client/profile/queries'
@@ -150,7 +151,15 @@ export const profileReducer: LoopReducer<
           {
             successActionCreator: (token: string) =>
               actions.checkAuthComplete(token),
-            failActionCreator: () => actions.redirectToAuthentication(true)
+            // Keep the reason of `forceReauthentication`. Without it, this
+            // redirect replaces the URL that has the reason.
+            failActionCreator: (error: unknown) =>
+              actions.redirectToAuthentication(
+                true,
+                error instanceof ReauthenticationError
+                  ? error.reason
+                  : undefined
+              )
           }
         )
       )

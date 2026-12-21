@@ -48,6 +48,7 @@ import {
 
 import { derivedVariables } from './derived-variables'
 import {
+  generateEtcdEncryptionKey,
   generateLongPassword,
   findExistingValue,
   getInfrastructureTag
@@ -1375,6 +1376,25 @@ export async function runSetupEnvironment() {
     })
   }
 
+  // Generated when it is missing. The provisioning encrypts the Secrets in etcd with this key.
+  applicationServerUpdates.push({
+    name: 'KUBE_ETCD_ENCRYPTION_KEY',
+    type: 'SECRET' as const,
+    didExist: findExistingValue(
+      'KUBE_ETCD_ENCRYPTION_KEY',
+      'SECRET',
+      'ENVIRONMENT',
+      existingValues
+    ),
+    value: findExistingOrDefine(
+      'KUBE_ETCD_ENCRYPTION_KEY',
+      'SECRET',
+      'ENVIRONMENT',
+      generateEtcdEncryptionKey()
+    ),
+    scope: 'ENVIRONMENT' as const
+  })
+
   if (configureBackup && backupHostPrivateKey && backupHostPublicKey) {
     applicationServerUpdates.push({
       name: 'BACKUP_HOST_PRIVATE_KEY',
@@ -1730,7 +1750,7 @@ export async function runSetupEnvironment() {
       : ''
 
     log(
-        kleur.yellow(separator() + '\n') +
+      kleur.yellow(separator() + '\n') +
         'Follow the steps below to complete the setup of your environment:\n' +
         kleur.yellow(separator() + '\n') +
         master_bootstrap_command +

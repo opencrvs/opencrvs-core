@@ -16,6 +16,7 @@ import {
   getCurrentEventState,
   getActionConfig,
   EventDocument,
+  EventState,
   UUID
 } from '@opencrvs/commons/client'
 import { getUserDetails } from '@client/profile/profileSelectors'
@@ -28,15 +29,20 @@ import { useEventConfigurationForRecord } from '../useEventConfiguration'
  * Logic to check whether direct register (declare + register) is possible.
  * We do this by 'looking in to the future' by applying the would-be actions to the event,
  * and checking if the register action is still allowed.
+ * Pass `editDeclaration` when an edit action happens before the declare action, as in 'Register with edits'.
+ * It is the declaration that the edit and the declare actions send, with cleared and hidden fields set to null.
  */
-export function useCanDirectlyRegister(event: EventDocument) {
+export function useCanDirectlyRegister(
+  event: EventDocument,
+  editDeclaration?: EventState
+) {
   const userDetails = useSelector(getUserDetails)
   const { eventConfiguration } = useEventConfigurationForRecord(event)
   const currentEventIndex = getCurrentEventState(event, eventConfiguration)
   const actionContext = useActionConditionalContext({
     eventIndex: currentEventIndex
   })
-  const declaration = useEventFormData((state) => state.getFormValues())
+  const formValues = useEventFormData((state) => state.getFormValues())
   const { getAnnotation } = useActionAnnotation()
   const annotation = getAnnotation()
 
@@ -44,41 +50,60 @@ export function useCanDirectlyRegister(event: EventDocument) {
     return false
   }
 
+  const futureAction = {
+    id: 'placeholder' as UUID,
+    transactionId: 'placeholder' as UUID,
+    createdByUserType: TokenUserType.enum.user,
+    createdByRole: userDetails.role,
+    declaration: editDeclaration ?? formValues,
+    annotation,
+    createdAt: new Date().toISOString(),
+    createdBy: userDetails.id,
+    originalActionId: null,
+    status: 'Accepted' as const,
+    createdBySignature: undefined,
+    createdAtLocation: userDetails.primaryOfficeId
+  }
+
+  let actions = event.actions
+
+  // 'Register with edits' sends EDIT before DECLARE. The EDIT can remove flags that block REGISTER.
+  if (editDeclaration) {
+    actions = actions.concat({ ...futureAction, type: ActionType.EDIT })
+  }
+
+  const eventBeforeDeclare = { ...event, actions }
+  const eventIndexBeforeDeclare = getCurrentEventState(
+    eventBeforeDeclare,
+    eventConfiguration
+  )
+
   const declareActionConfig = getActionConfig({
     eventConfiguration,
     actionType: ActionType.DECLARE
   })
 
-  // If 'Declare' action conditions are not met, we should not allow the direct register
+  // If 'Declare' action conditions are not met, we should not allow the direct register.
+  // Like the server, check them after the EDIT.
   if (
     !declareActionConfig ||
     !isActionAvailable(
       declareActionConfig,
-      { declaration: currentEventIndex.declaration },
-      actionContext
+      { declaration: eventIndexBeforeDeclare.declaration },
+      {
+        eventDocument: eventBeforeDeclare,
+        eventConfig: eventConfiguration,
+        user: actionContext.user
+      }
     )
   ) {
     return false
   }
 
-  const eventAfterDeclare = {
-    ...event,
-    actions: event.actions.concat({
-      type: ActionType.DECLARE,
-      id: 'placeholder' as UUID,
-      transactionId: 'placeholder' as UUID,
-      createdByUserType: TokenUserType.enum.user,
-      createdByRole: userDetails.role,
-      declaration,
-      annotation,
-      createdAt: new Date().toISOString(),
-      createdBy: userDetails.id,
-      originalActionId: null,
-      status: 'Accepted',
-      createdBySignature: undefined,
-      createdAtLocation: userDetails.primaryOfficeId
-    })
-  }
+  // The DECLARE can add flags again, for example when the edited declaration is still late.
+  actions = actions.concat({ ...futureAction, type: ActionType.DECLARE })
+
+  const eventAfterDeclare = { ...event, actions }
 
   const eventIndexAfterDeclare = getCurrentEventState(
     eventAfterDeclare,

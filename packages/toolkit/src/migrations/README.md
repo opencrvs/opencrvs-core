@@ -29,6 +29,10 @@ Related documentation: https://github.com/opencrvs/documentation/blob/master/v2.
     missing. See [Translations are already handled](#translations-are-already-handled).
   - `check-upgrade-path` stops an upgrade from a version other than the
     previous minor. `cli.ts` runs it before `runUpgrade`.
+  - `format-changed-files` formats the TypeScript and JavaScript files that
+    the upgrade changed or added, with the Prettier of the country config.
+  - `manual-steps` keeps the warnings that the steps print, and lists them
+    again at the end of the upgrade as the changes to make by hand.
   - `update-toolkit-dependency` sets the `@opencrvs/toolkit` dependency of
     the country config to the toolkit version. It runs last.
 - `utils.ts`: helpers for codemods that change TypeScript with `ts-morph`,

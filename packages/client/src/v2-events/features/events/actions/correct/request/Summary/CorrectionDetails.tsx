@@ -117,7 +117,7 @@ function getRequestActionDetails(
 function buildCorrectionDetails(
   correctionFormPages: PageConfig[],
   annotation: EventState,
-  form: EventState,
+  declaration: EventState,
   intl: IntlShape,
   submitterName: string,
   locations: Map<UUID, ClientLocation>,
@@ -127,7 +127,7 @@ function buildCorrectionDetails(
 ): CorrectionDetail[] {
   const details: CorrectionDetail[] = correctionFormPages
     .filter((page) =>
-      isPageVisible(page, { declaration: form, annotation }, conditionalContext)
+      isPageVisible(page, { declaration, annotation }, conditionalContext)
     )
     .flatMap((page) => {
       if (page.type === PageTypes.enum.VERIFICATION) {
@@ -147,13 +147,11 @@ function buildCorrectionDetails(
       }
       return page.fields
         .filter((f) =>
-          isFieldVisible(
-            f,
-            { declaration: form, annotation },
-            conditionalContext
-          )
+          isFieldVisible(f, { declaration, annotation }, conditionalContext)
         )
-        .filter((f) => !isEmptyValue(f, { ...form, ...annotation }[f.id]))
+        .filter(
+          (f) => !isEmptyValue(f, { ...declaration, ...annotation }[f.id])
+        )
         .map((field) => ({
           label: field.label,
           id: field.id,
@@ -244,14 +242,16 @@ export function CorrectionDetails({
       }).name
     : ''
 
-  const anchor = recordAnchorDate(
-    getCurrentEventState(event, eventConfiguration)
-  )
+  const eventState = getCurrentEventState(event, eventConfiguration)
+  const anchor = recordAnchorDate(eventState)
 
+  // `form` has the corrected values. The correction form (requester, reason,
+  // identity check) describes the record before the correction, so its
+  // conditionals use the declaration before the correction, as Onboarding does.
   const correctionDetails = buildCorrectionDetails(
     correctionFormPages,
     annotation,
-    form,
+    eventState.declaration,
     intl,
     submitterName,
     locations,
