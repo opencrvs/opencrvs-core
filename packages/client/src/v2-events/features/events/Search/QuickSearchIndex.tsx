@@ -73,7 +73,7 @@ function QuickSearch() {
   if (!('term' in searchParams)) {
     return null
   }
-  return <QuickSearchComponent term={searchParams.term} />
+  return <QuickSearchComponent term={searchParams.term.trim()} />
 }
 
 export const QuickSearchIndex = withSuspense(QuickSearch)
