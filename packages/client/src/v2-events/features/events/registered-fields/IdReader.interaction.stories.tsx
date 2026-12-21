@@ -14,7 +14,7 @@ import { expect, waitFor } from 'storybook/test'
 import React, { useEffect } from 'react'
 import styled from 'styled-components'
 import { http, HttpResponse } from 'msw'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { within, userEvent } from 'storybook/test'
 import { noop } from 'lodash'
 import {
@@ -297,6 +297,12 @@ export const AuthenticationFlow: Story = {
       )
     })
 
+    await step('Open the form with a backTo search param', async () => {
+      await expect(
+        await canvas.findByTestId('location-search')
+      ).toHaveTextContent('?backTo=%2Fworkqueue')
+    })
+
     await step('Click on authentication link button', async () => {
       const linkButton = await canvas.findByRole('link', {
         name: 'Authenticate online'
@@ -317,6 +323,12 @@ export const AuthenticationFlow: Story = {
       await waitFor(async () => expect(nidField).toHaveValue('0987654321'))
     })
 
+    await step('backTo search param is kept after the return', async () => {
+      await expect(canvas.getByTestId('location-search')).toHaveTextContent(
+        '?backTo=%2Fworkqueue'
+      )
+    })
+
     await step('Revocation clears NID field', async () => {
       const revokeButton = await canvas.findByRole('button', {
         name: 'Revoke'
@@ -334,6 +346,11 @@ export const AuthenticationFlow: Story = {
   },
   render: function Component(args) {
     const navigate = useNavigate()
+    const { search } = useLocation()
+
+    useEffect(() => {
+      navigate('/?backTo=%2Fworkqueue', { replace: true })
+    }, [navigate])
 
     // mock <a> clicks to simulate redirect to authentication service (e.g. E-Signet) and back
     useEffect(() => {
@@ -355,7 +372,12 @@ export const AuthenticationFlow: Story = {
       return () => document.removeEventListener('click', handler)
     }, [navigate])
 
-    return <StyledFormFieldGenerator {...args} fields={fields} id="my-form" />
+    return (
+      <>
+        <StyledFormFieldGenerator {...args} fields={fields} id="my-form" />
+        <span data-testid="location-search">{search}</span>
+      </>
+    )
   }
 }
 
