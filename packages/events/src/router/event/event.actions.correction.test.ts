@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 /*
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -19,7 +20,9 @@ import {
   encodeScope,
   EventDocument,
   EventState,
+  ActionUpdate,
   generateActionDeclarationInput,
+  getCurrentEventState,
   getUUID
 } from '@opencrvs/commons'
 import { tennisClubMembershipEvent } from '@opencrvs/commons/fixtures'
@@ -28,6 +31,7 @@ import {
   createTestClient,
   setupTestCase
 } from '@events/tests/utils'
+import { hasDeclarationChanges } from '@events/router/middleware/validate'
 
 test('REQUEST_CORRECTION prevents forbidden access if missing required scope', async () => {
   const { user, generator } = await setupTestCase()
@@ -309,6 +313,133 @@ test('REQUEST_CORRECTION prevents correcting a field which is configured as unco
   await expect(
     client.event.actions.correction.request.request(payload)
   ).rejects.matchSnapshot()
+})
+
+describe('REQUEST_CORRECTION without changes', () => {
+  const noChangesError = {
+    code: 'BAD_REQUEST',
+    message: expect.stringContaining(
+      'Correction request must change at least one field'
+    )
+  }
+
+  async function setup() {
+    const { user, generator } = await setupTestCase()
+    const client = createTestClient(user)
+
+    const event = await createEvent(client, generator, [
+      ActionType.DECLARE,
+      ActionType.REGISTER
+    ])
+
+    const { declaration } = getCurrentEventState(
+      event,
+      tennisClubMembershipEvent
+    )
+
+    return { client, generator, event, declaration }
+  }
+
+  async function expectNoCorrectionRequested(
+    client: ReturnType<typeof createTestClient>,
+    eventId: string
+  ) {
+    const eventAfterFailure = await client.event.get({ eventId })
+    expect(
+      eventAfterFailure.actions.filter(
+        (action) => action.type === ActionType.REQUEST_CORRECTION
+      )
+    ).toHaveLength(0)
+  }
+
+  test('rejects an empty declaration', async () => {
+    const { client, generator, event } = await setup()
+
+    const payload = generator.event.actions.correction.request(event.id, {
+      declaration: {}
+    })
+
+    await expect(
+      client.event.actions.correction.request.request(payload)
+    ).rejects.toMatchObject(noChangesError)
+    await expectNoCorrectionRequested(client, event.id)
+  })
+
+  test('rejects a field set to its current value', async () => {
+    const { client, generator, event, declaration } = await setup()
+
+    const payload = generator.event.actions.correction.request(event.id, {
+      declaration: { 'applicant.name': declaration['applicant.name'] }
+    })
+
+    await expect(
+      client.event.actions.correction.request.request(payload)
+    ).rejects.toMatchObject(noChangesError)
+    await expectNoCorrectionRequested(client, event.id)
+  })
+
+  test('accepts one real change alongside an unchanged field', async () => {
+    const { client, generator, event, declaration } = await setup()
+
+    const payload = generator.event.actions.correction.request(event.id, {
+      declaration: {
+        'applicant.address': declaration['applicant.address'],
+        'applicant.name': { firstname: 'Corrected', surname: 'Name' }
+      }
+    })
+
+    const result =
+      await client.event.actions.correction.request.request(payload)
+
+    expect(
+      result.actions.filter(
+        (action) =>
+          action.type === ActionType.REQUEST_CORRECTION &&
+          action.status === ActionStatus.Accepted
+      )
+    ).toHaveLength(1)
+  })
+})
+
+describe('hasDeclarationChanges', () => {
+  it.each([
+    ['empty update', {}, {}, false],
+    ['null for a field absent from the record', { a: null }, {}, false],
+    ["'' for a field absent from the record", { a: '' }, {}, false],
+    [
+      "'' for a field that is null in the record",
+      { a: '' },
+      { a: null },
+      false
+    ],
+    [
+      'empty NAME for an absent NAME',
+      { a: { firstname: '', surname: '' } },
+      {},
+      false
+    ],
+    ['same value', { a: 'x' }, { a: 'x' }, false],
+    [
+      'same nested value with nulls',
+      { a: { firstname: 'J', middlename: null } },
+      { a: { firstname: 'J' } },
+      false
+    ],
+    ['changed value', { a: 'y' }, { a: 'x' }, true],
+    ['cleared value', { a: null }, { a: 'x' }, true],
+    ['new value', { a: 'x' }, {}, true],
+    ['false is a value', { a: false }, {}, true],
+    [
+      'one change and one unchanged',
+      { a: 'x', b: 'new' },
+      { a: 'x', b: 'old' },
+      true
+    ]
+  ] as const)('%s', (_label, update, current, expected) => {
+    expect(
+      hasDeclarationChanges(update as ActionUpdate, current as EventState)
+    ).toBe(expected)
+  })
 })
 
 describe('when a correction request exists', () => {

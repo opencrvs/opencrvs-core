@@ -271,14 +271,14 @@ export function CorrectionDetails({
             key: 'firstColumn'
           },
           {
-            width: editable ? 52 : 64,
+            width: editable ? 46 : 64,
             alignment: ColumnContentAlignment.LEFT,
             key: 'secondColumn'
           },
           ...(editable
             ? [
                 {
-                  width: 12,
+                  width: 20,
                   key: 'change',
                   alignment: ColumnContentAlignment.RIGHT
                 }
