@@ -32,6 +32,7 @@ import {
   FormFieldGeneratorPropsWithoutRef
 } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { withValidatorContext } from '../../../../../.storybook/decorators'
+import { storeBackTo } from '../backToStorage'
 
 interface HTMLMediaElementWithCaptureStream extends HTMLVideoElement {
   captureStream(fps: number): MediaStream
@@ -260,6 +261,45 @@ const fields = [
   }
 ] as const satisfies FieldConfig[]
 
+function AuthenticationFlowForm({
+  initialSearch,
+  ...args
+}: FormFieldGeneratorPropsWithoutRef & { initialSearch: string }) {
+  const navigate = useNavigate()
+  const { search } = useLocation()
+
+  useEffect(() => {
+    navigate(`/${initialSearch}`, { replace: true })
+  }, [navigate, initialSearch])
+
+  // mock <a> clicks to simulate redirect to authentication service (e.g. E-Signet) and back
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement).closest('a[href]')
+      if (!target) {
+        return
+      }
+
+      const href = target.getAttribute('href')
+
+      if (href?.startsWith('https://fake-auth-service.opencrvs.org')) {
+        e.preventDefault()
+        navigate('/?nid-reverse=1234567890')
+      }
+    }
+
+    document.addEventListener('click', handler)
+    return () => document.removeEventListener('click', handler)
+  }, [navigate])
+
+  return (
+    <>
+      <StyledFormFieldGenerator {...args} fields={fields} id="my-form" />
+      <span data-testid="location-search">{search}</span>
+    </>
+  )
+}
+
 export const AuthenticationFlow: Story = {
   name: 'Authentication flow',
   parameters: {
@@ -344,41 +384,33 @@ export const AuthenticationFlow: Story = {
       await waitFor(async () => expect(nidField).toHaveValue(''))
     })
   },
-  render: function Component(args) {
-    const navigate = useNavigate()
-    const { search } = useLocation()
+  render: (args) => (
+    <AuthenticationFlowForm {...args} initialSearch="?backTo=%2Fworkqueue" />
+  )
+}
 
-    useEffect(() => {
-      navigate('/?backTo=%2Fworkqueue', { replace: true })
-    }, [navigate])
+export const AuthenticationFlowWithStaleBackTo: Story = {
+  name: 'Authentication flow without backTo ignores a stale stored backTo',
+  parameters: AuthenticationFlow.parameters,
+  beforeEach: () => {
+    storeBackTo('/workqueue/pending-registration')
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup({ document: canvasElement.ownerDocument })
 
-    // mock <a> clicks to simulate redirect to authentication service (e.g. E-Signet) and back
-    useEffect(() => {
-      const handler = (e: MouseEvent) => {
-        const target = (e.target as HTMLElement).closest('a[href]')
-        if (!target) {
-          return
-        }
+    await step('Click on authentication link button', async () => {
+      await user.click(
+        await canvas.findByRole('link', { name: 'Authenticate online' })
+      )
+    })
 
-        const href = target.getAttribute('href')
-
-        if (href?.startsWith('https://fake-auth-service.opencrvs.org')) {
-          e.preventDefault()
-          navigate('/?nid-reverse=1234567890')
-        }
-      }
-
-      document.addEventListener('click', handler)
-      return () => document.removeEventListener('click', handler)
-    }, [navigate])
-
-    return (
-      <>
-        <StyledFormFieldGenerator {...args} fields={fields} id="my-form" />
-        <span data-testid="location-search">{search}</span>
-      </>
-    )
-  }
+    await step('No backTo search param after the return', async () => {
+      await canvas.findByText('ID Authenticated', {}, { timeout: 2000 })
+      await expect(canvas.getByTestId('location-search')).toBeEmptyDOMElement()
+    })
+  },
+  render: (args) => <AuthenticationFlowForm {...args} initialSearch="" />
 }
 
 const fieldsWithHideAfterScan = fields.map((f) =>

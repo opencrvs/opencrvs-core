@@ -14,7 +14,7 @@ import {
   QueryParamReaderField,
   QueryParamReaderFieldValue
 } from '@opencrvs/commons/client'
-import { takeStoredBackTo } from './LinkButton'
+import { takeStoredBackTo } from '@client/v2-events/features/events/backToStorage'
 
 function prepareFieldValueFromPickedParams(
   params: URLSearchParams,

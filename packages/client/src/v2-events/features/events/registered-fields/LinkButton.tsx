@@ -15,6 +15,7 @@ import { useSearchParams } from 'react-router-dom'
 import { LinkButtonField } from '@opencrvs/commons/client'
 import { Button, Icon } from '@opencrvs/components'
 import { useOnlineStatus } from '@client/utils'
+import { storeBackTo } from '@client/v2-events/features/events/backToStorage'
 import { throwIfUnsupportedIcon } from './Button'
 
 export function getCleanRedirectURI() {
@@ -35,15 +36,6 @@ function setRedirectURI(url: string) {
     parsed.searchParams.set('redirect_uri', getCleanRedirectURI())
   }
   return parsed.toString()
-}
-
-const BACK_TO_STORAGE_KEY = 'link-button-back-to'
-
-/** The redirect URI has no search params, so `backTo` is kept here for the return. */
-export function takeStoredBackTo() {
-  const backTo = sessionStorage.getItem(BACK_TO_STORAGE_KEY)
-  sessionStorage.removeItem(BACK_TO_STORAGE_KEY)
-  return backTo
 }
 
 function LinkButtonInput({
@@ -70,12 +62,7 @@ function LinkButtonInput({
       id={id}
       size="large"
       type="primary"
-      onClick={() => {
-        const backTo = searchParams.get('backTo')
-        if (backTo) {
-          sessionStorage.setItem(BACK_TO_STORAGE_KEY, backTo)
-        }
-      }}
+      onClick={() => storeBackTo(searchParams.get('backTo'))}
     >
       {configuration.icon && (
         <Icon
