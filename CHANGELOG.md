@@ -6,7 +6,7 @@
 
 #### Node.js 26 is required
 
-Core now uses Node.js 26.14.0. This applies to every core image and to CI. Node.js 22 support ends on 30 April 2027. Node.js 26 is the Active LTS version and has support until 30 April 2029.
+Core now uses Node.js 26.15.1. This applies to every core image and to CI. Node.js 22 support ends on 30 April 2027. Node.js 26 is the Active LTS version and has support until 30 April 2029.
 
 To update your local development environment:
 
@@ -15,6 +15,8 @@ To update your local development environment:
 3. Run `pnpm install`.
 
 Country configs must also use Node.js 26 to upgrade to 2.3.0. The published core packages, such as `@opencrvs/mosip`, require Node.js 26. `opencrvs upgrade` moves the country config to Node.js 26. It updates `.nvmrc`, `engines.node` in `package.json` and the `node` images in `Dockerfile`. The Node.js 26 images do not include Yarn or Corepack, so the upgrade also adds a step to `Dockerfile` that installs the tool that each stage uses. Update the Node.js version in your CI workflows if they do not read `.nvmrc`.
+
+Use Node.js 26.15.1 or later. Earlier Node.js 26 versions have a critical vulnerability in `JSON.parse` ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)). `opencrvs upgrade` changes only a Node.js version with an older major version. If your country config already uses Node.js 26, check that it is 26.15.1 or later, and update `.nvmrc` and the `node` images in `Dockerfile` yourself if it is not.
 
 [#14656](https://github.com/opencrvs/opencrvs-core/issues/14656)
 
