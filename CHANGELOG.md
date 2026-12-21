@@ -167,12 +167,6 @@ The secret must exist before the upgrade: a Postgres or RustFS pod with differen
 - **Environments deployed with the GitHub workflows of the infrastructure repository:** upgrade the infrastructure repository first. `Deploy Dependencies` then creates the secret from `BACKUP_HOST` and `RESTORE_HOST`, and never changes it. When a backup server later presents another host key, the workflow fails and says how to continue.
 - **Other environments:** create the secret yourself, see [Backup Server Known Hosts](charts/dependencies/README.md#c-backup-server-known-hosts-backup-server-known-hosts).
 
-#### MOSIP: countries on the standalone mosip-api must go through 2.1.x
-
-**Upgrading from 2.1.x: nothing to do.** When `mosip-api` 2.1.x started, it moved its SQLite `transactions` table to the current schema.
-
-**Upgrading from the standalone mosip-api: you cannot skip straight to 2.2.0.** First upgrade to 2.1.x and start `mosip-api` one time. On that start, it moves the stored transactions from the legacy `token` column to the `event_id` column. 2.2.0 does not have this migration. If the table still has the legacy schema, `mosip-api` starts, but each registration that it sends to MOSIP fails with a `500` error.
-
 ### Breaking changes
 
 #### Core's requests to country config are signed, and the service token is removed
