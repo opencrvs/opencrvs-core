@@ -10,7 +10,7 @@
  */
 
 import { INITIAL_EVENT_CONFIG_VERSION_ID } from '../EventConfig'
-import { deepDropNulls, getCurrentEventState } from '.'
+import { deepDropNulls, getCurrentEventState, isDeeplyEmpty } from '.'
 import { tennisClubMembershipEvent } from '../../fixtures'
 import { getUUID, UUID } from '../../uuid'
 import { DocumentPath } from '../../documents'
@@ -1929,5 +1929,26 @@ describe('current state is the data of the act behind the status, plus later edi
       'applicant.name': correctedName,
       'applicant.email': 'registered@example.com'
     })
+  })
+})
+
+describe('isDeeplyEmpty', () => {
+  it.each([
+    ['undefined', undefined, true],
+    ['null', null, true],
+    ['empty string', '', true],
+    ['empty array', [], true],
+    ['empty object', {}, true],
+    ['array of empties', ['', null, undefined], true],
+    ['nested empty object', { a: '', b: { c: null } }, true],
+    ['NAME-shaped empty value', { firstname: '', surname: '' }, true],
+    ['non-empty string', 'Jane', false],
+    ['number zero', 0, false],
+    ['boolean false', false, false],
+    ['array with value', [0], false],
+    ['object with value', { a: 'x' }, false],
+    ['NAME-shaped value', { firstname: 'Jane', surname: 'Doe' }, false]
+  ] as const)('returns %s for %s', (_label, value, expected) => {
+    expect(isDeeplyEmpty(value)).toBe(expected)
   })
 })

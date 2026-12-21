@@ -450,6 +450,14 @@ A request no longer sends object keys that have the value `undefined`. Before, `
 
 [#14228](https://github.com/opencrvs/opencrvs-core/issues/14228)
 
+#### A correction request must change at least one field
+
+`POST /events/{eventId}/correction/request` (and `event.actions.correction.request` in the tRPC API) now rejects a request with `400 BAD_REQUEST` and the message "Correction request must change at least one field" when its `declaration` changes no field of the current declaration. This includes an empty `declaration: {}`, and fields sent with the value they already have. Empty values (`undefined`, `null` and `""`, also inside name and address values) count as equal, so sending an empty value for a field that is empty in the record is not a change. Integrations that request a correction with an empty or unchanged `declaration` must send at least one changed field.
+
+In the client, the submit button on the correction summary page is disabled until the correction changes a field.
+
+[#14802](https://github.com/opencrvs/opencrvs-core/issues/14802)
+
 ### New features
 
 #### Create records under a past configuration version (experimental)

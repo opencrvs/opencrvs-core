@@ -110,43 +110,46 @@ export function Summary() {
   const { isActionAllowed } = useUserAllowedActions(eventIndex)
   const userMayCorrect = isActionAllowed(ActionType.APPROVE_CORRECTION)
 
-  const submitCorrection = React.useCallback(() => {
-    const formWithOnlyChangedValues = getChangedDeclarationDiff(
-      fields,
-      form,
-      previousFormValues,
-      eventConfiguration,
+  const formWithOnlyChangedValues = getChangedDeclarationDiff(
+    fields,
+    form,
+    previousFormValues,
+    eventConfiguration,
+    conditionalContext
+  )
+
+  const valuesThatGotHidden = fields.filter((field) => {
+    const wasVisible = isFieldVisible(
+      field,
+      { declaration: previousFormValues },
       conditionalContext
     )
+    const isHidden = !isFieldVisible(
+      field,
+      { declaration: form },
+      conditionalContext
+    )
+    return wasVisible && isHidden
+  })
 
-    const valuesThatGotHidden = fields.filter((field) => {
-      const wasVisible = isFieldVisible(
-        field,
-        { declaration: previousFormValues },
-        conditionalContext
-      )
-      const isHidden = !isFieldVisible(
-        field,
-        { declaration: form },
-        conditionalContext
-      )
-      return wasVisible && isHidden
-    })
+  const nullifiedHiddenValues = setEmptyValuesForFields(valuesThatGotHidden)
 
-    const nullifiedHiddenValues = setEmptyValuesForFields(valuesThatGotHidden)
+  const uncorrectableFieldIds = getDeclarationFields(eventConfiguration)
+    .filter((f) => f.uncorrectable)
+    .map((f) => f.id)
 
-    const uncorrectableFieldIds = getDeclarationFields(eventConfiguration)
-      .filter((f) => f.uncorrectable)
-      .map((f) => f.id)
+  const declaration = Object.fromEntries(
+    Object.entries({
+      ...formWithOnlyChangedValues,
+      ...nullifiedHiddenValues
+    }).filter(([key]) => !uncorrectableFieldIds.includes(key))
+  )
+  const hasChanges = Object.keys(declaration).length > 0
 
+  const submitCorrection = React.useCallback(() => {
     const mutationPayload = {
       eventId,
-      declaration: Object.fromEntries(
-        Object.entries({
-          ...formWithOnlyChangedValues,
-          ...nullifiedHiddenValues
-        }).filter(([key]) => !uncorrectableFieldIds.includes(key))
-      ),
+      declaration,
       transactionId: generateTransactionId(),
       annotation,
       event,
@@ -166,18 +169,15 @@ export function Summary() {
       navigate(ROUTES.V2.EVENTS.EVENT.buildPath({ eventId }))
     }
   }, [
-    form,
-    fields,
+    declaration,
     event,
     events.customActions.makeCorrectionOnRequest,
     events.actions.correction.request,
     eventId,
     annotation,
-    previousFormValues,
     navigate,
     userMayCorrect,
     conditionalContext,
-    eventConfiguration,
     backTo
   ])
 
@@ -240,6 +240,7 @@ export function Summary() {
             <Button
               key="make-correction"
               fullWidth
+              disabled={!hasChanges}
               id="make-correction"
               size="large"
               type="primary"
