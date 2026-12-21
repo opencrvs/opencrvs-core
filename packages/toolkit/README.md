@@ -139,7 +139,6 @@ Manages deployment environments. Run it from the root directory of your infrastr
 | `upgrade`          | Upgrades the configuration of an environment.     |
 | `update-workflows` | Updates the environment options of the workflows. |
 | `users`            | Manages the users of an environment.              |
-| `swarm-to-k8s`     | Moves a Docker Swarm configuration to Kubernetes. |
 
 For example, to create a new environment, run:
 
