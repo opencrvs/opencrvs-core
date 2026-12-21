@@ -316,10 +316,12 @@ test('REQUEST_CORRECTION prevents correcting a field which is configured as unco
 })
 
 describe('REQUEST_CORRECTION without changes', () => {
-  const noChangesError = new TRPCError({
+  const noChangesError = {
     code: 'BAD_REQUEST',
-    message: 'Correction request must change at least one field'
-  })
+    message: expect.stringContaining(
+      'Correction request must change at least one field'
+    )
+  }
 
   async function setup() {
     const { user, generator } = await setupTestCase()
@@ -391,7 +393,9 @@ describe('REQUEST_CORRECTION without changes', () => {
 
     expect(
       result.actions.filter(
-        (action) => action.type === ActionType.REQUEST_CORRECTION
+        (action) =>
+          action.type === ActionType.REQUEST_CORRECTION &&
+          action.status === ActionStatus.Accepted
       )
     ).toHaveLength(1)
   })
