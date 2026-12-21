@@ -30,6 +30,7 @@ import {
   FieldConfig,
   annotationActions,
   deepDropNulls,
+  isDeeplyEmpty,
   deepMerge,
   errorMessages,
   findRecordActionPages,
@@ -557,6 +558,28 @@ function validateCorrectableFields({
   return errors
 }
 
+/**
+ * Whether any field in `declarationUpdate` differs from `currentDeclaration`.
+ *
+ * Uses the same notion of "no change" as the client: `undefined`, `null` and
+ * `''` (also nested inside NAME/ADDRESS values) are all treated as empty, so
+ * sending an empty value for a field that is empty in the record is not a change.
+ */
+export function hasDeclarationChanges(
+  declarationUpdate: ActionUpdate,
+  currentDeclaration: EventState
+) {
+  return Object.entries(declarationUpdate).some(([key, value]) => {
+    const current = currentDeclaration[key]
+    const bothEmpty = isDeeplyEmpty(value) && isDeeplyEmpty(current)
+
+    return (
+      !bothEmpty &&
+      !isEqual(deepDropNulls(value ?? undefined), deepDropNulls(current))
+    )
+  })
+}
+
 /** Returns an error when no field in `declarationUpdate` changes the current declaration. */
 function validateCorrectionHasChanges({
   declarationUpdate,
@@ -572,15 +595,7 @@ function validateCorrectionHasChanges({
     eventConfig
   )
 
-  const hasChanges = Object.entries(declarationUpdate).some(
-    ([key, value]) =>
-      !isEqual(
-        deepDropNulls(value ?? undefined),
-        deepDropNulls(declaration[key])
-      )
-  )
-
-  return hasChanges
+  return hasDeclarationChanges(declarationUpdate, declaration)
     ? []
     : [
         {
