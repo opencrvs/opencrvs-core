@@ -31,6 +31,7 @@ import {
 import { ROUTES } from '@client/v2-events/routes'
 import { AppRouter } from '@client/v2-events/trpc'
 import { testDataGenerator } from '@client/tests/test-data-generators'
+import { localDraftStore } from '@client/v2-events/features/drafts/useDrafts'
 import { setEventData, addLocalEventConfig } from '../../../useEvents/api'
 import { useEventFormData } from '../../../useEventFormData'
 import { router } from './router'
@@ -119,6 +120,7 @@ function summaryWithDraft(declaration: EventState): Story {
   return {
     beforeEach: () => {
       useEventFormData.setState({ formValues: {} })
+      localDraftStore.getState().setDraft(null)
       addLocalEventConfig(toVersionedEventConfig(eventConfig))
       setEventData(event.id, event)
     },
