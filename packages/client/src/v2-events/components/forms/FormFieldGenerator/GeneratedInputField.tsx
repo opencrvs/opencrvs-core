@@ -19,6 +19,7 @@ import { useField, useFormikContext } from 'formik'
 import {
   FormConditionalContext,
   EventState,
+  BaseField,
   FieldConfig,
   FieldValue,
   isAddressFieldType,
@@ -255,6 +256,23 @@ function resolveOptions(
       )
       return { ...option, disabled: !isEnabled }
     })
+}
+
+/**
+ * Revoke clears the fields that an identity status reads from (`value`).
+ * Without `value`, it clears `parent` fields as before.
+ * A parent that is not a source, such as the informant type, only resets the
+ * status, so Revoke keeps it.
+ */
+function getRevokedFieldIds({
+  value,
+  parent
+}: Pick<BaseField, 'value' | 'parent'>) {
+  const references = [value ?? parent ?? []].flat()
+
+  return references.map(({ $$field }) =>
+    makeFormFieldIdFormikCompatible($$field)
+  )
 }
 
 export const GeneratedInputField = <T extends FieldConfig>(
@@ -1049,25 +1067,16 @@ export const GeneratedInputField = <T extends FieldConfig>(
         required={inputFieldProps.required}
         value={field.value}
         onReset={() => {
-          if (Array.isArray(fieldDefinition.parent)) {
-            onBatchFieldValueChange([
-              ...fieldDefinition.parent.map((parentField) => ({
-                name: makeFormFieldIdFormikCompatible(parentField.$$field),
-                value: undefined
-              })),
-              { name, value: null }
-            ])
-          } else if (fieldDefinition.parent) {
-            onBatchFieldValueChange([
-              {
-                name: makeFormFieldIdFormikCompatible(
-                  fieldDefinition.parent.$$field
-                ),
-                value: undefined
-              },
-              { name, value: null }
-            ])
+          // TODO: Rework how Revoke uses `value` and `parent`. https://github.com/opencrvs/opencrvs-core/issues/14767
+          const fieldIds = getRevokedFieldIds(fieldDefinition)
+          if (fieldIds.length === 0) {
+            return
           }
+
+          onBatchFieldValueChange([
+            ...fieldIds.map((id) => ({ name: id, value: undefined })),
+            { name, value: null }
+          ])
         }}
       />
     )
