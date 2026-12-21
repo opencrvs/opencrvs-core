@@ -491,20 +491,6 @@ export async function createServer() {
 
   server.route({
     method: 'GET',
-    path: '/{param*}',
-    options: {
-      auth: false
-    },
-    handler: {
-      directory: {
-        path: 'public',
-        index: ['index.html', 'default.html']
-      }
-    }
-  })
-
-  server.route({
-    method: 'GET',
     path: '/static/{param*}',
     handler: {
       directory: {
