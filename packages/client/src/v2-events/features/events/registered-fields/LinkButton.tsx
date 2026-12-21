@@ -11,9 +11,11 @@
 
 import React from 'react'
 import { useIntl } from 'react-intl'
+import { useSearchParams } from 'react-router-dom'
 import { LinkButtonField } from '@opencrvs/commons/client'
 import { Button, Icon } from '@opencrvs/components'
 import { useOnlineStatus } from '@client/utils'
+import { storeBackTo } from '@client/v2-events/features/events/backToStorage'
 import { throwIfUnsupportedIcon } from './Button'
 
 export function getCleanRedirectURI() {
@@ -49,6 +51,7 @@ function LinkButtonInput({
   const url = setRedirectURI(configuration.url)
   const isOnline = useOnlineStatus()
   const isDisabled = disabled || !isOnline
+  const [searchParams] = useSearchParams()
 
   return (
     <Button
@@ -59,6 +62,7 @@ function LinkButtonInput({
       id={id}
       size="large"
       type="primary"
+      onClick={() => storeBackTo(searchParams.get('backTo'))}
     >
       {configuration.icon && (
         <Icon
