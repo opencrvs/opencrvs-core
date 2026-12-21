@@ -30,21 +30,10 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8" font-weight="600" letter-spacing="0px">
     <tspan x="69" y="746.104">MOSIP Application ID / MOSIP Application ID&#10;</tspan>
   </text> -->
-
-  {{#ifCond ($lookup $declaration "child.nid") '!==' undefined }}
-  <text
-  fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Libre Baskerville"
-  font-size="8" letter-spacing="0.485px">
-    <tspan x="69" y="758.104">{{$lookup $declaration 'child.nid'}}</tspan>
-  </text>
-  <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Libre Baskerville"
-  font-size="8" font-weight="bold" letter-spacing="0px">
-    <tspan x="69" y="746.104">NID&#10;</tspan>
-  </text>
-   {{/ifCond}}
   <path d="M316.793 740L512.999 740.925" stroke="#CCCCCC" stroke-width="0.782258" stroke-dasharray="3.13 1.56" />
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8" letter-spacing="0px">
-    <tspan x="373.248" y="753.656">Registrar: {{ $lookup $metadata "updatedBy.name"}}</tspan>
+    <tspan x="353.05" y="753.656">Registrar / L&#39;Officier de l&#39;&#xc9;tat Civil</tspan>
+    <tspan x="353.05" y="765.656">{{ $lookup $metadata "updatedBy.name"}}</tspan>
   </text>
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8" letter-spacing="0px">
     <tspan x="69" y="623.604">I certify that this certificate is a true copy of the civil registry and is issued by the mandated authority in pursuance of civil</tspan>

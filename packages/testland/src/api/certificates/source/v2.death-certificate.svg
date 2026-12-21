@@ -13,8 +13,8 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
   <g clip-path="url(#clip0_1157_5058)">
     <text fill="#8D8D8D" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="6" font-weight="600" letter-spacing="0px">
       <tspan x="62" y="780.593">CAUTION : THERE ARE OFFENCES RELATING TO FALSIFYING OR ALTERING A CERTIFICATE AND USING OR POSSESSING A FALSE CERTIFICATE </tspan>
-      <tspan x="62" y="790.593">IS NOT PROOF OF IDENTITY / ATTENTION : IL EXISTE DES INFRACTIONS RELATIVES A LA FALSIFICATION OU &#xc0; LA MODIFICATION D&#39;UN </tspan>
-      <tspan x="62" y="800.593">CERTIFICAT ET A L&#39;UTILISATION OU LA POSSESSION D&#39;UN FAUX CERTIFICAT. UN CERTIFICAT N&#39;EST PAS UNE PREUVE D&#39;IDENTITE</tspan>
+      <tspan x="62" y="790.593">IS NOT PROOF OF IDENTITY / ATTENTION : IL EXISTE DES INFRACTIONS RELATIVES &#xc0; LA FALSIFICATION OU &#xc0; LA MODIFICATION D&#39;UN </tspan>
+      <tspan x="62" y="800.593">CERTIFICAT ET &#xc0; L&#39;UTILISATION OU LA POSSESSION D&#39;UN FAUX CERTIFICAT. UN CERTIFICAT N&#39;EST PAS UNE PREUVE D&#39;IDENTIT&#xc9;</tspan>
     </text>
   </g>
   <path d="M62 762.075H533.42V761.105H62V762.075Z" fill="#ECECEC" />
@@ -113,7 +113,7 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
     </text>
     <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="9.7" font-weight="bold" letter-spacing="0px">
       <tspan x="104.68" y="347.003">Date of death</tspan>
-      <tspan x="104.68" y="362.003">Date de deces</tspan>
+      <tspan x="104.68" y="362.003">Date de d&#xe9;c&#xe8;s</tspan>
     </text>
     <g clip-path="url(#clip6_1157_5058)">
       <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="9.7" letter-spacing="0px">
@@ -129,7 +129,7 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
     </text>
     <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="9.7" font-weight="bold" letter-spacing="0px">
       <tspan x="104.68" y="388.643">Place of death</tspan>
-      <tspan x="104.68" y="403.643">Lieu de naissance</tspan>
+      <tspan x="104.68" y="403.643">Lieu de d&#xe9;c&#xe8;s</tspan>
     </text>
     <g clip-path="url(#clip7_1157_5058)">
       <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="9.7" letter-spacing="0px">
@@ -245,7 +245,7 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
     <tspan x="186.255" y="126.364">REPUBLIC OF FARAJALAND / REPUBLIQUE DE FARAJALAND</tspan>
   </text>
   <text fill="#C86E00" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="11.64" font-weight="bold" letter-spacing="0px">
-    <tspan x="182.782" y="145.364">CERTIFICATE OF DEATH / ACTE DE DEATH</tspan>
+    <tspan x="184.48" y="145.364">CERTIFICATE OF DEATH / ACTE DE D&#xc9;C&#xc8;S</tspan>
   </text>
   <g xmlns="http://www.w3.org/2000/svg" opacity="0.15" clip-path="url(#background)">
     <path d="M559.044 355.468C559.074 445.393 558.957 535.347 559.103 625.272C559.161 629.228 557.937 632.979 555.896 636.149C554.001 639.058 551.378 641.443 548.259 643.042L314.089 777.93C310.853 779.762 307.414 780.664 304.061 780.664C300.621 780.664 297.152 779.704 294.062 777.93L60.0097 643.159C56.8031 641.559 54.092 639.145 52.1681 636.208C50.0984 632.979 48.874 629.228 48.874 625.243L48.9615 623.44L48.9032 354.421C48.8449 350.814 49.836 347.412 51.5268 344.474L51.5851 344.416C53.3341 341.391 55.8702 338.89 58.9019 337.116L293.917 201.734C297.152 199.902 300.621 199 303.945 199C307.384 199 310.883 199.96 313.943 201.734L549.046 337.145C552.34 339.036 554.876 341.769 556.596 344.881L556.654 344.939C558.374 348.139 559.219 351.803 559.044 355.468Z" fill="white"/>

@@ -392,7 +392,7 @@ export async function certificateHandler(
       },
       svgUrl:
         '/api/countryconfig/certificates/v2.death-certificate-certified-copy.svg',
-      fonts: { ...notoSansFont, ...libreBaskervilleFont }
+      fonts: notoSansFont
     }
   ]
   return certificateConfigs
