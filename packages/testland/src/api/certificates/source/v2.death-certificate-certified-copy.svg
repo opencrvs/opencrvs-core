@@ -47,9 +47,9 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
     <tspan x="373.248" y="753.656">Registrar: {{ $lookup $metadata "updatedBy.name"}}</tspan>
   </text>
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8" letter-spacing="0px">
-    <tspan x="69" y="623.604">I certify that this certificate is a true copy of the civil registry and is issued by the mandated authority in</tspan>
-    <tspan x="69" y="636.604">pursuance of civil registration and vital statistics law / J&#x2019;attestation est une copie conforme de l&#39;&#xe9;tat civil. et est</tspan>
-    <tspan x="69" y="649.604">d&#xe9;livr&#xe9; par l&#39;autorit&#xe9; mandat&#xe9;e conform&#xe9;ment &#xe0; la loi sur l&#39;enregistrement et les statistiques de l&#39;&#xe9;tat civil</tspan>
+    <tspan x="69" y="623.604">I certify that this certificate is a true copy of the civil registry and is issued by the mandated authority in pursuance of civil</tspan>
+    <tspan x="69" y="636.604">registration and vital statistics law / Je certifie que le pr&#xe9;sent certificat est une copie conforme du registre d&#39;&#xe9;tat civil et qu&#39;il</tspan>
+    <tspan x="69" y="649.604">est d&#xe9;livr&#xe9; par l&#39;autorit&#xe9; mandat&#xe9;e conform&#xe9;ment &#xe0; la loi sur l&#39;enregistrement et les statistiques de l&#39;&#xe9;tat civil.</tspan>
   </text>
   <path d="M50 601H535" stroke="#C86E00" stroke-width="2" stroke-linecap="round" />
   <path d="M50 85H534" stroke="#C86E00" stroke-width="2" stroke-linecap="round" />
@@ -59,7 +59,7 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
   <path d="M50 107H534" stroke="#C86E00" stroke-width="2" stroke-linecap="round" />
   <path d="M50 25H535" stroke="#DDDDDD" stroke-linecap="round" />
   <text fill="black" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="10" font-weight="bold" letter-spacing="0px">
-    <tspan x="70" y="129.88">Deceased details / Deceased details</tspan>
+    <tspan x="70" y="129.88">Deceased details / Informations sur le d&#xe9;funt</tspan>
   </text>
   <line x1="70" y1="134.5" x2="514" y2="134.5" stroke="#ECECEC" />
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8" font-weight="bold" letter-spacing="0px">
@@ -106,7 +106,7 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
     <tspan x="70" y="208.104">4.</tspan>
   </text>
   <text fill="black" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8" font-weight="600" letter-spacing="0px">
-    <tspan x="90" y="207.604">Marital status / Marital status</tspan>
+    <tspan x="90" y="207.604">Marital status / Situation matrimoniale</tspan>
   </text>
   <g clip-path="url(#clip3_948_2918)">
     <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8" letter-spacing="0px">
@@ -128,7 +128,7 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
   </g>
   <line x1="70" y1="240.5" x2="514" y2="240.5" stroke="#222222" />
   <text fill="black" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="10" font-weight="bold" letter-spacing="0px">
-    <tspan x="70" y="255.88">Event details / Dtails de l&#39;&#xe9;v&#xe9;nement</tspan>
+    <tspan x="70" y="255.88">Event details / D&#xe9;tails de l&#39;&#xe9;v&#xe9;nement</tspan>
   </text>
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8" font-weight="bold" letter-spacing="0px">
     <tspan x="70" y="274.104">6.</tspan>
@@ -264,7 +264,7 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
       <tspan x="60.334" y="63.5386">FARAJALAND</tspan>
     </text>
     <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8" font-weight="bold" letter-spacing="0.2px">
-      <tspan x="108" y="49.5161">REPUBLIC OF FARAJALAND / REPUBLIC OF FARAJALAND</tspan>
+      <tspan x="108" y="49.5161">REPUBLIC OF FARAJALAND / R&#xc9;PUBLIQUE DE FARAJALAND</tspan>
     </text>
     <text fill="#C86E00" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="10" font-weight="600" letter-spacing="0px">
       <tspan x="108" y="65.7921">CERTIFIED COPY OF DEATH RECORD / COPIE CERTIFI&#xc9;E DE L&#39;ACTE DE D&#xc9;C&#xc8;S</tspan>
@@ -273,7 +273,7 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
   <g clip-path="url(#clip13_948_2918)">
     <text fill="#8D8D8D" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="6" font-weight="600" letter-spacing="0px">
       <tspan x="49" y="793.828">CAUTION : THERE ARE OFFENCES RELATING TO FALSIFYING OR ALTERING A CERTIFICATE AND USING OR POSSESSING A FALSE CERTIFICATE. A</tspan>
-      <tspan x="49" y="803.828">CERTIFICATE IS NOT PROOF OF IDENTITY / ATTENTION : IL EXISTE DES INFRACTIONS RELATIVES &#xc0; LA FALSIFIATION OU &#xc0; LA MODIFICATION</tspan>
+      <tspan x="49" y="803.828">CERTIFICATE IS NOT PROOF OF IDENTITY / ATTENTION : IL EXISTE DES INFRACTIONS RELATIVES &#xc0; LA FALSIFICATION OU &#xc0; LA MODIFICATION</tspan>
       <tspan x="49" y="813.828">D&#39;UN CERTIFICAT ET &#xc0; L&#39;UTILISATION OU LA POSSESSION D&#39;UN FAUX CERTIFICAT. UN CERTIFICAT N&#39;EST PAS UNE PREUVE D&#39;IDENTIT&#xc9;</tspan>
     </text>
   </g>
