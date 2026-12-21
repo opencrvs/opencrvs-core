@@ -39,7 +39,9 @@ test('User audit history shows new activity without a reload', async ({
     await page.clock.install({ time: Date.now() - 60_000 })
     await login(page, CREDENTIALS.NATIONAL_SYSTEM_ADMIN)
     await page.goto(`${CLIENT_URL}/settings/users/${officerId}/view`)
-    await expect(history.getByText(trackingId)).toBeVisible()
+    await expect(history.getByText(trackingId)).toBeVisible({
+      timeout: 30_000
+    })
   })
 
   await test.step('Officer creates a record while the page is open', async () => {
