@@ -175,7 +175,7 @@ export function motherPage(version: BirthVersion) {
                     },
                     validator: field('mother.dob')
                       .isBefore()
-                      .days(6570)
+                      .days(6574)
                       .fromDate(field('child.dob'))
                   }
                 ]
