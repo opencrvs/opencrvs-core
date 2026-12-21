@@ -148,11 +148,12 @@ export const SearchToolbar = () => {
     e.preventDefault()
     const searchUrl = ROUTES.V2.SEARCH.buildPath({})
 
-    if (!searchTerm) {
+    const term = searchTerm?.trim()
+    if (!term) {
       return
     }
 
-    const serializedParams = serializeSearchParams({ term: searchTerm })
+    const serializedParams = serializeSearchParams({ term })
 
     navigate(`${searchUrl}?${serializedParams}`)
   }
