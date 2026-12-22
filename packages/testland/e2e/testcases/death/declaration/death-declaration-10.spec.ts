@@ -53,6 +53,7 @@ test('10. Death declaration case - 10', async ({ page }) => {
     await page.getByLabel('Death').click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
+    eventId = await getEventIdFromUrl(page)
 
     await test.step('10.1.1 Fill deceased details', async () => {
       await continueForm(page)
@@ -215,7 +216,6 @@ test('10. Death declaration case - 10', async ({ page }) => {
     })
 
     await test.step('10.1.7 Notify', async () => {
-      eventId = getEventIdFromUrl(page)
       await triggerDeclarationAction(page, 'Notify')
 
       await expect(page.getByText('Farajaland CRS')).toBeVisible()

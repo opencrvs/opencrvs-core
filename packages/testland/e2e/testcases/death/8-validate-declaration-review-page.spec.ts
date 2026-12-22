@@ -103,6 +103,7 @@ test('8. Validate declaration review page', async ({ page }) => {
   await page.getByLabel('Death').click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
+  eventId = await getEventIdFromUrl(page)
 
   await test.step('8.1 Hospital Official actions', async () => {
     await test.step('8.1.0 Fill up death registration form', async () => {
@@ -676,7 +677,6 @@ test('8. Validate declaration review page', async ({ page }) => {
     })
 
     await test.step('8.1.7 Notify', async () => {
-      eventId = getEventIdFromUrl(page)
       await triggerDeclarationAction(page, 'Notify')
     })
 

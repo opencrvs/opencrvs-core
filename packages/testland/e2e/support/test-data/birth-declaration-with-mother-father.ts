@@ -24,6 +24,7 @@ import {
   AddressType
 } from '@opencrvs/toolkit/events'
 import { getSignatureFile, uploadFile } from './utils'
+import { uniqueMotherName } from './birth-declaration'
 import { subYears, format } from 'date-fns'
 
 type InformantRelation = 'MOTHER' | 'LEGAL_GUARDIAN'
@@ -112,10 +113,7 @@ async function getDeclaration({
       !('father.reason' in partialDeclaration))
       ? { 'father.reason': 'Father is missing.' }
       : {}),
-    'mother.name': {
-      firstname: faker.person.firstName(),
-      surname: faker.person.lastName()
-    },
+    'mother.name': uniqueMotherName(),
     'mother.dob': '1995-09-12',
     'mother.dobUnknown': false,
     'mother.nationality': 'FAR',

@@ -44,10 +44,7 @@ test.describe('Form version picker', () => {
       await page.getByRole('button', { name: 'Continue' }).click()
       await expect(page.getByText("Child's details")).toBeVisible()
 
-      // The client gives a new record a temporary id ('tmp-<uuid>') until the
-      // server creates it. Then the URL changes to the id of the server.
-      await expect(page).not.toHaveURL(/\/tmp-/, { timeout: 30_000 })
-      const eventId = getEventIdFromUrl(page)
+      const eventId = await getEventIdFromUrl(page)
       const token = await getToken(CREDENTIALS.REGISTRAR)
 
       expect(await getConfigVersionId(token, eventId)).toBe(version)

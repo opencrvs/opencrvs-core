@@ -537,8 +537,13 @@ const EVENT_ID_URL_REGEX =
  * Extracts the current record's eventId from the events route (it is embedded as a
  * UUID path segment). Use when the test reached the record via the workqueue/search
  * and never captured the id from a create response.
+ *
+ * A new record has a temporary id ('tmp-<uuid>') in the URL until the server creates
+ * it. The helper waits for the id of the server. The client changes the URL only on the
+ * form pages, so call this before the review page.
  */
-export function getEventIdFromUrl(page: Page): string {
+export async function getEventIdFromUrl(page: Page): Promise<string> {
+  await expect(page).not.toHaveURL(/\/tmp-/, { timeout: 30_000 })
   const match = page.url().match(EVENT_ID_URL_REGEX)
   if (!match) {
     throw new Error(`No eventId (UUID) found in URL: ${page.url()}`)
