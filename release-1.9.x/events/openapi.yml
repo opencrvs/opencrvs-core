@@ -846,7 +846,7 @@ paths:
                 - transactionId
                 - type
               default:
-                transactionId: bb4def8f-a718-4a6f-b37d-0dd5c8ab5656
+                transactionId: 56882dd7-ba33-44b3-92fa-62665b2aef03
                 type: birth
       responses:
         "200":
@@ -936,7 +936,7 @@ paths:
                 - transactionId
               default:
                 eventId: <event-id-here>
-                transactionId: 6bff7bba-a06f-4a02-a28f-6fad354eac6a
+                transactionId: 92fb2f7a-1f07-4a20-83de-f47ee6afb292
                 declaration: {}
                 annotation: {}
                 type: NOTIFY
