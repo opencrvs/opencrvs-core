@@ -67,8 +67,8 @@ jobs:
           token: ${{ secrets.RENOVATE_LOCKFILE_TOKEN }}
 
       - name: Setup pnpm
-        # No `version:` — action-setup reads `packageManager` from package.json
-        # (pnpm@10.34.9), matching what the lockfile was authored with.
+        # No `version:` — action-setup reads `packageManager` from package.json,
+        # matching what the lockfile was authored with.
         uses: pnpm/action-setup@v6
 
       - name: Use Node.js from .nvmrc
