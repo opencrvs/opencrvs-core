@@ -8,6 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+import * as jwt from 'jsonwebtoken'
 import { AuthServer } from '@auth/server'
 import { createProductionEnvironmentServer } from '@auth/tests/util'
 import { signRefreshToken } from '@auth/features/authenticate/service'
@@ -28,13 +29,15 @@ jest.mock('@auth/features/authenticate/service', () => {
   return {
     __esModule: true,
     ...actual,
-    internalClient: { user: { getById: { query: jest.fn() } } }
+    internalClient: { user: { getById: { query: jest.fn() } } },
+    isOfficeActive: jest.fn().mockResolvedValue(true)
   }
 })
 
 /* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires */
 let internalClient: { user: { getById: { query: jest.Mock } } }
 let family: { consume: jest.Mock; revokeFamily: jest.Mock }
+let isOfficeActive: jest.Mock
 
 function makeRefreshToken(familyId = 'fam-1', jti = 'jti-1') {
   return signRefreshToken('1', TokenUserType.enum.user, familyId, jti)
@@ -49,6 +52,9 @@ describe('refresh token rotation', () => {
     internalClient =
       require('@auth/features/authenticate/service').internalClient
     family = require('@auth/features/refresh/family')
+    isOfficeActive =
+      require('@auth/features/authenticate/service').isOfficeActive
+    isOfficeActive.mockResolvedValue(true)
   })
 
   it('rotates: returns a new access token and a new refresh token', async () => {
@@ -149,6 +155,40 @@ describe('refresh token rotation', () => {
     expect(family.revokeFamily).toHaveBeenCalledWith('fam-9')
   })
 
+  // https://github.com/opencrvs/opencrvs-core/issues/14727
+  // Login refuses a user whose primary office is inactive. Refresh must apply
+  // the same rule, or a session that started before the office was
+  // deactivated keeps working for as long as the user keeps refreshing.
+  it('user whose primary office is inactive → revokes family + 423', async () => {
+    family.consume.mockResolvedValue({
+      status: 'rotate',
+      userId: '1',
+      newJti: 'jti-2'
+    })
+    internalClient.user.getById.query.mockResolvedValue({
+      id: '1',
+      role: 'NATIONAL_SYSTEM_ADMIN',
+      status: 'active',
+      primaryOfficeId: 'office-1',
+      credentialsUpdatedAt: null
+    })
+    isOfficeActive.mockResolvedValue(false)
+    fetch.mockResponseOnce(JSON.stringify(DEFAULT_ROLES_DEFINITION), {
+      status: 200
+    })
+
+    const res: { statusCode: number } = await server.server.inject({
+      method: 'POST',
+      url: '/refreshToken',
+      payload: { token: await makeRefreshToken('fam-7', 'jti-7') }
+    })
+
+    expect(isOfficeActive).toHaveBeenCalledWith('office-1')
+    // 423, not 401: the client uses it to tell the user why the session ended.
+    expect(res.statusCode).toBe(423)
+    expect(family.revokeFamily).toHaveBeenCalledWith('fam-7')
+  })
+
   it('pending user (mid-onboarding) → rotates, not revoked', async () => {
     family.consume.mockResolvedValue({
       status: 'rotate',
@@ -177,6 +217,57 @@ describe('refresh token rotation', () => {
     expect(res.result!.token).toBeDefined()
     expect(res.result!.refreshToken).toBeDefined()
     expect(family.revokeFamily).not.toHaveBeenCalled()
+  })
+
+  describe('password change', () => {
+    async function refreshWithPasswordChangedAt(secondsAfterIssue: number) {
+      const token = await makeRefreshToken('fam-3', 'jti-3')
+      const { iat } = jwt.decode(token) as { iat: number }
+      family.consume.mockResolvedValue({
+        status: 'rotate',
+        userId: '1',
+        newJti: 'jti-2'
+      })
+      internalClient.user.getById.query.mockResolvedValue({
+        id: '1',
+        role: 'NATIONAL_SYSTEM_ADMIN',
+        status: 'active',
+        credentialsUpdatedAt: new Date(
+          (iat + secondsAfterIssue) * 1000
+        ).toISOString()
+      })
+      fetch.mockResponseOnce(JSON.stringify(DEFAULT_ROLES_DEFINITION), {
+        status: 200
+      })
+      const res: { statusCode: number } = await server.server.inject({
+        method: 'POST',
+        url: '/refreshToken',
+        payload: { token }
+      })
+      return res
+    }
+
+    it('after the refresh token was issued → revokes family + 401', async () => {
+      const res = await refreshWithPasswordChangedAt(60)
+
+      expect(res.statusCode).toBe(401)
+      expect(family.revokeFamily).toHaveBeenCalledWith('fam-3')
+    })
+
+    it('later in the same second as the refresh token → revokes family + 401', async () => {
+      // The token could come from just before the change, so it is refused.
+      const res = await refreshWithPasswordChangedAt(0.8)
+
+      expect(res.statusCode).toBe(401)
+      expect(family.revokeFamily).toHaveBeenCalledWith('fam-3')
+    })
+
+    it('before the refresh token was issued → rotates', async () => {
+      const res = await refreshWithPasswordChangedAt(-60)
+
+      expect(res.statusCode).toBe(200)
+      expect(family.revokeFamily).not.toHaveBeenCalled()
+    })
   })
 
   it('malformed token → 401', async () => {

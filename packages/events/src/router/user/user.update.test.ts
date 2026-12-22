@@ -12,6 +12,7 @@
 import { TRPCError } from '@trpc/server'
 import { vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
+import { sql } from 'kysely'
 import { encodeScope, getUUID, TestUserRole } from '@opencrvs/commons'
 import { createTestClient, setupTestCase } from '@events/tests/utils'
 import { updateUserById } from '@events/storage/postgres/events/users'
@@ -447,6 +448,27 @@ test('toggling user status keeps other fields intact', async () => {
   })
 
   expect(reactivatedUser).toMatchObject(userToTestWith)
+})
+
+test('records deactivation and reactivation as their own audit operations', async () => {
+  const { eventsDb, user, users } = await setupTestCase()
+  const client = createTestClient(user, [USER_EDIT_SCOPE])
+  const targetUser = users[1]
+
+  await client.user.update({ status: 'deactivated', id: targetUser.id })
+  await client.user.update({ status: 'active', id: targetUser.id })
+
+  const auditEntries = await eventsDb
+    .selectFrom('auditLog')
+    .select('operation')
+    .where(sql`request_data->>'subjectId'`, '=', targetUser.id)
+    .orderBy('createdAt')
+    .execute()
+
+  expect(auditEntries.map(({ operation }) => operation)).toEqual([
+    'user.deactivate',
+    'user.reactivate'
+  ])
 })
 
 test('Updates user when mobile matches PHONE_NUMBER_PATTERN', async () => {

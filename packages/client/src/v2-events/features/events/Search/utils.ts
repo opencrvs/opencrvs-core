@@ -16,6 +16,7 @@ import {
   FormConditionalContext,
   EventConfig,
   FieldConfig,
+  FieldReference,
   AdministrativeAreas,
   QueryInputType,
   AdvancedSearchField,
@@ -59,6 +60,7 @@ import {
   getStructuralValidationErrorsForForm
 } from '@client/v2-events/components/forms/validation'
 import { toLocationId } from '@client/v2-events/utils'
+import { countries } from '@client/utils/countries'
 import { statusOptions, timePeriodOptions } from './EventMetadataSearchOptions'
 
 function isNameFieldValue(value: unknown): value is NameFieldValue {
@@ -762,6 +764,17 @@ function addressTypeField(
 }
 
 /**
+ * Resets a subfield of the address group when one of `parents` changes.
+ * In a field group, a parent must be named by its full path, or the reset never fires.
+ */
+function resetOn<T extends FieldConfig>(
+  subfield: T,
+  parents: FieldReference[]
+): T {
+  return { ...subfield, parent: parents }
+}
+
+/**
  * The country, admin levels and street fields an address filter is made of,
  * flattened into a FIELD_GROUP under the address field's own id.
  *
@@ -785,6 +798,12 @@ function toAddressSearchGroup(
       adminStructure
     )
 
+  const subfield = (id: string) => fieldHelper(field.id).get(id)
+  const country = subfield(countryField.id)
+  // A reset does not cascade, so each level also listens to every level above it.
+  const levelsAbove = (index: number) =>
+    domesticFields.slice(0, index).map(({ id }) => subfield(id))
+
   return {
     id: field.id,
     type: FieldType.FIELD_GROUP,
@@ -796,10 +815,15 @@ function toAddressSearchGroup(
     fields: [
       withAddressDefault(countryField, field.defaultValue),
       addressTypeField(field.id, countryField.id),
-      ...domesticFields.map((level) =>
-        withAddressDefault(level, field.defaultValue)
+      ...domesticFields.map((level, index) =>
+        resetOn(withAddressDefault(level, field.defaultValue), [
+          country,
+          ...levelsAbove(index)
+        ])
       ),
-      ...streetAddressFields
+      ...streetAddressFields.map((street) =>
+        resetOn(street, [country, ...[street.parent ?? []].flat()])
+      )
     ]
   }
 }
@@ -1171,8 +1195,53 @@ function tryParse(value: unknown): unknown {
 
   return value
 }
-function fitsField(field: FieldConfig, value: unknown) {
+const LOCATION_FIELD_TYPES: FieldType[] = [
+  FieldType.LOCATION,
+  FieldType.ADMINISTRATIVE_AREA,
+  FieldType.FACILITY,
+  FieldType.OFFICE
+]
+
+/**
+ * The schema of these fields accepts any text, so it does not check that the value is
+ * an option, a country or a location that exists.
+ */
+function isKnownValue(
+  field: FieldConfig,
+  value: unknown,
+  locationIds: ReadonlySet<string>
+): boolean {
+  if (field.type === FieldType.SELECT || field.type === FieldType.RADIO_GROUP) {
+    return field.options.some((option) => option.value === value)
+  }
+  if (field.type === FieldType.COUNTRY) {
+    return countries.some((country) => country.value === value)
+  }
+  if (LOCATION_FIELD_TYPES.includes(field.type)) {
+    const locationId = toLocationId(value)
+    return locationId !== undefined && locationIds.has(locationId)
+  }
+  if (field.type === FieldType.FIELD_GROUP && isPlainObject(value)) {
+    const entries = value as Record<string, unknown>
+    return field.fields.every((subfield) => {
+      const entry = entries[subfield.id]
+      return (
+        isNil(entry) ||
+        entry === '' ||
+        isKnownValue(subfield, entry, locationIds)
+      )
+    })
+  }
+  return true
+}
+
+function fitsField(
+  field: FieldConfig,
+  value: unknown,
+  locationIds: ReadonlySet<string>
+) {
   return (
+    isKnownValue(field, value, locationIds) &&
     validateFieldInput({ field, value: value as FieldUpdateValue }).length === 0
   )
 }
@@ -1183,13 +1252,17 @@ function fitsField(field: FieldConfig, value: unknown) {
  * `"true"`. When the text does not fit the field, it is read as JSON, and kept as that
  * value if it fits. Without this, a valid number filter would be dropped as not fitting.
  */
-function toFieldValue(field: FieldConfig, value: unknown) {
-  if (!isString(value) || fitsField(field, value)) {
+function toFieldValue(
+  field: FieldConfig,
+  value: unknown,
+  locationIds: ReadonlySet<string>
+) {
+  if (!isString(value) || fitsField(field, value, locationIds)) {
     return value
   }
   try {
     const parsed: unknown = JSON.parse(value)
-    return fitsField(field, parsed) ? parsed : value
+    return fitsField(field, parsed, locationIds) ? parsed : value
   } catch {
     return value
   }
@@ -1199,10 +1272,14 @@ function toFieldValue(field: FieldConfig, value: unknown) {
  * Splits the search params of a link into the values that fit their field, and the ids
  * of the fields whose value no longer fits, e.g. after the field's type changed.
  * Params that name none of `fields` are left out.
+ *
+ * @param locationIds - The ids of the locations and administrative areas that exist.
+ * A location value must be one of them.
  */
 export function splitSearchParamsByFit(
   fields: FieldConfig[],
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  locationIds: ReadonlySet<string>
 ): { values: EventState; unfitFieldIds: string[] } {
   const values: EventState = {}
   const unfitFieldIds: string[] = []
@@ -1211,8 +1288,8 @@ export function splitSearchParamsByFit(
     if (!(field.id in params)) {
       continue
     }
-    const value = toFieldValue(field, params[field.id])
-    if (fitsField(field, value)) {
+    const value = toFieldValue(field, params[field.id], locationIds)
+    if (fitsField(field, value, locationIds)) {
       values[field.id] = value as FieldValue
     } else {
       unfitFieldIds.push(field.id)
@@ -1226,10 +1303,14 @@ export function splitSearchParamsByFit(
  * @returns the search parameters that are fields of the event and fit them, and the ids
  * of the fields whose value no longer fits (see `splitSearchParamsByFit`).
  */
-export function parseFieldSearchParams(input: SearchParamsInput) {
+export function parseFieldSearchParams(
+  input: SearchParamsInput,
+  locationIds: ReadonlySet<string>
+) {
   return splitSearchParamsByFit(
     getSearchParamsFieldConfigs(input),
-    input.searchParams
+    input.searchParams,
+    locationIds
   )
 }
 

@@ -274,7 +274,7 @@ export const messages = defineMessages({
     id: 'user.profile.auditList.usernameRequested'
   },
   passwordResetByAdmin: {
-    defaultMessage: 'Sent password',
+    defaultMessage: 'Reset password',
     description: 'Description for sending temporal password action',
     id: 'user.profile.auditList.passwordResetByAdmin'
   },

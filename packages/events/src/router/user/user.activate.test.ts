@@ -10,6 +10,7 @@
  */
 
 import { TRPCError } from '@trpc/server'
+import { sql } from 'kysely'
 import { getUUID } from '@opencrvs/commons'
 import {
   createSystemTestClient,
@@ -172,5 +173,91 @@ describe('user.activate', () => {
       .executeTakeFirstOrThrow()
 
     expect(dbUser.status).toBe('active')
+  })
+})
+
+describe('user.activate after a password reset', () => {
+  const activatePayload = (userId: string) => ({
+    userId,
+    password: 'new_password',
+    securityQNAs: [
+      { questionKey: 'HOME_TOWN', answer: 'test' },
+      { questionKey: 'FIRST_SCHOOL', answer: 'test' },
+      { questionKey: 'FAVORITE_COLOR', answer: 'test' }
+    ]
+  })
+
+  test('refuses a session that started before the reset', async () => {
+    const { user, eventsDb } = await setupTestCase()
+    // The token is issued now, and the reset happens one minute later.
+    const client = createTestClient(user)
+    await eventsDb
+      .updateTable('users')
+      .where('id', '=', user.id)
+      .set({ status: 'pending' })
+      .execute()
+    await eventsDb
+      .updateTable('userCredentials')
+      .where('userId', '=', user.id)
+      .set({ updatedAt: sql`now() + interval '1 minute'` })
+      .execute()
+
+    await expect(
+      client.user.activate(activatePayload(user.id))
+    ).rejects.toMatchObject({ code: 'UNAUTHORIZED', name: 'TRPCError' })
+
+    const dbUser = await eventsDb
+      .selectFrom('users')
+      .select('status')
+      .where('id', '=', user.id)
+      .executeTakeFirstOrThrow()
+    expect(dbUser.status).toBe('pending')
+  })
+
+  test('refuses a session that started earlier in the same second as the reset', async () => {
+    // The token could come from just before the reset, so it is refused.
+    const { user, eventsDb } = await setupTestCase()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-01-01T12:00:05.200Z'))
+    const client = createTestClient(user)
+    vi.useRealTimers()
+    await eventsDb
+      .updateTable('users')
+      .where('id', '=', user.id)
+      .set({ status: 'pending' })
+      .execute()
+    await eventsDb
+      .updateTable('userCredentials')
+      .where('userId', '=', user.id)
+      .set({
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T12:00:05.800Z'
+      })
+      .execute()
+
+    await expect(
+      client.user.activate(activatePayload(user.id))
+    ).rejects.toMatchObject({ code: 'UNAUTHORIZED', name: 'TRPCError' })
+  })
+
+  test('accepts a session that started after the reset', async () => {
+    const { user, eventsDb } = await setupTestCase()
+    await eventsDb
+      .updateTable('users')
+      .where('id', '=', user.id)
+      .set({ status: 'pending' })
+      .execute()
+    await eventsDb
+      .updateTable('userCredentials')
+      .where('userId', '=', user.id)
+      .set({
+        createdAt: sql`now() - interval '2 minutes'`,
+        updatedAt: sql`now() - interval '1 minute'`
+      })
+      .execute()
+
+    await expect(
+      createTestClient(user).user.activate(activatePayload(user.id))
+    ).resolves.not.toThrow()
   })
 })

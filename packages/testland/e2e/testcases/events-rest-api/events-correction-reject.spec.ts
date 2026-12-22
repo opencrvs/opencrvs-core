@@ -40,7 +40,12 @@ test.describe('POST /api/events/events/{eventId}/correction/reject', () => {
         eventId,
         transactionId: uuidv4(),
         type: 'REQUEST_CORRECTION',
-        declaration: {},
+        declaration: {
+          'child.name': {
+            firstname: faker.person.firstName(),
+            surname: faker.person.lastName()
+          }
+        },
         annotation: {},
         createdAtLocation: healthFacilityId
       }

@@ -9,15 +9,19 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import {
+  skipToken,
   useQuery,
   useSuspenseQuery,
   UseSuspenseQueryOptions
 } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { EventDocument, UUID } from '@opencrvs/commons/client'
-import { cacheFilesFromEventDocument } from '@client/v2-events/features/files/cache'
+import {
+  cacheFilesFromEventDocument,
+  removeCachedFiles
+} from '@client/v2-events/features/files/cache'
 import {
   useTRPC,
   trpcOptionsProxy,
@@ -28,6 +32,7 @@ import { precacheUsersFromEventDocument } from '@client/v2-events/features/users
 import { throwStructuredError } from '@client/v2-events/routes/TRPCErrorBoundary'
 import { ROUTES } from '@client/v2-events/routes'
 import { buttonMessages } from '@client/i18n/messages'
+import { getViewEventQueryKey } from '../api'
 import { setQueryDefaults } from './utils'
 
 /*
@@ -58,10 +63,9 @@ setQueryDefaults(trpcOptionsProxy.event.get, {
 
     const eventDocument = response
 
-    await Promise.all([
-      cacheFilesFromEventDocument(eventDocument),
-      precacheUsersFromEventDocument(eventDocument)
-    ])
+    // Files download in the background. Views that show a file wait for that file.
+    void cacheFilesFromEventDocument(eventDocument)
+    await precacheUsersFromEventDocument(eventDocument)
 
     return eventDocument
   }
@@ -70,10 +74,8 @@ setQueryDefaults(trpcOptionsProxy.event.get, {
 async function fetchEventForViewing(id: UUID): Promise<EventDocument> {
   const eventDocument = await trpcClient.event.get.query({ eventId: id })
 
-  await Promise.all([
-    cacheFilesFromEventDocument(eventDocument),
-    precacheUsersFromEventDocument(eventDocument)
-  ])
+  void cacheFilesFromEventDocument(eventDocument)
+  await precacheUsersFromEventDocument(eventDocument)
 
   return eventDocument
 }
@@ -87,14 +89,7 @@ function useGetOrDownloadEvent(id: UUID) {
     trpc.event.get.queryKey({ eventId: id })
   )
 
-  const viewEventQueryKey = [['view-event', id]]
-
-  useEffect(() => {
-    return () => {
-      queryClient.removeQueries({ queryKey: viewEventQueryKey, exact: true })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id])
+  const viewEventQueryKey = getViewEventQueryKey(id)
 
   const { queryFn, ...assignedQueryOptions } = trpc.event.get.queryOptions({
     eventId: id
@@ -129,6 +124,39 @@ function useGetOrDownloadEvent(id: UUID) {
   return useSuspenseQuery(queryOptions).data
 }
 
+/**
+ * Keeps a record that the user views in the cache while the user is on any tab
+ * of the record. Leaving the record removes it, and also removes its files when
+ * the record is not assigned to the user.
+ */
+function useViewedEventLifetime(id: UUID, isAssignedToUser: boolean) {
+  // A passive observer stops the garbage collection of the record between tabs.
+  useQuery({
+    queryKey: getViewEventQueryKey(id),
+    queryFn: skipToken,
+    gcTime: 0
+  })
+
+  const isAssignedRef = useRef(isAssignedToUser)
+  isAssignedRef.current = isAssignedToUser
+
+  useEffect(() => {
+    return () => {
+      const viewedEvent = queryClient.getQueryData<EventDocument>(
+        getViewEventQueryKey(id)
+      )
+      queryClient.removeQueries({
+        queryKey: getViewEventQueryKey(id),
+        exact: true
+      })
+
+      if (viewedEvent && !isAssignedRef.current) {
+        void removeCachedFiles(viewedEvent)
+      }
+    }
+  }, [id])
+}
+
 export function useGetEvent() {
   const trpc = useTRPC()
 
@@ -158,6 +186,7 @@ export function useGetEvent() {
   return {
     useFindEventFromCache,
     useGetOrDownloadEvent,
+    useViewedEventLifetime,
     useGetEventFromCache: (id: UUID) => {
       const intl = useIntl()
       const { queryFn, ...queryOptions } = trpc.event.get.queryOptions({

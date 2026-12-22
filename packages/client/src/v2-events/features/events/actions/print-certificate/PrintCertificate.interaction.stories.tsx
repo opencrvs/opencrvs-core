@@ -31,7 +31,11 @@ import {
   versionedTennisClubMembershipEvent,
   FieldType,
   PageTypes,
-  generateTranslationConfig
+  generateTranslationConfig,
+  ConditionalType,
+  field,
+  generateEventConfig,
+  not
 } from '@opencrvs/commons/client'
 import { tennisClubMembershipEventDocument } from '@client/v2-events/features/events/fixtures'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
@@ -691,10 +695,12 @@ const slowUnassignEvent = generateEventDocument({
   ]
 })
 let printRequestCount = 0
+let unassignRequested = false
 
-export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
+export const PrintButtonStaysDisabledWhileUnassignIsPending: Story = {
   beforeEach: () => {
     printRequestCount = 0
+    unassignRequested = false
   },
   parameters: {
     chromatic: { disableSnapshot: true },
@@ -706,6 +712,7 @@ export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
       handlers: {
         event: [
           tRPCMsw.event.actions.assignment.unassign.mutation(async () => {
+            unassignRequested = true
             await delay(20000)
             return EventDocumentOnlyLastAction.parse({
               ...slowUnassignEvent,
@@ -755,9 +762,11 @@ export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
     const canvas = within(canvasElement)
 
     await step('Print once', async () => {
-      await userEvent.click(
-        await canvas.findByRole('button', { name: 'Yes, print certificate' })
-      )
+      const printButton = await canvas.findByRole('button', {
+        name: 'Yes, print certificate'
+      })
+      await expect(printButton).toBeEnabled()
+      await userEvent.click(printButton)
       await userEvent.click(
         await canvas.findByRole('button', { name: 'Print' })
       )
@@ -769,23 +778,17 @@ export const PrintIsSubmittedOnceWhileUnassignIsPending: Story = {
       )
     })
 
-    await step('Print again while unassign is still pending', async () => {
-      const printButton = await canvas.findByRole('button', {
-        name: 'Yes, print certificate'
-      })
-      await waitFor(async () => {
-        await expect(printButton).toBeEnabled()
-      })
-      await userEvent.click(printButton)
-
-      const confirmButton = canvas.queryByRole('button', { name: 'Print' })
-      if (confirmButton) {
-        await userEvent.click(confirmButton)
+    await step(
+      'Print button stays disabled while unassign is pending',
+      async () => {
+        await waitFor(async () => {
+          await expect(unassignRequested).toBe(true)
+        })
+        await expect(
+          canvas.getByRole('button', { name: 'Yes, print certificate' })
+        ).toBeDisabled()
       }
-
-      await new Promise((resolve) => setTimeout(resolve, 5000))
-      await expect(printRequestCount).toBe(1)
-    })
+    )
   }
 }
 
@@ -901,5 +904,96 @@ export const LateHttpResponseDoesNotClearPreviousPage: Story = {
         await canvas.findByTestId('text__collector____name')
       ).toHaveValue('Nomen')
     })
+  }
+}
+
+const APPLICANT_NAME = { firstname: 'Riku', surname: 'Rouvila' }
+const TEMPLATE_ID = 'test-certificate'
+
+const configWithPrintFieldShownByDeclaration = generateEventConfig({
+  id: 'print-review-test',
+  fields: [
+    {
+      id: 'applicant.name',
+      type: FieldType.NAME,
+      label: generateTranslationConfig('Applicant name')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register')
+    },
+    {
+      type: ActionType.PRINT_CERTIFICATE,
+      label: generateTranslationConfig('Print certificate'),
+      printForm: {
+        label: generateTranslationConfig('Print certificate'),
+        pages: [
+          {
+            id: 'collector.applicant-check',
+            type: PageTypes.enum.FORM,
+            title: generateTranslationConfig('Applicant check'),
+            fields: [
+              {
+                id: 'collector.applicant-confirmed',
+                type: FieldType.TEXT,
+                required: true,
+                label: generateTranslationConfig('Confirm the applicant name'),
+                conditionals: [
+                  {
+                    type: ConditionalType.SHOW,
+                    conditional: not(field('applicant.name').isFalsy())
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+})
+
+const registeredEventWithApplicantName = generateEventDocument({
+  configuration: configWithPrintFieldShownByDeclaration,
+  actions: [
+    { type: ActionType.CREATE, user: registrar },
+    {
+      type: ActionType.DECLARE,
+      user: registrar,
+      declarationOverrides: { 'applicant.name': APPLICANT_NAME }
+    },
+    {
+      type: ActionType.REGISTER,
+      user: registrar,
+      declarationOverrides: { 'applicant.name': APPLICANT_NAME }
+    }
+  ]
+})
+
+export const ReviewSendsBackForRequiredFieldShownByDeclaration: Story = {
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    offline: {
+      configs: [configWithPrintFieldShownByDeclaration],
+      events: [registeredEventWithApplicantName]
+    },
+    reactRouter: {
+      router: {
+        initialPath: '/',
+        element: <Outlet />,
+        children: [routesConfig]
+      },
+      initialPath: ROUTES.V2.EVENTS.PRINT_CERTIFICATE.REVIEW.buildPath(
+        { eventId: registeredEventWithApplicantName.id },
+        { templateId: TEMPLATE_ID }
+      )
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await canvas.findByText('Confirm the applicant name')
   }
 }

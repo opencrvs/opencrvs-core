@@ -9,19 +9,13 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import { z } from 'zod'
-import { decodeScope, EncodedScope } from './scopes'
+import { ValidEncodedScope } from './scopes'
 import { VersionedEventConfig } from '../events/EventConfig'
 import { validateRoles } from './roleValidations'
 
 export const Role = z.object({
   id: z.string().min(1),
-  scopes: z.array(
-    EncodedScope.superRefine((scope, ctx) => {
-      if (!decodeScope(scope)) {
-        ctx.addIssue({ code: 'custom', message: `Invalid scope: "${scope}"` })
-      }
-    })
-  )
+  scopes: z.array(ValidEncodedScope)
 })
 export type Role = z.infer<typeof Role>
 export const Roles = z.array(Role)

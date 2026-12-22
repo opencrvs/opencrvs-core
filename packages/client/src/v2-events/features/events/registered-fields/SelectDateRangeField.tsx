@@ -19,7 +19,7 @@ type SelectDateRangeInputProps = Omit<
   SelectInputProps,
   'value' | 'onChange' | 'options' | 'type' | 'placeholder'
 > & {
-  onChange: (newValue: SelectDateRangeValue) => void
+  onChange: (newValue: SelectDateRangeValue | null) => void
   value?: SelectDateRangeValue
   options: { value: SelectDateRangeValue; label: TranslationConfig }[]
 
@@ -39,9 +39,10 @@ function SelectDateRangeFieldInput(props: SelectDateRangeInputProps) {
   return (
     <Select.Input
       {...rest}
-      isClearable={false}
       type="SELECT"
-      onChange={(val) => onChange(SelectDateRangeValue.parse(val))}
+      onChange={(val) =>
+        onChange(val === null ? null : SelectDateRangeValue.parse(val))
+      }
     />
   )
 }

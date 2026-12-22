@@ -168,7 +168,7 @@ postgres:
 
   # pgBackRest version (major.minor.hotfix). Single source of truth for both
   # backup/restore scripts
-  pgbackrest_version: 2.59.0
+  pgbackrest_version: 2.60.1
 
   # Backup section
   backup:
@@ -187,7 +187,13 @@ postgres:
     # - ssh_key: private SSH key for passwordless connection
     #
     # Both dump and differential flows can reuse this Secret.
-    server_secret: backup-server-ssh-credentials
+    # Defaults to `backup.backup_server_secret`.
+    # server_secret: backup-server-ssh-credentials
+
+    # Secret that holds the SSH host keys of the backup server.
+    # Expected key in the Secret: known_hosts (output of `ssh-keyscan <backup server>`)
+    # Defaults to `backup.backup_known_hosts_secret`.
+    # known_hosts_secret: backup-server-known-hosts
 
     # Host:
     # host: backup server hostname or IP
@@ -198,7 +204,8 @@ postgres:
     #
     # Expected key in the Secret (example):
     # - repo1-cipher-pass: passphrase used for repo1-cipher-pass
-    encryption_secret: backup-encryption-secret
+    # Defaults to `backup.backup_encryption_secret`.
+    # encryption_secret: backup-encryption-secret
 
     # Common scheduling layer (Cron expressions). Interpretation depends on `type`.
     schedule:
@@ -221,6 +228,8 @@ postgres:
     # schedule: "0 3 * * *"   # daily at 03:00
     # encryption_secret: restore-encryption-secret
     # server_secret: backup-server-ssh-credentials
+    # Defaults to `restore.backup_known_hosts_secret`.
+    # known_hosts_secret: backup-server-known-hosts
 
     # Host:
     # host: backup server hostname or IP
@@ -487,11 +496,16 @@ rustfs:
 
     # Backup type:
     # "dump" - creates a full filesystem dump;
-    # "differential" - rsync the filesystem to a remote backup server.
+    # "differential" - copy the filesystem to a remote backup server with rclone.
+    #                  The files are encrypted with the backup encryption key (rclone crypt).
     type: dump
 
     # Name of the Kubernetes secret containing backup server SSH credentials.
     # server_secret: backup-server-ssh-credentials
+
+    # Name of the Kubernetes secret containing the SSH host keys of the backup server.
+    # Defaults to `backup.backup_known_hosts_secret`.
+    # known_hosts_secret: backup-server-known-hosts
 
     # Host:
     # host: backup server hostname or IP
@@ -509,11 +523,16 @@ rustfs:
 
     # Restore type:
     # "dump" - restore from encrypted archive;
-    # "differential" - rsync filesystem from remote backup server.
+    # "differential" - copy the filesystem from a remote backup server with rclone.
+    #                  Reads the encrypted files of the differential backup.
     type: dump
 
     # Name of the Kubernetes secret containing backup server SSH credentials.
     # server_secret: backup-server-ssh-credentials
+
+    # Name of the Kubernetes secret containing the SSH host keys of the backup server.
+    # Defaults to `restore.backup_known_hosts_secret`.
+    # known_hosts_secret: backup-server-known-hosts
 
     # Host:
     # host: backup server hostname or IP
@@ -563,6 +582,12 @@ backup:
   # - host, hostname / IP of backup server
   # - ssh_key, ssh key for passwordless connection
   backup_server_secret: backup-server-ssh-credentials
+  # Secret to store the SSH host keys of the backup server:
+  # - known_hosts, output of `ssh-keyscan <backup server>`
+  # The backup jobs only connect to a backup server that presents one of these keys.
+  # The GitHub workflow "Sync GitHub env to Kubernetes" creates the secret and never changes it.
+  # Without GitHub workflows, create it yourself, see README.
+  backup_known_hosts_secret: backup-server-known-hosts
 
   # Host:
   # host: backup server hostname or IP
@@ -586,6 +611,8 @@ restore:
   # - host, hostname / IP of backup server
   # - ssh_key, ssh key for passwordless connection
   backup_server_secret: backup-server-ssh-credentials
+  # Secret to store the SSH host keys of the backup server, see `backup.backup_known_hosts_secret`
+  backup_known_hosts_secret: backup-server-known-hosts
 
   # Host:
   # host: backup server hostname or IP
@@ -600,7 +627,7 @@ priority_class:
   enabled: false
 
 # Shared utilities image used by helper jobs and init containers.
-# This image is expected to include common tools such as curl, jq, rsync and kubectl.
+# This image is expected to include common tools such as curl, jq, rsync, rclone and kubectl.
 # Override repository or tag if you mirror OpenCRVS images into a private registry.
 utilities:
   image:

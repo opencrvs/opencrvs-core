@@ -58,6 +58,8 @@ helm upgrade --install opencrvs oci://ghcr.io/opencrvs/opencrvs-services \
 
 # Configuration options
 
+Many values have a global setting and an optional setting for one service, `<service_name>.<key>`. The chart uses the service value when it is set. An empty service value (`{}`, `[]`, `""`, `0` or `false`) is the same as no value, so the chart uses the global value. A service cannot clear a global value in this way. For example, `auth.node_selector: {}` does not remove the global `node_selector`. The flags `service_account.create` and `service_account.automount_service_account_token` are the exception. They accept `false` for one service.
+
 <table>
     <thead>
         <tr>
@@ -85,9 +87,14 @@ helm upgrade --install opencrvs oci://ghcr.io/opencrvs/opencrvs-services \
             <td>Elasticsearch port.</td>
         </tr>
         <tr>
-            <td>elasticsearch.reindex.enabled</td>
+            <td>elasticsearch.reindex_enabled</td>
             <td>true</td>
-            <td>Enable elasticsearch reindex post-deploy hook</td>
+            <td>Enable the Elasticsearch reindex post-deploy hook. The hook runs <code>pnpm reindex:prod</code> in the events image, with the same environment and secrets as the events service. If the reindex fails, the hook fails.</td>
+        </tr>
+        <tr>
+            <td>elasticsearch.reindex_deadline_seconds</td>
+            <td>10800</td>
+            <td>Maximum time of the Elasticsearch reindex hook, including the retries. If the reindex does not complete in this time, the hook fails.</td>
         </tr>
         <tr>
             <td>elasticsearch.cronjob.enabled</td>
@@ -438,6 +445,16 @@ helm upgrade --install opencrvs oci://ghcr.io/opencrvs/opencrvs-services \
             <td>service_account.automount_service_account_token</td>
             <td>true</td>
             <td>Controls <code>automountServiceAccountToken</code> on generated ServiceAccounts and workload Pod specs. Can be overridden per workload.</td>
+        </tr>
+        <tr>
+            <td>node_selector</td>
+            <td>{}</td>
+            <td>Label selector for the nodes that run OpenCRVS PODs. A node must have all the labels. The chart renders it as a required <code>nodeAffinity</code> in the POD spec. Configuration is available per service as well, add <code>&lt;service_name&gt;.node_selector</code>. The service value replaces the global value, the two are not merged. The Helm hook Jobs and the restore CronJob use <code>deployment_jobs.node_selector</code>. Example: <code>node_selector: {role: app}</code></td>
+        </tr>
+        <tr>
+            <td>tolerations</td>
+            <td>[]</td>
+            <td>Tolerations for the taints on nodes, in the Kubernetes format. Kubernetes does not start a POD on a node that has a taint that the POD does not tolerate. Use it with <code>node_selector</code> to run the PODs on a node that is kept for one app. Configuration is available per service as well, add <code>&lt;service_name&gt;.tolerations</code>. The service value replaces the global value, the two are not merged. The Helm hook Jobs and the restore CronJob use <code>deployment_jobs.tolerations</code>. Example: <code>tolerations: [{key: dedicated, operator: Equal, value: app, effect: NoSchedule}]</code></td>
         </tr>
         <tr>
             <td>strategy.type</td>
@@ -1095,4 +1112,4 @@ Helm chart has following post-install/upgrade hooks:
 - data-migration: apply data migrations to postgres
 - data-migration-analytics: apply data migrations to postgres, this hook use Countryconfig assets docker image, see documentation on how to create own analytics dashboards.
 - data-seed: initial data seed, runs only on post-install
-- elasticsearch-reindex: reindex data after deployment
+- elasticsearch-reindex: rebuild the Elasticsearch search indices from Postgres after deployment. Runs in the events image.

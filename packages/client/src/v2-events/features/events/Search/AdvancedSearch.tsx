@@ -31,6 +31,7 @@ import { useAdminStructure } from '@client/v2-events/hooks/useAdminStructure'
 import { getScope } from '@client/profile/profileSelectors'
 import { TabSearch } from './TabSearch'
 import { useUnfitSearchCriteriaNotice } from './useUnfitSearchCriteriaNotice'
+import { useLocationIds } from './useLocationIds'
 import {
   checkScopeForEventSearch,
   parseFieldSearchParams,
@@ -80,6 +81,7 @@ export function AdvancedSearch() {
 
   const adminStructure = useAdminStructure()
   const getSearchableFields = useSearchableFields()
+  const locationIds = useLocationIds()
   const [{ formValuesByTabId: initialFormValuesByTabId, unfitFieldIds }] =
     useState(() => {
       const initialState: Record<string, EventState> = {}
@@ -89,12 +91,15 @@ export function AdvancedSearch() {
       )
       for (const event of advancedSearchEvents) {
         if (currentEvent && currentEvent.id === event.id) {
-          const parsedParams = parseFieldSearchParams({
-            eventConfig: event,
-            searchParams,
-            adminStructure,
-            fields: getSearchableFields(event.id)
-          })
+          const parsedParams = parseFieldSearchParams(
+            {
+              eventConfig: event,
+              searchParams,
+              adminStructure,
+              fields: getSearchableFields(event.id)
+            },
+            locationIds
+          )
           initialState[event.id] = parsedParams.values
           unfit = parsedParams.unfitFieldIds
         } else {

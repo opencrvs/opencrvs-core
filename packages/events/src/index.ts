@@ -18,10 +18,10 @@ import {
   getInMemoryRoles,
   getInMemoryVersionedEventConfigurations
 } from './service/config/config'
-import { triggerSystemReady } from './service/config/systemReady'
 import { ensureIndexExists } from './service/indexing/indexing'
 import { ensureConnection } from './storage/postgres/events'
 import { startAnnouncementWorker } from './workers/announcementWorker'
+import { startIntegrationSyncWorker } from './workers/integrationSyncWorker'
 import { startTelemetryWorker } from './workers/telemetryWorker'
 import { getCoreSigningKey } from './request-signing'
 
@@ -59,8 +59,8 @@ export async function main() {
   }
   startAnnouncementWorker()
   startTelemetryWorker()
+  startIntegrationSyncWorker()
   server().listen(5555)
-  void triggerSystemReady()
 }
 
 // Execute when the file is run directly e.g. (ts-node -r tsconfig-paths/register src/index.ts)

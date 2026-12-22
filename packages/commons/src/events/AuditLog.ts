@@ -11,6 +11,7 @@
 
 import * as z from 'zod/v4'
 import { TokenUserType } from '../users/authentication'
+import { DistributiveOmit } from '../utils'
 import { ActionType } from './ActionType'
 
 const AuditLogEntryBase = z.object({
@@ -266,7 +267,7 @@ const EventFileGetPresignedUrlEntrySchema = AuditLogEntryBase.extend({
 const subjectOnly = z.object({ subjectId: z.string() })
 const subjectWithReason = z.object({
   subjectId: z.string(),
-  reason: z.string(),
+  reason: z.string().optional(),
   comment: z.string().optional()
 })
 
@@ -359,11 +360,6 @@ export const AuditLogEntrySchema = z.discriminatedUnion('operation', [
 
 /** A persisted audit log entry as returned from the database. */
 export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>
-
-/** Distributes Omit over a union so each variant is narrowed correctly. */
-type DistributiveOmit<T, K extends string> = T extends unknown
-  ? Omit<T, K>
-  : never
 
 /** Parameters for writing an audit log entry. All fields must be supplied
  *  explicitly by the caller — do not pass JWT or context objects. */

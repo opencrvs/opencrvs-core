@@ -15,21 +15,19 @@
  *
  * A country config keeps its own e2e tests in the `e2e/` directory. The
  * `e2e.yml` workflow of the infrastructure runs these tests after each
- * deployment to an environment that has E2E_ENABLED=true.
+ * deployment to an environment that has E2E_ENABLED=true. The workflow needs
+ * a `playwright.config.ts` in the root of the country config.
  *
- * The codemod runs only when the country config has no `e2e/` directory. It
- * does these steps:
- *   1. Copies the `e2e/` directory of the template.
- *   2. Writes the `playwright.config.ts` of the template. If the country config
- *      has a `playwright.config.ts` already, the codemod replaces it only when
- *      its `testDir` points into the missing `e2e/` directory (as in
- *      Farajaland). Otherwise, the codemod keeps the file.
+ * The codemod runs only when the country config has no e2e setup of its own:
+ * no `playwright.config.ts` and no files in the `e2e/` directory. A missing or
+ * empty `e2e/` directory counts as no files, because Git does not track an
+ * empty directory. Otherwise, the codemod does not change anything. It does
+ * these steps:
+ *   1. Copies the files of the `e2e/` directory of the template.
+ *   2. Writes the `playwright.config.ts` of the template.
  *   3. Adds the `e2e` scripts and the `@playwright/test` dev dependency to
  *      package.json, unless they are there already.
  *   4. Adds the output directories of Playwright to `.gitignore`.
- *
- * An existing `e2e/` directory holds the tests of the country. The codemod does
- * not change it.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
@@ -43,23 +41,10 @@ const PLAYWRIGHT_PACKAGE = '@playwright/test'
 const E2E_SCRIPTS = ['e2e', 'e2e:ui', 'e2e:dev']
 const IGNORED_PATHS = ['playwright-report', 'test-results']
 
-const TEST_DIR_PATTERN = /testDir\s*:\s*(["'`])(.*?)\1/
-
 function copyFile(templateDir: string, cwd: string, file: string) {
   const target = path.join(cwd, file)
   mkdirSync(path.dirname(target), { recursive: true })
   writeFileSync(target, readFileSync(path.join(templateDir, file), 'utf8'))
-}
-
-/** Whether a Playwright config only runs tests from the `e2e/` directory. */
-function pointsIntoE2EDir(config: string) {
-  const testDir = config.match(TEST_DIR_PATTERN)?.[2]
-
-  if (testDir === undefined) {
-    return false
-  }
-
-  return path.posix.normalize(testDir).split('/')[0] === E2E_DIR
 }
 
 type PackageJson = {
@@ -103,8 +88,13 @@ function withE2EPackageEntries(
 }
 
 function addE2ETests(cwd: string, templateDir: string) {
-  if (existsSync(path.join(cwd, E2E_DIR))) {
-    console.log(`  ↷ ${E2E_DIR}/ already exists, leaving it as is`)
+  if (
+    existsSync(path.join(cwd, PLAYWRIGHT_CONFIG)) ||
+    listFiles(cwd, E2E_DIR).length > 0
+  ) {
+    console.log(
+      `  ↷ ${PLAYWRIGHT_CONFIG} or files in ${E2E_DIR}/ already exist, leaving them as is`
+    )
     return false
   }
 
@@ -126,18 +116,8 @@ function addE2ETests(cwd: string, templateDir: string) {
     console.log(`  ✓ created ${file}`)
   }
 
-  const configPath = path.join(cwd, PLAYWRIGHT_CONFIG)
-  if (!existsSync(configPath)) {
-    copyFile(templateDir, cwd, PLAYWRIGHT_CONFIG)
-    console.log(`  ✓ created ${PLAYWRIGHT_CONFIG}`)
-  } else if (pointsIntoE2EDir(readFileSync(configPath, 'utf8'))) {
-    copyFile(templateDir, cwd, PLAYWRIGHT_CONFIG)
-    console.log(`  ✓ updated ${PLAYWRIGHT_CONFIG}`)
-  } else {
-    console.warn(
-      `  ⚠️  ${PLAYWRIGHT_CONFIG} does not run tests from ${E2E_DIR}/ and was left in place. Point its testDir to './${E2E_DIR}' and testMatch to '**/*.e2e.ts' to run the sample tests.`
-    )
-  }
+  copyFile(templateDir, cwd, PLAYWRIGHT_CONFIG)
+  console.log(`  ✓ created ${PLAYWRIGHT_CONFIG}`)
 
   const packageJsonPath = path.join(cwd, 'package.json')
   if (existsSync(packageJsonPath)) {

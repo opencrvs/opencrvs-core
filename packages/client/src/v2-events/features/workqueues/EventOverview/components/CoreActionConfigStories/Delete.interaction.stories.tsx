@@ -52,7 +52,7 @@ const configuration = {
         defaultMessage: 'Discard application',
         description: 'Country-configured label for the delete action'
       },
-      icon: 'ArchiveBox',
+      icon: 'ArchiveBox' as const,
       flags: []
     }
   ]
@@ -100,7 +100,7 @@ const configurationWithConditionalDelete = {
         defaultMessage: 'Discard application',
         description: 'Country-configured label for the delete action'
       },
-      icon: 'ArchiveBox',
+      icon: 'ArchiveBox' as const,
       flags: [],
       conditionals: [
         {

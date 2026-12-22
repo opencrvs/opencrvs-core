@@ -10,7 +10,8 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { sortAdministrativeAreasByParentFirst } from './analytics'
+import { importEvents, sortAdministrativeAreasByParentFirst } from './analytics'
+import { informantNotificationTestData } from '../api/notification/testData'
 import { AdministrativeArea } from '@opencrvs/toolkit/events'
 
 function area(id: string, parentId: string | null): AdministrativeArea {
@@ -80,5 +81,27 @@ describe('sortAdministrativeAreasByParentFirst', () => {
     const result = sortAdministrativeAreasByParentFirst([parent, child, parent])
     expect(result).toHaveLength(2)
     expect(result.map((a) => a.id)).toEqual(['state', 'district'])
+  })
+})
+
+describe('importEvents', () => {
+  it('does not write a record whose event type is not in analytics', async () => {
+    const [{ eventDocument }] = informantNotificationTestData
+    // A transaction that throws on any use, so the test fails if a record reaches the database.
+    const transaction = new Proxy(
+      {},
+      {
+        get: () => {
+          throw new Error('The record must not reach the analytics database')
+        }
+      }
+    )
+
+    await expect(
+      importEvents(
+        [{ ...eventDocument, type: 'not-in-analytics' }],
+        transaction as never
+      )
+    ).resolves.toBeUndefined()
   })
 })

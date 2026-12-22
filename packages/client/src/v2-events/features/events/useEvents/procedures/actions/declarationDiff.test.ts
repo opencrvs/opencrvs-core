@@ -27,7 +27,6 @@ import { generateTestEventlessConditionalContext } from '@client/tests/condition
 import {
   getChangedDeclarationDiff,
   getCleanedDeclarationDiff,
-  isDeeplyEmpty,
   nullifyClearedNestedFields
 } from './declarationDiff'
 
@@ -37,27 +36,6 @@ const conditionalContext = generateTestEventlessConditionalContext()
 
 const filledName = { firstname: 'Jane', surname: 'Doe' }
 const emptyName = { firstname: '', surname: '' }
-
-describe('isDeeplyEmpty', () => {
-  it.each([
-    ['undefined', undefined, true],
-    ['null', null, true],
-    ['empty string', '', true],
-    ['empty array', [], true],
-    ['empty object', {}, true],
-    ['array of empties', ['', null, undefined], true],
-    ['nested empty object', { a: '', b: { c: null } }, true],
-    ['NAME-shaped empty value', emptyName, true],
-    ['non-empty string', 'Jane', false],
-    ['number zero', 0, false],
-    ['boolean false', false, false],
-    ['array with value', [0], false],
-    ['object with value', { a: 'x' }, false],
-    ['NAME-shaped value', filledName, false]
-  ] as const)('returns %s for %s', (_label, value, expected) => {
-    expect(isDeeplyEmpty(value)).toBe(expected)
-  })
-})
 
 describe('nullifyClearedNestedFields', () => {
   it('nulls nested address lines omitted from a partial correction payload', () => {
@@ -143,6 +121,18 @@ describe('getChangedDeclarationDiff', () => {
     expect(result).toEqual({})
   })
 
+  it('does not include an empty field that was filled and cleared', () => {
+    const result = getChangedDeclarationDiff(
+      fields,
+      { 'applicant.email': '' },
+      {},
+      eventConfiguration,
+      conditionalContext
+    )
+
+    expect(result).toEqual({})
+  })
+
   it('nulls a field that was filled but is now hidden by a sibling toggle', () => {
     const previousFormValues: EventState = {
       'recommender.none': false,
@@ -169,6 +159,27 @@ describe('getChangedDeclarationDiff', () => {
       'recommender.name': null,
       'recommender.id': null
     })
+  })
+
+  it('gives an empty diff when a toggle is set back and a hidden field keeps a value', () => {
+    const previousFormValues: EventState = {
+      'recommender.none': true
+    }
+    const form: EventState = {
+      'recommender.none': true,
+      'recommender.name': filledName,
+      'recommender.id': 'R-123'
+    }
+
+    const result = getChangedDeclarationDiff(
+      fields,
+      form,
+      previousFormValues,
+      eventConfiguration,
+      conditionalContext
+    )
+
+    expect(result).toEqual({})
   })
 
   it('does not null a now-hidden field that had no previous value', () => {

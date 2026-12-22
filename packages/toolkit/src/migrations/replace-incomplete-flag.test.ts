@@ -10,7 +10,10 @@
  */
 import { Project } from 'ts-morph'
 import { describe, expect, it } from 'vitest'
-import { replaceIncompleteFlag } from './replace-incomplete-flag'
+import {
+  removeIncompleteFlagTranslation,
+  replaceIncompleteFlag
+} from './replace-incomplete-flag'
 
 function run(source: string) {
   const project = new Project({ useInMemoryFileSystem: true })
@@ -75,5 +78,22 @@ import { InherentFlags } from '@opencrvs/toolkit/events'
 const query = { flags: { anyOf: [InherentFlags.INCOMPLETE] } }
 `)
     expect(run(text)).toMatchObject({ changed: false, text })
+  })
+
+  it('removes the translation of the flag', () => {
+    const file = {
+      header: 'id,description,en,fr',
+      body: [
+        'flags.builtin.certified.label,Label for flag,Certified,Certifié',
+        'flags.builtin.incomplete.label,Label for flag,Incomplete,Incomplet'
+      ],
+      newline: '\n',
+      trailingNewline: true
+    }
+
+    expect(removeIncompleteFlagTranslation(file)).toBe(true)
+    expect(file.body).toEqual([
+      'flags.builtin.certified.label,Label for flag,Certified,Certifié'
+    ])
   })
 })

@@ -97,20 +97,6 @@ export const derivedVariables = [
     scope: 'ENVIRONMENT'
   },
   {
-    name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
-    valueLabel: 'COUNTRYCONFIG_INTEGRATION_CLIENT_ID',
-    valueType: 'SECRET',
-    type: 'disabled',
-    scope: 'ENVIRONMENT'
-  },
-  {
-    name: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
-    valueLabel: 'COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET',
-    valueType: 'SECRET',
-    type: 'disabled',
-    scope: 'ENVIRONMENT'
-  },
-  {
     name: 'SUPER_USER_PASSWORD',
     valueLabel: 'SUPER_USER_PASSWORD',
     valueType: 'SECRET',
@@ -120,6 +106,13 @@ export const derivedVariables = [
   {
     name: 'ENCRYPTION_KEY',
     valueLabel: 'ENCRYPTION_KEY',
+    valueType: 'SECRET',
+    type: 'disabled',
+    scope: 'ENVIRONMENT'
+  },
+  {
+    name: 'KUBE_ETCD_ENCRYPTION_KEY',
+    valueLabel: 'KUBE_ETCD_ENCRYPTION_KEY',
     valueType: 'SECRET',
     type: 'disabled',
     scope: 'ENVIRONMENT'

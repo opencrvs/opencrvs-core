@@ -62,9 +62,9 @@ auth:
   env:
     TWO_FA_ENABLED: false
 
+# Hardcode values for local development, so that
+# Tilt can render the chart with `helm template` without looking up a secret in the cluster.
 countryconfig:
-  # Hardcode values for local development, so that
-  # Tilt can render the chart with `helm template` without looking up a secret in the cluster.
   integration_client_id: '3c726498-2b2f-47ae-8e53-f6e406a0de13'
   integration_client_secret: 's3cr3t'
 

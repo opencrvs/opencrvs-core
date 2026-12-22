@@ -29,6 +29,9 @@ import path from 'path'
 const DEFINE_CONFIG_NAME = 'defineConfig'
 const TOOLKIT_EVENTS_MODULE = '@opencrvs/toolkit/events'
 
+/** The module alias of the constants of a country config. */
+export const CONSTANTS_MODULE = '@countryconfig/constants'
+
 export function location(node: Node) {
   const relPath = path.relative(
     process.cwd(),
@@ -218,13 +221,13 @@ export function applyTextEdits(sourceFile: SourceFile, edits: TextEdit[]) {
   sourceFile.replaceWithText(text)
 }
 
-/** Finds the value import of the toolkit's events module, if the file has one. */
-function findToolkitImport(sourceFile: SourceFile) {
+/** Finds the value import of the module, if the file has one. */
+export function findValueImport(sourceFile: SourceFile, moduleName: string) {
   // A type-only import cannot carry a function, and a namespace import cannot
   // be given named imports, so neither is extended
   return sourceFile.getImportDeclaration(
     (declaration) =>
-      declaration.getModuleSpecifierValue() === TOOLKIT_EVENTS_MODULE &&
+      declaration.getModuleSpecifierValue() === moduleName &&
       !declaration.isTypeOnly() &&
       !declaration.getNamespaceImport()
   )
@@ -236,7 +239,7 @@ function findToolkitImport(sourceFile: SourceFile) {
  * name is free, or undefined when the file binds that name to something else.
  */
 export function findToolkitImportName(sourceFile: SourceFile, name: string) {
-  const imported = findToolkitImport(sourceFile)
+  const imported = findValueImport(sourceFile, TOOLKIT_EVENTS_MODULE)
     ?.getNamedImports()
     .find((namedImport) => namedImport.getName() === name)
 
@@ -253,9 +256,18 @@ export function findToolkitImportName(sourceFile: SourceFile, name: string) {
 
 /** Adds the toolkit export to the file's toolkit import, unless already imported. */
 export function addToolkitImport(sourceFile: SourceFile, name: string) {
-  const toolkitImport = findToolkitImport(sourceFile)
+  addNamedImport(sourceFile, TOOLKIT_EVENTS_MODULE, name)
+}
 
-  if (!toolkitImport) {
+/** Adds the export to the file's import of the module, unless already imported. */
+export function addNamedImport(
+  sourceFile: SourceFile,
+  moduleName: string,
+  name: string
+) {
+  const moduleImport = findValueImport(sourceFile, moduleName)
+
+  if (!moduleImport) {
     const imports = sourceFile.getImportDeclarations()
     const lastImport = imports[imports.length - 1]
 
@@ -263,12 +275,12 @@ export function addToolkitImport(sourceFile: SourceFile, name: string) {
     // (single quotes, no semicolon) rather than ts-morph's defaults
     sourceFile.insertStatements(
       lastImport ? lastImport.getChildIndex() + 1 : 0,
-      `import { ${name} } from '${TOOLKIT_EVENTS_MODULE}'`
+      `import { ${name} } from '${moduleName}'`
     )
     return
   }
 
-  const alreadyImported = toolkitImport
+  const alreadyImported = moduleImport
     .getNamedImports()
     .some((namedImport) => namedImport.getName() === name)
 
@@ -276,12 +288,12 @@ export function addToolkitImport(sourceFile: SourceFile, name: string) {
     return
   }
 
-  const namedImports = toolkitImport.getNamedImports()
+  const namedImports = moduleImport.getNamedImports()
 
   // ts-morph's addNamedImport collapses a multi-line import onto one line, so
   // the import is rewritten keeping one name per line when it had them
-  if (toolkitImport.getDefaultImport() || namedImports.length === 0) {
-    toolkitImport.addNamedImport(name)
+  if (moduleImport.getDefaultImport() || namedImports.length === 0) {
+    moduleImport.addNamedImport(name)
     return
   }
 
@@ -289,13 +301,11 @@ export function addToolkitImport(sourceFile: SourceFile, name: string) {
     ...namedImports.map((namedImport) => namedImport.getText()),
     name
   ]
-  const specifiers = toolkitImport.getText().includes('\n')
+  const specifiers = moduleImport.getText().includes('\n')
     ? `{\n  ${names.join(',\n  ')}\n}`
     : `{ ${names.join(', ')} }`
 
-  toolkitImport.replaceWithText(
-    `import ${specifiers} from '${TOOLKIT_EVENTS_MODULE}'`
-  )
+  moduleImport.replaceWithText(`import ${specifiers} from '${moduleName}'`)
 }
 
 /** Re-indents the lines after the first from the indentation `from` to `to`. */
@@ -322,7 +332,20 @@ export function insertIntoAction(
   const anchor =
     action.getProperty('label') ?? action.getPropertyOrThrow('type')
 
-  const text = action.getSourceFile().getFullText()
+  return insertAfterProperty(action, anchor, properties)
+}
+
+/**
+ * Returns the edit inserting the properties into the object literal after the
+ * anchor property, in the object's own layout: on lines of their own at the
+ * anchor's indentation, or inline when the object is on one line.
+ */
+export function insertAfterProperty(
+  literal: ObjectLiteralExpression,
+  anchor: Node,
+  properties: string[]
+): TextEdit[] {
+  const text = literal.getSourceFile().getFullText()
   const anchorLayout = layoutOf(anchor)
   const indent = indentationOf(anchor)
 
@@ -341,7 +364,7 @@ export function insertIntoAction(
       : [insertAt(anchor.getEnd(), ','), insertAt(position, lines.join(','))]
   }
 
-  const separator = action.getText().includes('\n') ? `,\n${indent}` : ', '
+  const separator = literal.getText().includes('\n') ? `,\n${indent}` : ', '
 
   return [
     insertAt(

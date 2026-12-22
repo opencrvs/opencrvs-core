@@ -81,3 +81,9 @@ mosip_api:
     MOSIP_WEBSUB_TOPIC: CREDENTIAL_ISSUED
     MOSIP_CENTER_ID: 10123
     MOSIP_MACHINE_ID: 10234
+  # The OpenCRVS system client of mosip-api. The opencrvs-services chart makes
+  # this Secret when its `integrations` list has MOSIP.
+  secrets:
+    mosip-integration-client:
+      - MOSIP_INTEGRATION_CLIENT_ID:OPENCRVS_CLIENT_ID
+      - MOSIP_INTEGRATION_CLIENT_SECRET:OPENCRVS_CLIENT_SECRET

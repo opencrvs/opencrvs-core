@@ -270,7 +270,10 @@ export const CleanedUpCorrectionPayload: Story = {
             toVersionedEventConfig(overriddenEventConfig)
           ])
         ],
-        event: [tRPCMsw.event.get.query(() => overriddenEvent)],
+        event: [
+          tRPCMsw.event.get.query(() => overriddenEvent),
+          tRPCMsw.event.search.query(() => ({ results: [], total: 0 }))
+        ],
         actions: [
           tRPCMsw.event.actions.correction.request.request.mutation(
             async (payload) => {

@@ -35,7 +35,7 @@ Import each part of the toolkit from its own entry point:
 | `@opencrvs/toolkit/conditionals`         | Conditionals that show, enable or validate form fields, for example `defineFormConditional`, `not`, `or` and `never`.                     |
 | `@opencrvs/toolkit/scopes`               | Scopes that give permissions to users, for example `defineScopes` and `encodeScope`.                                                      |
 | `@opencrvs/toolkit/roles`                | User roles: `defineRoles` and the `Role` and `Roles` schemas.                                                                             |
-| `@opencrvs/toolkit/authentication`       | Token helpers, for example `isServiceToken`, `SERVICE_USER_ID` and `getUserId`.                                                           |
+| `@opencrvs/toolkit/authentication`       | Token helpers, for example `getUserId` and `getTokenPayload`.                                                                             |
 | `@opencrvs/toolkit/request-signing`      | `coreRequestAuth`, a Hapi auth strategy that verifies signed requests from OpenCRVS core, and `createTestCoreKey` for tests.              |
 | `@opencrvs/toolkit/api`                  | `createClient(baseUrl, token)`, a typed tRPC client for the OpenCRVS events API.                                                          |
 | `@opencrvs/toolkit/application-config`   | Configuration of the application, the client and the login page: `defineApplicationConfig`, `defineClientConfig` and `defineLoginConfig`. |
@@ -139,7 +139,6 @@ Manages deployment environments. Run it from the root directory of your infrastr
 | `upgrade`          | Upgrades the configuration of an environment.     |
 | `update-workflows` | Updates the environment options of the workflows. |
 | `users`            | Manages the users of an environment.              |
-| `swarm-to-k8s`     | Moves a Docker Swarm configuration to Kubernetes. |
 
 For example, to create a new environment, run:
 

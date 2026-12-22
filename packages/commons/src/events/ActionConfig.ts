@@ -16,6 +16,7 @@ import { ActionFormConfig, DeclarationFormConfig } from './FormConfig'
 import { DeduplicationConfig } from './DeduplicationConfig'
 import { ActionFlagConfig } from './Flag'
 import { ActionConditional } from './Conditional'
+import { AvailableIcons } from '../icons'
 
 export const DeclarationReviewConfig = z
   .object({
@@ -35,14 +36,7 @@ export const ActionConfigBase = z.object({
     .optional()
     .default([])
     .describe('Flag actions which are executed when the action is performed.'),
-  /**
-   * Icon representing the action.
-   *
-   * This could reference AvailableIcons, but it was causing TS7056 error:
-   * "The inferred type of this node exceeds the maximum length the compiler will serialize. An explicit type annotation is needed."
-   * for EventConfig.d.ts.
-   */
-  icon: z.string().describe('Icon representing the action').optional(),
+  icon: AvailableIcons.describe('Icon representing the action').optional(),
   conditionals: z
     .array(ActionConditional)
     .optional()

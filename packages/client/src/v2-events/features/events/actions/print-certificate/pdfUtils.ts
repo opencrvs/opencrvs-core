@@ -48,7 +48,7 @@ import { getUsersFullName } from '@client/v2-events/utils'
 import { getFormDataStringifier } from '@client/v2-events/hooks/useFormDataStringifier'
 import { LocationSearch } from '@client/v2-events/features/events/registered-fields'
 import { AdminStructureItem } from '@client/utils/referenceApi'
-import { toFileUrl } from '@client/v2-events/cache'
+import { ensureFileCached, toFileUrl } from '@client/v2-events/cache'
 
 interface FontFamilyTypes {
   normal: string
@@ -706,6 +706,11 @@ async function downloadAndEmbedImages(svgString: string): Promise<string> {
       // covers external resources (logos, passport photos) and same-origin paths
       // served by the service worker cache (e.g. /users/<id>/sig.png).
       if (href && isFetchableHref(href)) {
+        if (href.startsWith('/')) {
+          // A file of the record can still be downloading after the assignment.
+          await ensureFileCached(href.slice(1))
+        }
+
         const response = await fetch(href)
         const blob = await response.blob()
 

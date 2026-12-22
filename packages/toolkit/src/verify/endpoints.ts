@@ -96,7 +96,7 @@ const SECURED_ENDPOINTS: readonly EndpointCheck[] = [
     })
   ),
   { method: 'POST', path: '/trigger/telemetry' },
-  { method: 'GET', path: '/trigger/system/ready' },
+  { method: 'POST', path: '/reindex' },
   {
     method: 'GET',
     path: `/certificates/${PROBE_SEGMENT}`,
@@ -107,6 +107,7 @@ const SECURED_ENDPOINTS: readonly EndpointCheck[] = [
   { method: 'GET', path: '/config/workqueues' },
   { method: 'GET', path: '/config/locations' },
   { method: 'GET', path: '/config/roles' },
+  { method: 'GET', path: '/config/integrations' },
   { method: 'GET', path: '/config/events' },
   { method: 'GET', path: '/config/users' }
 ]
@@ -208,7 +209,7 @@ function securedDetail(status: CheckStatus): string {
  * serves the copy core requires *at that version*, which is the same template
  * the `add-translations` codemod adds rows from.
  */
-const TEMPLATE_VERSION = '2.1'
+const TEMPLATE_VERSION = '2.2'
 
 /** The translation bundles a country config serves, one per CSV file core owns. */
 const TRANSLATED_APPLICATIONS = ['client', 'login'] as const

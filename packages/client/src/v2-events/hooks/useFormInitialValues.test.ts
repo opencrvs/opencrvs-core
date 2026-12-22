@@ -180,4 +180,28 @@ describe('computeInitialValues', () => {
 
     expect(result['b']).toBe('from-previous-page')
   })
+
+  it('fills in a default inside a field group without changing the given form values', () => {
+    const pet: FieldConfig = {
+      id: 'pet',
+      type: FieldType.FIELD_GROUP,
+      label: t('Pet'),
+      fields: [
+        {
+          id: 'species',
+          type: FieldType.TEXT,
+          required: false,
+          conditionals: [],
+          defaultValue: 'dog',
+          label: t('Species')
+        }
+      ]
+    }
+    const formValues = { pet: { name: 'Rex' } } as EventState
+
+    const result = run([pet], formValues)
+
+    expect(result).toEqual({ pet: { name: 'Rex', species: 'dog' } })
+    expect(formValues).toEqual({ pet: { name: 'Rex' } })
+  })
 })

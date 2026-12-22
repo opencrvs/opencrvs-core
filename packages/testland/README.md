@@ -101,6 +101,7 @@ OpenCRVS Core calls the following endpoints. You can run `npx @opencrvs/toolkit 
 - `GET /config/events`: event configurations
 - `GET /config/workqueues`: workqueue configurations
 - `GET /config/roles`: user roles and their scopes
+- `GET /config/integrations`: the integrations that the deployment declares, with their client ids and scopes. Events reads it every 60 seconds.
 - `GET /config/locations`: administrative areas, offices and health facilities, used for data seeding
 - `GET /config/users`: default users, used for data seeding (requires authentication)
 - `GET /certificates` & `GET /certificates/{id}`: certificate templates (requires authentication)
@@ -119,12 +120,11 @@ OpenCRVS Core calls the following endpoints. You can run `npx @opencrvs/toolkit 
 
 - `POST /trigger/events/{event}/actions/{action}`: called when an action is performed on an event. This is where you can integrate with external systems, or generate registration numbers on `REGISTER`. See [Action Confirmation](#action-confirmation).
 - `POST /trigger/user/*`: one route per user notification, such as `/trigger/user/user-created`, `/trigger/user/reset-password` or `/trigger/user/2fa`, to be sent to users by SMS, email or another method
-- `GET /trigger/system/ready`: called by the events service on startup to register integrations
 - `POST /trigger/telemetry`: receives usage reports from the events service
+- `POST /reindex`: receives the records in batches when core rebuilds its search indices, to fill the analytics database
 
 **Other**
 
-- `POST /reindex`: receives events from Core when it reindexes, to populate the analytics database
 - `GET /ping`: health check endpoint used for monitoring
 - `POST /email`: sends an email, used internally e.g. for monitoring alerts and deployment notifications. It is blocked from outside the cluster in deployed environments.
 
@@ -140,8 +140,6 @@ These endpoints are examples and are not required by OpenCRVS Core.
 - `POST /trigger/events/adoption/actions/REGISTER`: seals the original birth record of the adopted child, then generates the registration number and sends the informant notification. The registration is rejected if sealing fails.
 - `/verifiable-credentials/*` and `/_demo-issuer/*`: verifiable credential issuance examples
 - `GET /locations` & `GET /administrative-areas`: QA tool pages for the location write APIs, with `GET /{locations|administrative-areas}/search`, `POST`, `PUT /{id}` and `DELETE /{id}/versions/{versionId}` routes that proxy search and writes to the gateway
-- `/graphql`: proxies requests to the Core gateway
-- `GET /{param*}`: serves the [public](public) folder, a page for printing all registrations
 
 **<a href="https://documentation.opencrvs.org/technical/guides/configuration">Read our documentation</a> in order to learn how to make your own country configuration!**
 

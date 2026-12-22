@@ -10,10 +10,14 @@
  */
 import * as Hapi from '@hapi/hapi'
 import * as Joi from 'joi'
-import { unauthorized } from '@hapi/boom'
+import { locked, unauthorized } from '@hapi/boom'
 import { TokenUserType, logger } from '@opencrvs/commons'
+import { INACTIVE_OFFICE_MESSAGE } from '@auth/constants'
 import { verifyRefreshToken } from '@auth/features/authenticate/service'
-import { refreshToken } from '@auth/features/refresh/service'
+import {
+  InactiveOfficeRefreshError,
+  refreshToken
+} from '@auth/features/refresh/service'
 
 interface IRefreshPayload {
   token: string
@@ -27,18 +31,23 @@ export default async function refreshHandler(request: Hapi.Request) {
     return unauthorized()
   }
 
-  const { sub, userType, familyId, jti } = decodedOrError.right
+  const { sub, userType, familyId, jti, iat } = decodedOrError.right
 
   try {
     const tokens = await refreshToken(
       sub,
       userType as TokenUserType,
       familyId,
-      jti
+      jti,
+      iat
     )
     return tokens
   } catch (err) {
     logger.error(`Failed to refresh token: ${err}`)
+    if (err instanceof InactiveOfficeRefreshError) {
+      // Login returns the same status and message for an inactive office.
+      return locked(INACTIVE_OFFICE_MESSAGE)
+    }
     return unauthorized()
   }
 }

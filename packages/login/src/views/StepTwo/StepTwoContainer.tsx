@@ -37,6 +37,8 @@ import {
 import { usePersistentCountryLogo } from '@login/common/LoginBackgroundWrapper'
 import { Container, FormWrapper, LogoContainer } from '@login/views/Common'
 import { NotificationEvent } from '@login/utils/authApi'
+import { Navigate } from 'react-router-dom'
+import { STEP_ONE } from '@login/navigation/routes'
 
 const FORM_NAME = 'STEP_TWO'
 
@@ -57,6 +59,11 @@ export function StepTwoContainer() {
   React.useEffect(() => {
     if (appName) document.title = appName
   }, [appName])
+
+  // The login state is lost on a reload, so the user must log in again
+  if (!stepOneDetails.nonce) {
+    return <Navigate to={STEP_ONE} replace />
+  }
 
   // mobile and email arrive already masked from the auth service
   const mobileNumber = stepOneDetails.mobile

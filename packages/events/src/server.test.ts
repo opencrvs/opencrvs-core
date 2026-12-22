@@ -307,7 +307,9 @@ test('API response is returned when internal request is made with valid token', 
   expect(response).toEqual({
     id: user.id,
     role: user.role,
-    status: user.status
+    status: user.status,
+    primaryOfficeId: user.primaryOfficeId,
+    credentialsUpdatedAt: null
   })
 })
 

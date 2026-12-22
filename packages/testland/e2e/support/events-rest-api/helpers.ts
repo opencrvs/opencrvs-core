@@ -105,3 +105,16 @@ export async function createRegisteredEvent(registrarToken: string) {
   const { eventId } = await createDeclaration(registrarToken)
   return eventId
 }
+
+export async function createRegisteredEventForAgent() {
+  const registrarToken = await getToken(CREDENTIALS.REGISTRAR)
+  const { eventId, declaration } = await createDeclaration(registrarToken)
+
+  const agentToken = await getToken(CREDENTIALS.REGISTRATION_OFFICER)
+  const client = createClient(`${GATEWAY_HOST}/events`, `Bearer ${agentToken}`)
+  const agentId: string = JSON.parse(
+    Buffer.from(agentToken.split('.')[1], 'base64').toString()
+  ).sub
+
+  return { eventId, declaration, client, agentId }
+}

@@ -14,12 +14,18 @@ Prefer the existing docs for key concepts instead of re-deriving:
 
 - Run every task via `nx run`, or `lerna run` (lerna is an nx front-end). Tasks have dependencies which nx resolves, see `nx.json`.
 - Root scripts (typecheck, lint, test) run across all packages via lerna.
+- A checkout can be shallow. Before `git log --since`, `git log --merges` or `git bisect`, run `git fetch --shallow-since=<date> origin develop` or `git fetch --unshallow`.
 
 ```bash
 pnpm typecheck                             # or lint / test
 nx run @opencrvs/gateway:test              # one package, dependencies resolved
 lerna run test --scope @opencrvs/gateway   # equivalent
 ```
+
+## Agent sandboxes
+
+- The checkout can be shallow (`git rev-parse --is-shallow-repository` prints `true`). Then `git log -- <file>` shows only one commit. Use `gh api 'repos/opencrvs/opencrvs-core/commits?path=<file>&sha=develop'` to get the history of a file.
+- A sandbox without root access and without the Chromium system libraries (for example `libnss3` and `libnspr4`) cannot run the E2E tests. Use the `playwright-report-*` artifacts of the CI run instead. See `packages/testland/e2e/README.md`.
 
 ## Communication
 

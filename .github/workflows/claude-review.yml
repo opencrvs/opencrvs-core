@@ -12,13 +12,25 @@ name: Claude PR review
 # stricter review. .github/scripts/claude-review/risk.md has the rules. Claude
 # returns the level as structured output, and a later step adds the label
 # "risk: <level>" to the PR. A new review with "@claude review" updates the
-# label.
+# label. For a PR from the OpenCRVS Factory App, Claude also picks the
+# reviewers (1, or 2 for a high risk), and the "request-reviewers" job asks them
+# for a review and posts their GitHub handles in Slack. For other PRs, the
+# author chooses the reviewers. People get a Slack alert when they add their
+# handle as a keyword.
 
 on:
   pull_request:
     types: [opened, ready_for_review]
   issue_comment:
     types: [created]
+
+env:
+  # The people who can review. Claude picks from this list, and the
+  # "request-reviewers" job refuses anyone who is not on it.
+  REVIEWERS: rikukissa cibelius jamil314 makelicious naftis Nil20 tahmidrahman-dsi pankaj-pant zangetsu101
+  # Only for PRs that change infrastructure. See the prompt.
+  INFRA_REVIEWER: adskyiproger
+  SLACK_CHANNEL: C08FCLKER8X
 
 jobs:
   review:
@@ -34,6 +46,10 @@ jobs:
         github.event.issue.pull_request &&
         contains(github.event.comment.body, '@claude review'))
     runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      risk: ${{ steps.label.outputs.risk }}
+      reviewers: ${{ steps.label.outputs.reviewers }}
     permissions:
       contents: read
       pull-requests: write
@@ -41,6 +57,8 @@ jobs:
       id-token: write
     env:
       PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+      # On an issue_comment event, the issue is the PR and its user is the PR author.
+      PR_AUTHOR: ${{ github.event.pull_request.user.login || github.event.issue.user.login }}
     concurrency:
       group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
       cancel-in-progress: false
@@ -57,24 +75,57 @@ jobs:
             --jq '.[] | select(.body | contains("<!-- claude-review -->")) | .id')
           if [ -n "$found" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
 
+      # Claude reads the history of the changed files with `git log` and
+      # `git show`. With blob:none, git fetches all commits (46 MB), but it
+      # fetches the content of a file only when a command needs it. A full
+      # clone is 1 GB. Claude cannot use `git blame`: here it fetches each old
+      # version of the file, and on a file with a long history it takes minutes.
       - uses: actions/checkout@v4
         if: steps.guard.outputs.skip != 'true'
         with:
           ref: refs/pull/${{ env.PR_NUMBER }}/head
-          fetch-depth: 1
+          fetch-depth: 0
+          filter: blob:none
 
       # Use the risk rules of the default branch. The PR branch can be older
       # than the rules, and a PR must not change the rules that classify it.
+      # Do not add --depth to the fetch. It makes the clone shallow, and then
+      # Claude cannot read the history.
       - name: Get the risk rules
         if: steps.guard.outputs.skip != 'true'
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          git fetch --depth=1 origin "$DEFAULT_BRANCH"
+          git fetch origin "$DEFAULT_BRANCH"
           mkdir -p .claude-review
           git show FETCH_HEAD:.github/scripts/claude-review/risk.md > .claude-review/risk.md
           git show FETCH_HEAD:.github/scripts/claude-review/risk-schema.json > .claude-review/risk-schema.json
           echo "schema=$(jq -c . .claude-review/risk-schema.json)" >> "$GITHUB_ENV"
+
+      # GitHub suggests reviewers from the history of the changed lines. Claude
+      # reads the file. An empty list is normal.
+      - name: Get the suggested reviewers
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api graphql \
+            -f query='query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){suggestedReviewers{reviewer{login}}}}}' \
+            -f o='${{ github.repository_owner }}' -f n='${{ github.event.repository.name }}' -F p="$PR_NUMBER" \
+            --jq '.data.repository.pullRequest.suggestedReviewers[].reviewer.login' \
+            > .claude-review/suggested-reviewers.txt || : > .claude-review/suggested-reviewers.txt
+
+      # `gh pr view --comments` does not show inline comments. Claude reads the
+      # earlier inline comments from this file, so that a new review does not
+      # post the same finding again. An empty file is normal.
+      - name: Get the earlier inline comments
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${{ github.repository }}/pulls/$PR_NUMBER/comments" \
+            --jq '.[] | "\(.user.login) on \(.path):\(.line // .original_line):\n\(.body)\n---"' \
+            > .claude-review/inline-comments.txt || : > .claude-review/inline-comments.txt
 
       - uses: anthropics/claude-code-action@v1
         id: claude
@@ -85,6 +136,7 @@ jobs:
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ env.PR_NUMBER }}
+            PR AUTHOR: ${{ env.PR_AUTHOR }}
 
             Review this pull request. The PR head is checked out.
 
@@ -111,10 +163,25 @@ jobs:
             Then do the normal review below. If the risk level is high, also do the
             high-risk review in that file.
 
+            Read the code before you judge it. The diff alone is not enough. For
+            each changed function:
+            - Read the whole function and the file around it.
+            - Find the callers with Grep, and read them.
+            - When the code calls another package or service, read the code that
+              receives the call. When the client predicts a result of the
+              server, read the server code that makes the real decision.
+            - Read the history of the file with `git log --oneline -- <path>` and
+              `git show <commit>`. An earlier PR can show the pattern that the
+              code must follow, or the reason for the old code.
+            You cannot install the dependencies or run code here.
+
             For the normal review, read the diff one time for each of these questions:
             1. Requirements: Does the change do each thing that the issue asks?
                Does it change a behavior, a default, a limit or a constant that
-               the issue and the description do not explain?
+               the issue and the description do not explain? Does it fix the
+               cause or only the symptom? For example, if the compiler accepted
+               a wrong value, can a more precise type stop the same error in
+               other places?
             2. Standards: Does the diff break a rule on the coding standards
                pages? Check every rule on those pages. When a comment reports a
                broken rule, name the page and the heading of the rule instead of
@@ -126,49 +193,117 @@ jobs:
             4. Failure paths: What happens on an error, a timeout, a retry, two
                requests at the same time, an empty or null value, or a large
                amount of data? What happens to the data that exists before this
-               change?
-            5. Tests: Does a test fail if the change is reverted? Do the tests
-               cover the failure paths from question 4?
+               change? After a partial success, which state does a `catch` block
+               leave set? In a shell script, does `|| true` hide an error, and do
+               the quotes let the shell expand each variable?
+            5. Other paths: Does the fix cover every path to the bug? If the
+               change resets or clears a value, find every other place that
+               writes the value. Can one of them bring back the old value? If the
+               client simulates a server action, does it send the same input as
+               the real request, and does it check in the same order as the
+               server? When you find a fault, look for the same fault in the rest
+               of the file and the package.
+            6. Tests: A test that fails when the change is reverted is not
+               enough. Does the test create the state that causes the bug in
+               production? Does it pass when the feature is always on or always
+               off? For example, a test that checks that a button is disabled
+               must also check that the button was enabled before. Does the test
+               wait for a signal or for a fixed time? Do the tests cover the
+               failure paths from question 4?
 
             Before you post a finding, try to prove that the finding is wrong. Read
             the code around it, and look for the case in other files. For example,
             the test that you think is missing can be in a different folder. Post
-            the finding only if you can name the line that is wrong and the rule or
-            requirement that it breaks.
+            the finding only if you can name the line that is wrong, and also a
+            case that gives a wrong result or the rule that the line breaks.
 
-            Mark each finding "Must fix" or "Suggestion". A finding is "Must fix"
-            when it breaks the spec or causes a bug. Then write these parts, with
-            one or two sentences for each part:
-            1. What is wrong, and which rule or requirement it breaks.
-            2. Why it matters.
-            3. The steps to fix it. Do not write a full new implementation.
-            4. A test that would catch it.
+            Give each finding one of these types:
+            - "Must fix": the code breaks the spec or causes a bug.
+            - "Suggestion": the code works, but a change makes it better.
+            - "Question": the code looks wrong, but the intent is not clear. Ask
+              the author. If the code is correct, ask for a comment that gives
+              the reason.
+
+            Write each finding in a few short sentences:
+            1. What is wrong. Give a case with real values or real steps.
+            2. The evidence. Link each line in another file with a permalink:
+               https://github.com/${{ github.repository }}/blob/<head commit>/<path>#L<first>-L<last>.
+               Get the head commit with `git log -1 --format=%H`.
+            3. One clear request to the author. Give the steps to fix it, or a
+               short code example when the code is shorter than the words. Do not
+               write a full new implementation.
+            If a test can catch the fault, name the test. If the same fault is on
+            a line that the PR does not change, say so. The author can fix it in
+            this PR or in a separate PR.
 
             If the issue, a standards page or an ADR is not clear enough to judge a
             part of the change, say so in the summary and name the document. That
             is a gap in the spec, not a fault in the code.
 
-            Use mcp__github_inline_comment__create_inline_comment with confirmed: true
-            for issues tied to specific lines. Use `gh pr comment` for one short
-            top-level summary, and start that summary with the line <!-- claude-review -->.
-            The second line of the summary is "**Risk: <level>.** <reason>". For a high
-            risk, the summary also names the area that a maintainer who knows it must
-            review. The next line is the verdict: "No findings", or the number of
-            "Must fix" findings and the number of suggestions.
-            If earlier review comments exist (check `gh pr view --comments`),
-            don't repeat points already made. Only post GitHub comments.
+            Post each finding, of each type, as an inline comment
+            with mcp__github_inline_comment__create_inline_comment and
+            confirmed: true. Put the comment on the changed line that the finding
+            is about. For a missing test, use the changed line that the test must
+            cover. GitHub accepts an inline comment only on a line in the diff. If
+            no changed line fits the finding, put the finding in the summary and
+            say why.
 
-            Return the risk level and a one-sentence reason as the structured output.
-            The workflow adds the risk label to the PR.
+            Use `gh pr comment` for one short top-level summary, and start that
+            summary with the line <!-- claude-review -->. The second line of the
+            summary is "**Risk: <level>.** <reason>". For a high risk, the summary
+            also names the area that a maintainer who knows it must review. The
+            next line is the verdict: "No findings", or the number of findings of
+            each type. Then write two short lines:
+            - "Checked:" the code outside the diff that you read, for example the
+              callers, the server code or the history.
+            - "Not checked:" what you could not check. You cannot run the code or
+              the tests, so do not write that a test passes or fails. Write what
+              the test checks.
+            After these lines, the summary can have short notes for the person who
+            reviews the PR, for example a gap in the spec or a missing issue. Do
+            not write the inline findings again in the summary.
+
+            Do not repeat the points of earlier reviews. Read the earlier comments
+            with `gh pr view --comments`. That command does not show inline
+            comments, so read the earlier inline comments in
+            .claude-review/inline-comments.txt. Only post GitHub comments.
+
+            Then choose the reviewers for a person to review the PR. Do this only
+            when the PR author is opencrvs-factory[bot]. For any other author,
+            return an empty list of reviewers and do not use the rules below.
+            - Choose 1 reviewer. If the risk is high, choose 2.
+            - Choose only from: ${{ env.REVIEWERS }}
+            - Add ${{ env.INFRA_REVIEWER }} to the list only if the diff changes
+              infrastructure (charts/, infrastructure/, .github/, a Dockerfile or a
+              docker-compose file).
+            - Prefer people that GitHub suggests. They are in
+              .claude-review/suggested-reviewers.txt.
+            - Do not give too much work to one person. For each candidate, count the
+              open review requests with
+              `gh search prs --repo ${{ github.repository }} --state open --review-requested <login> --json number --jq length`.
+              Choose the people with the fewest requests. If the counts are close,
+              choose the person who knows the changed area.
+            - If the PR already has reviewers (`gh pr view --json reviewRequests,reviews`),
+              return an empty list.
+
+            Return the risk level, a one-sentence reason and the list of reviewers as
+            the structured output. The workflow adds the risk label and asks the
+            reviewers for a review.
 
             Extra instructions from the requester, if any:
             ${{ github.event.comment.body }}
+          # With Sonnet at the default effort, a review took 4 to 26 seconds and
+          # read only the diff. It missed bugs that a person can find only in
+          # the code around the diff.
           # The schema is in single quotes. Do not put a "'" in risk-schema.json.
           claude_args: |
+            --model claude-opus-5-5
+            --effort high
             --json-schema '${{ env.schema }}'
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*)"
+            --allowedTools "Read,Grep,Glob,Bash(git log:*),Bash(git show:*),mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*),Bash(gh search prs:*)"
 
       - name: Add the risk label
+        id: label
         if: steps.guard.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -184,6 +319,9 @@ jobs:
               exit 1
               ;;
           esac
+
+          echo "risk=$risk" >> "$GITHUB_OUTPUT"
+          echo "reviewers=$(jq -c '.reviewers // []' <<< "$RESULT")" >> "$GITHUB_OUTPUT"
 
           # The labels are defined here. --force resets a label that was changed by hand.
           gh label create 'risk: low' --force --color 0e8a16 \
@@ -206,3 +344,65 @@ jobs:
             -f "labels[]=risk: $risk" > /dev/null
 
           echo "**Risk: $risk.** $reason" >> "$GITHUB_STEP_SUMMARY"
+
+  # This job does not check out the code of the PR. Claude chose the reviewers,
+  # so the job checks each name against the list before it asks for a review.
+  # The job runs only for a PR from the OpenCRVS Factory App. The factory bot is
+  # not on the list, so the job cannot choose the PR author.
+  request-reviewers:
+    needs: review
+    if: |
+      (github.event.pull_request.user.login || github.event.issue.user.login) == 'opencrvs-factory[bot]' &&
+      needs.review.outputs.reviewers != '' && needs.review.outputs.reviewers != '[]'
+    runs-on: ubuntu-26.04
+    permissions:
+      pull-requests: write
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CHOSEN: ${{ needs.review.outputs.reviewers }}
+      RISK: ${{ needs.review.outputs.risk }}
+    steps:
+      - name: Check the chosen reviewers
+        id: check
+        run: |
+          allowed="$REVIEWERS $INFRA_REVIEWER"
+          # 1 reviewer, or 2 for a high risk. The job enforces the number.
+          max=1; [ "$RISK" = high ] && max=2
+          picked=()
+          for login in $(jq -r '.[] | strings' <<< "$CHOSEN" | head -n "$max"); do
+            ok=
+            for name in $allowed; do
+              if [ "${login,,}" = "${name,,}" ]; then ok=1; fi
+            done
+            if [ -n "$ok" ]; then
+              picked+=("$login")
+            else
+              echo "::warning::Ignoring $login"
+            fi
+          done
+          echo "logins=${picked[*]}" >> "$GITHUB_OUTPUT"
+
+      - name: Ask for a review
+        if: steps.check.outputs.logins != ''
+        run: |
+          args=()
+          for login in ${{ steps.check.outputs.logins }}; do args+=(-f "reviewers[]=$login"); done
+          gh api --method POST "repos/$GH_REPO/pulls/$PR_NUMBER/requested_reviewers" "${args[@]}" > /dev/null
+
+      # People get an alert when they add their GitHub handle as a Slack keyword.
+      - name: Post in Slack
+        if: steps.check.outputs.logins != ''
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          LOGINS: ${{ steps.check.outputs.logins }}
+        run: |
+          pr=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq '"<\(.html_url)|#\(.number) \(.title)>"')
+          text=":eyes: Review requested from ${LOGINS// /, }: $pr. Risk: *$RISK*."
+          jq -n --arg channel "$SLACK_CHANNEL" --arg text "$text" \
+              '{channel: $channel, text: $text, unfurl_links: false}' |
+            curl -sS -X POST https://slack.com/api/chat.postMessage \
+              -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
+              -H 'Content-type: application/json; charset=utf-8' \
+              --data @- | jq -e '.ok' > /dev/null || echo "::warning::The Slack message failed"

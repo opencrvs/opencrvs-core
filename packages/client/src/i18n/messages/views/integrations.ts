@@ -75,6 +75,11 @@ const messagesToDefine = {
     defaultMessage: 'Name',
     description: 'Label for name input'
   },
+  nameAlreadyUsed: {
+    id: 'integrations.nameAlreadyUsed',
+    defaultMessage: 'Client name already being used',
+    description: 'Error shown when another client already has the name'
+  },
   nationalIDName: {
     id: 'integrations.nationalIDName',
     defaultMessage: 'Name',
@@ -325,6 +330,12 @@ const messagesToDefine = {
     id: 'integrations.createdOn',
     defaultMessage: 'Created {date}',
     description: 'Label showing when an integration was created (no user info)'
+  },
+  managedByCountryConfig: {
+    id: 'integrations.managedByCountryConfig',
+    defaultMessage: 'Managed by country config',
+    description:
+      'Label on an integration that the country configuration manages. The user cannot deactivate, delete or refresh the secret of it in the UI.'
   },
   clientDetails: {
     id: 'integrations.clientDetails',
