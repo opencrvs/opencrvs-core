@@ -24,6 +24,7 @@ import {
   AddressType
 } from '@opencrvs/toolkit/events'
 import { getSignatureFile, uploadFile } from './utils'
+import { uniqueMotherName } from './birth-declaration'
 
 async function getPlaceOfBirth(
   type: 'PRIVATE_HOME' | 'HEALTH_FACILITY',
@@ -89,10 +90,7 @@ async function getDeclaration({
   }
 
   const mockDeclaration = {
-    'mother.name': {
-      firstname: faker.person.firstName(),
-      surname: faker.person.lastName()
-    },
+    'mother.name': uniqueMotherName(),
     'mother.dob': '1995-09-12',
     'mother.nationality': 'FAR',
     'mother.idType': 'NATIONAL_ID',

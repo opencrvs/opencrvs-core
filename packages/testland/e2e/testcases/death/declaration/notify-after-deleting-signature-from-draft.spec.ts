@@ -71,7 +71,6 @@ test('Hospital official notifies a death after deleting a previously persisted s
 
   await test.step('Continue to review', async () => {
     await goToSection(page, 'review')
-    eventId = getEventIdFromUrl(page)
   })
 
   await test.step('Provide informant signature', async () => {
@@ -124,6 +123,8 @@ test('Hospital official notifies a death after deleting a previously persisted s
 
   await test.step('Assert that record is notified', async () => {
     await expect(page.getByTestId('status-value')).toHaveText('Notified')
+    // Read the id here. The URL of a new form can still have a temporary id ('tmp-<uuid>').
+    eventId = getEventIdFromUrl(page)
   })
 
   await test.step('Log out from Hospital official', async () => {

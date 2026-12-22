@@ -30,6 +30,21 @@ import { BirthVersion } from '@countryconfig/events/birth/versions'
 
 type InformantRelation = 'MOTHER' | 'LEGAL_GUARDIAN'
 
+/**
+ * The deduplication of births does a fuzzy match on each part of the mother's
+ * name. Common names can match the record of another test. The new record then
+ * gets the potential duplicate flag and does not show in the pending workqueues.
+ */
+export function uniqueMotherName() {
+  const suffix = () => faker.string.alpha({ length: 8, casing: 'lower' })
+
+  return {
+    firstname: `${faker.person.firstName()}${suffix()}`,
+    // The search splits a surname at the hyphen, so use only the first part.
+    surname: `${faker.person.lastName().split('-')[0]}${suffix()}`
+  }
+}
+
 function getInformantDetails(
   informantRelation: InformantRelation,
   village?: string
@@ -111,7 +126,7 @@ export async function getDeclaration({
   const village = getIdByName(administrativeAreas, 'Klow')
 
   /**
-   * NOTE: This will inevitably result to duplicate detected, unless we introduce more randomness.
+   * NOTE: `mother.name` must stay unique, see `uniqueMotherName`.
    */
   const mockDeclaration = {
     'father.detailsNotAvailable': true,
@@ -119,10 +134,7 @@ export async function getDeclaration({
     ...(!('father.detailsNotAvailable' in partialDeclaration)
       ? { 'father.reason': 'Father is missing.' }
       : {}),
-    'mother.name': {
-      firstname: faker.person.firstName(),
-      surname: faker.person.lastName()
-    },
+    'mother.name': uniqueMotherName(),
     'mother.dob': dateToIsoDateString(
       faker.date
         // DOB must be at least 18 years after mother.dob to pass validation
@@ -189,10 +201,7 @@ export async function getNotificationDeclaration({
     'child.birthType': 'SINGLE',
     'child.attendantAtBirth': 'PHYSICIAN',
     ...placeOfBirth,
-    'mother.name': {
-      firstname: faker.person.firstName(),
-      surname: faker.person.lastName()
-    },
+    'mother.name': uniqueMotherName(),
     'mother.dob': dateToIsoDateString(
       // Must be at least 18 years before child.dob
       faker.date.between({ from: '1995-09-12', to: '2000-11-28' })
