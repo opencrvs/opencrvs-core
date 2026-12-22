@@ -18,7 +18,15 @@ export const convertToMSISDN = (phone: string, alpha3CountryCode: string) => {
   const countryCode =
     alpha3CountryCode === 'FAR'
       ? 'ZM'
-      : callingCountries[alpha3CountryCode].alpha2
+      : callingCountries[alpha3CountryCode]?.alpha2
+
+  /*
+   *  Other fictional countries have no number format to convert with. Their
+   *  numbers are used as entered, in the form PHONE_NUMBER_PATTERN requires.
+   */
+  if (!countryCode) {
+    return phone.replace(/[\s-]/g, '')
+  }
 
   const phoneUtil = PhoneNumberUtil.getInstance()
   const number = phoneUtil.parse(phone, countryCode)
