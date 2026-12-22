@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   checks:
+    if: github.repository == 'opencrvs/opencrvs-core'
     runs-on: ubuntu-latest
     defaults:
       run:

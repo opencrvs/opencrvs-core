@@ -19,6 +19,7 @@ on:
 
 jobs:
   mirror-dbs:
+    if: github.repository == 'opencrvs/opencrvs-core'
     runs-on: ubuntu-26.04
     env:
       RETRIES: 100
