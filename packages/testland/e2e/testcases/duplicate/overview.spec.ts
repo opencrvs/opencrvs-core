@@ -138,19 +138,16 @@ test('Mark as not a duplicate', async ({ page }) => {
 
   const name = formatV2ChildName(details)
   let trackingId: string
-  let duplicateTrackingId: string
 
   await test.step('Create a record and its potential duplicate', async () => {
     const token = await getToken(CREDENTIALS.REGISTRAR)
     trackingId = (await createDeclaration(token, details)).trackingId!
-    duplicateTrackingId = (
-      await createDeclaration(token, details, ActionType.DECLARE)
-    ).trackingId!
+    await createDeclaration(token, details, ActionType.DECLARE)
   })
 
   await test.step("Open the potential duplicate's overview", async () => {
     await login(page, CREDENTIALS.REGISTRAR)
-    await searchFromSearchBar(page, duplicateTrackingId, false)
+    await page.getByRole('button', { name: 'Potential duplicate' }).click()
     await openRecordByTitle(page, name)
     await ensureAssignedToUser(page, CREDENTIALS.REGISTRAR)
     await expect(
@@ -158,7 +155,20 @@ test('Mark as not a duplicate', async ({ page }) => {
     ).toBeVisible()
   })
 
+  let releaseRequest = () => {}
+  const requestReleased = new Promise<void>((resolve) => {
+    releaseRequest = resolve
+  })
+
   await test.step('Mark as not a duplicate', async () => {
+    // Hold the request so that the overview is checked before the server answers
+    await page.route(
+      /event\.actions\.duplicate\.markNotDuplicate/,
+      async (route) => {
+        await requestReleased
+        await route.continue()
+      }
+    )
     await selectAction(page, 'Review potential duplicates')
     await page.getByRole('button', { name: 'Not a duplicate' }).click()
     await page.locator('#not-duplicate-confirm').click()
@@ -175,6 +185,17 @@ test('Mark as not a duplicate', async ({ page }) => {
       page.locator('#action-Dropdown-Content li:not([disabled])', {
         hasText: 'Review potential duplicates'
       })
+    ).toHaveCount(0)
+  })
+
+  await test.step('Duplicate banner stays gone after the server answers', async () => {
+    const response = page.waitForResponse(
+      /event\.actions\.duplicate\.markNotDuplicate/
+    )
+    releaseRequest()
+    await response
+    await expect(
+      page.getByText(`Potential duplicate of record ${trackingId}`)
     ).toHaveCount(0)
   })
 })
