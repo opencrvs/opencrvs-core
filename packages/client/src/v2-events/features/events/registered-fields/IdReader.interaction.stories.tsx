@@ -14,7 +14,7 @@ import { expect, waitFor } from 'storybook/test'
 import React, { useEffect } from 'react'
 import styled from 'styled-components'
 import { http, HttpResponse } from 'msw'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { within, userEvent } from 'storybook/test'
 import { noop } from 'lodash'
 import {
@@ -32,6 +32,7 @@ import {
   FormFieldGeneratorPropsWithoutRef
 } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { withValidatorContext } from '../../../../../.storybook/decorators'
+import { storeBackTo } from '../backToStorage'
 
 interface HTMLMediaElementWithCaptureStream extends HTMLVideoElement {
   captureStream(fps: number): MediaStream
@@ -260,6 +261,45 @@ const fields = [
   }
 ] as const satisfies FieldConfig[]
 
+function AuthenticationFlowForm({
+  initialSearch,
+  ...args
+}: FormFieldGeneratorPropsWithoutRef & { initialSearch: string }) {
+  const navigate = useNavigate()
+  const { search } = useLocation()
+
+  useEffect(() => {
+    navigate(`/${initialSearch}`, { replace: true })
+  }, [navigate, initialSearch])
+
+  // mock <a> clicks to simulate redirect to authentication service (e.g. E-Signet) and back
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement).closest('a[href]')
+      if (!target) {
+        return
+      }
+
+      const href = target.getAttribute('href')
+
+      if (href?.startsWith('https://fake-auth-service.opencrvs.org')) {
+        e.preventDefault()
+        navigate('/?nid-reverse=1234567890')
+      }
+    }
+
+    document.addEventListener('click', handler)
+    return () => document.removeEventListener('click', handler)
+  }, [navigate])
+
+  return (
+    <>
+      <StyledFormFieldGenerator {...args} fields={fields} id="my-form" />
+      <span data-testid="location-search">{search}</span>
+    </>
+  )
+}
+
 export const AuthenticationFlow: Story = {
   name: 'Authentication flow',
   parameters: {
@@ -297,6 +337,12 @@ export const AuthenticationFlow: Story = {
       )
     })
 
+    await step('Open the form with a backTo search param', async () => {
+      await expect(
+        await canvas.findByTestId('location-search')
+      ).toHaveTextContent('?backTo=%2Fworkqueue')
+    })
+
     await step('Click on authentication link button', async () => {
       const linkButton = await canvas.findByRole('link', {
         name: 'Authenticate online'
@@ -317,6 +363,12 @@ export const AuthenticationFlow: Story = {
       await waitFor(async () => expect(nidField).toHaveValue('0987654321'))
     })
 
+    await step('backTo search param is kept after the return', async () => {
+      await expect(canvas.getByTestId('location-search')).toHaveTextContent(
+        '?backTo=%2Fworkqueue'
+      )
+    })
+
     await step('Revocation clears NID field', async () => {
       const revokeButton = await canvas.findByRole('button', {
         name: 'Revoke'
@@ -332,31 +384,33 @@ export const AuthenticationFlow: Story = {
       await waitFor(async () => expect(nidField).toHaveValue(''))
     })
   },
-  render: function Component(args) {
-    const navigate = useNavigate()
+  render: (args) => (
+    <AuthenticationFlowForm {...args} initialSearch="?backTo=%2Fworkqueue" />
+  )
+}
 
-    // mock <a> clicks to simulate redirect to authentication service (e.g. E-Signet) and back
-    useEffect(() => {
-      const handler = (e: MouseEvent) => {
-        const target = (e.target as HTMLElement).closest('a[href]')
-        if (!target) {
-          return
-        }
+export const AuthenticationFlowWithStaleBackTo: Story = {
+  name: 'Authentication flow without backTo ignores a stale stored backTo',
+  parameters: AuthenticationFlow.parameters,
+  beforeEach: () => {
+    storeBackTo('/workqueue/pending-registration')
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup({ document: canvasElement.ownerDocument })
 
-        const href = target.getAttribute('href')
+    await step('Click on authentication link button', async () => {
+      await user.click(
+        await canvas.findByRole('link', { name: 'Authenticate online' })
+      )
+    })
 
-        if (href?.startsWith('https://fake-auth-service.opencrvs.org')) {
-          e.preventDefault()
-          navigate('/?nid-reverse=1234567890')
-        }
-      }
-
-      document.addEventListener('click', handler)
-      return () => document.removeEventListener('click', handler)
-    }, [navigate])
-
-    return <StyledFormFieldGenerator {...args} fields={fields} id="my-form" />
-  }
+    await step('No backTo search param after the return', async () => {
+      await canvas.findByText('ID Authenticated', {}, { timeout: 2000 })
+      await expect(canvas.getByTestId('location-search')).toBeEmptyDOMElement()
+    })
+  },
+  render: (args) => <AuthenticationFlowForm {...args} initialSearch="" />
 }
 
 const fieldsWithHideAfterScan = fields.map((f) =>

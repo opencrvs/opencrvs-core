@@ -24,6 +24,10 @@ export function getEnvironmentInventoryPath(environment: string) {
   return join('environments', environment, INVENTORY_FILE_NAME)
 }
 
+export function getEnvironmentServicesValuesPath(environment: string) {
+  return join('environments', environment, 'opencrvs-services', 'values.yaml')
+}
+
 export function findOldInventoryFiles() {
   return glob.sync(join(OLD_INVENTORY_DIR, '*.yml')).sort()
 }

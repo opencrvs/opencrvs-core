@@ -139,6 +139,16 @@ const REQUESTS = {
       ...generator.event.actions.correction.reject(eventId, getUUID(), {}),
       declaration
     }),
+  [ActionType.REVOKE_REGISTRATION]: async ({ client, generator, eventId }) =>
+    client.event.actions.revocation.revoke.request({
+      ...generator.event.actions.revokeRegistration(eventId),
+      declaration
+    }),
+  [ActionType.REINSTATE_REGISTRATION]: async ({ client, generator, eventId }) =>
+    client.event.actions.revocation.reinstate.request({
+      ...generator.event.actions.reinstateRegistration(eventId),
+      declaration
+    }),
   [ActionType.MARK_AS_DUPLICATE]: async ({ client, generator, eventId }) =>
     client.event.actions.duplicate.markAsDuplicate({
       ...generator.event.actions.duplicate.markAsDuplicate(eventId),
@@ -268,6 +278,42 @@ const ACCEPTS = {
         async () => client.event.actions.correction.reject.request(payload)
       )
       return confirmer.event.actions.correction.reject.accept({
+        ...payload,
+        transactionId: getUUID(),
+        actionId,
+        declaration
+      })
+    }
+  },
+  [ActionType.REVOKE_REGISTRATION]: {
+    setup: [ActionType.DECLARE, ActionType.REGISTER],
+    accept: async ({ client, generator, eventId }) => {
+      const payload = generator.event.actions.revokeRegistration(eventId)
+      const actionId = await requestPendingAction(
+        ActionType.REVOKE_REGISTRATION,
+        async () => client.event.actions.revocation.revoke.request(payload)
+      )
+      return confirmer.event.actions.revocation.revoke.accept({
+        ...payload,
+        transactionId: getUUID(),
+        actionId,
+        declaration
+      })
+    }
+  },
+  [ActionType.REINSTATE_REGISTRATION]: {
+    setup: [
+      ActionType.DECLARE,
+      ActionType.REGISTER,
+      ActionType.REVOKE_REGISTRATION
+    ],
+    accept: async ({ client, generator, eventId }) => {
+      const payload = generator.event.actions.reinstateRegistration(eventId)
+      const actionId = await requestPendingAction(
+        ActionType.REINSTATE_REGISTRATION,
+        async () => client.event.actions.revocation.reinstate.request(payload)
+      )
+      return confirmer.event.actions.revocation.reinstate.accept({
         ...payload,
         transactionId: getUUID(),
         actionId,

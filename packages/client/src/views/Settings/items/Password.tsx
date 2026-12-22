@@ -9,19 +9,14 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import * as React from 'react'
-import { Toast } from '@opencrvs/components/lib/Toast'
-import { useIntl, FormattedMessage } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { useDispatch } from 'react-redux'
 import { redirectToAuthentication } from '@client/profile/profileActions'
 import {
   DynamicHeightLinkButton,
   SettingsRow
 } from '@client/views/Settings/items/components'
-import {
-  constantsMessages,
-  buttonMessages,
-  userMessages
-} from '@client/i18n/messages'
+import { constantsMessages, buttonMessages } from '@client/i18n/messages'
 import { PasswordChangeModal } from '@client/views/Settings/PasswordChangeModal'
 import { useOnlineStatus } from '@client/utils'
 
@@ -30,23 +25,16 @@ export function usePassword(): SettingsRow {
   const isOnline = useOnlineStatus()
   const dispatch = useDispatch()
   const [showModal, setShowModal] = React.useState(false)
-  const [showSuccessNotification, setShowSuccessNotification] =
-    React.useState(false)
 
   const togglePasswordChangeModal = () => {
     setShowModal((prevValue) => !prevValue)
   }
 
-  const toggleSuccessNotification = () => {
-    setShowSuccessNotification((prevValue) => !prevValue)
-  }
-
   const changePassword = () => {
     togglePasswordChangeModal()
-    toggleSuccessNotification()
     // Log out, because the password change ends every session that started
     // before it
-    dispatch(redirectToAuthentication())
+    dispatch(redirectToAuthentication(false, 'password-changed'))
   }
 
   return {
@@ -64,20 +52,11 @@ export function usePassword(): SettingsRow {
         </DynamicHeightLinkButton>
       )
     },
-    overlay: (
-      <>
-        {showModal && (
-          <PasswordChangeModal
-            togglePasswordChangeModal={togglePasswordChangeModal}
-            passwordChanged={changePassword}
-          />
-        )}
-        {showSuccessNotification && (
-          <Toast type="success" onClose={toggleSuccessNotification}>
-            <FormattedMessage {...userMessages.passwordUpdated} />
-          </Toast>
-        )}
-      </>
+    overlay: showModal && (
+      <PasswordChangeModal
+        togglePasswordChangeModal={togglePasswordChangeModal}
+        passwordChanged={changePassword}
+      />
     )
   }
 }

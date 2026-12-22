@@ -22,13 +22,16 @@ export default interface SystemClientsTable {
 
   secretHash: ColumnType<string, string, string>
 
-  salt: ColumnType<string, string, string>
+  salt: ColumnType<string | null, string | null, string | null>
 
   shaSecret: ColumnType<string, string, string>
 
   status: ColumnType<string, string | undefined, string>
 
   createdAt: ColumnType<string, string | undefined, string>
+
+  /** Who manages the system client: 'api' (made by integrations.create, bcrypt secret hash) or 'config' (the country configuration, SHA-256 secret hash). */
+  source: ColumnType<string, string | undefined, string>
 }
 
 export type SystemClients = Selectable<SystemClientsTable>

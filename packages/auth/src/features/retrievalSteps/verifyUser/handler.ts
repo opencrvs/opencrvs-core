@@ -13,6 +13,7 @@ import * as Joi from 'joi'
 import {
   verifyUser,
   storeRetrievalStepInformation,
+  setLatestRecoveryLink,
   padRecoveryResponse,
   RetrievalSteps,
   RetrieveFlow,
@@ -20,14 +21,12 @@ import {
   RETRIEVAL_FLOW_PASSWORD
 } from '@auth/features/retrievalSteps/verifyUser/service'
 import { generateNonce } from '@auth/features/verifyCode/service'
-import { createToken } from '@auth/features/authenticate/service'
-import { JWT_ISSUER } from '@auth/constants'
 import { env } from '@auth/environment'
+import { coreSigningKey } from '@auth/request-signing'
 import {
   logger,
   triggerUserEventNotification,
-  TriggerEvent,
-  TokenUserType
+  TriggerEvent
 } from '@opencrvs/commons'
 
 interface IVerifyUserPayload {
@@ -54,24 +53,20 @@ export default async function verifyUserHandler(
       mobile: payload.mobile,
       email: payload.email
     })
+
     const token = generateNonce()
 
-    const authHeader = {
-      Authorization: `Bearer ${await createToken(
-        'auth',
-        [],
-        ['opencrvs:countryconfig-user'],
-        JWT_ISSUER,
-        undefined,
-        TokenUserType.enum.system
-      )}`
-    }
-
+    // Two keys, because the steps find them by different values. The record is
+    // keyed by the token, so a new request cannot find older records of the
+    // user. The latest link is keyed by the user id. Each step rejects a
+    // record whose linkId is not the latest link, so older links stop working.
     await storeRetrievalStepInformation(
       token,
       RetrievalSteps.WAITING_FOR_VERIFICATION,
-      { ...result, retrieveFlow }
+      { ...result, retrieveFlow, linkId: token }
     )
+
+    await setLatestRecoveryLink(result.userId, token)
 
     // Not awaited on purpose. countryconfig waits for the SMTP or SMS send,
     // which takes some time and only happens for an address that has an
@@ -90,7 +85,7 @@ export default async function verifyUserHandler(
         }
       },
       countryConfigUrl: env.COUNTRY_CONFIG_URL_INTERNAL,
-      authHeader
+      signingKey: coreSigningKey
     }).catch((err) => logger.error(err))
   } catch (err) {
     // Swallowed on purpose: no such user, no security questions, and events

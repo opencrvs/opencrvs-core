@@ -10,8 +10,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { TRPCError } from '@trpc/server'
-import { http, HttpResponse, HttpResponseInit } from 'msw'
+import { http, HttpResponse } from 'msw'
 import {
   ActionStatus,
   ActionType,
@@ -21,84 +20,82 @@ import {
   generateEventDocument,
   generateUuid,
   getUUID,
-  TENNIS_CLUB_MEMBERSHIP,
-  TokenUserType,
-  encodeScope
+  INITIAL_EVENT_CONFIG_VERSION_ID,
+  TENNIS_CLUB_MEMBERSHIP
 } from '@opencrvs/commons'
-import { tennisClubMembershipEvent } from '@opencrvs/commons/fixtures'
 import {
-  createSystemTestClient,
-  createTestToken,
-  REINDEX_SYSTEM_ID,
-  setupTestCase,
-  TEST_SYSTEM_ID
-} from '@events/tests/utils'
+  tennisClubMembershipEvent,
+  versionedTennisClubMembershipEvent
+} from '@opencrvs/commons/fixtures'
+import { CoreRequestVerification } from '@opencrvs/commons/request-signing'
+import { setupTestCase } from '@events/tests/utils'
 import {
   getEventAliasName,
   getEventIndexName,
+  getEventVersionIndexName,
   getOrCreateClient
 } from '@events/storage/elasticsearch'
 import { mswServer } from '@events/tests/msw'
+import { verifySignedByCore } from '@events/tests/request-signing'
 import { env } from '@events/environment'
 import { runReindex } from '@events/service/reindex'
+import {
+  ReindexAlreadyRunningError,
+  withReindexLock
+} from '@events/service/reindex/lock'
+import { getReindexingStatusHistory } from '@events/service/reindex/status'
 import { cleanupOrphanedIndices } from '@events/service/reindex/indexing'
 import { getLocations } from '@events/storage/postgres/administrative-hierarchy/locations'
 import { getClient } from '@events/storage/postgres/events'
 import * as elasticsearchMocks from '@events/storage/__mocks__/elasticsearch'
-import {
-  getEventIndexName as getEventIndexNameMock,
-  getTemporaryIndexName
-} from '@events/storage/__mocks__/elasticsearch'
-
-// Mock reindex endpoint so there are no side effects
-vi.mock('@events/service/reindex', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@events/service/reindex')>()
-  return {
-    ...actual,
-    reindex: vi.fn().mockResolvedValue(undefined)
-  }
-})
-
-const spy = vi.fn()
-
-const postHandler = http.post(
-  `${env.COUNTRY_CONFIG_URL}/reindex`,
-  async (req) => {
-    const body = await req.request.json()
-    spy(body)
-
-    return HttpResponse.json({})
-  }
-)
-
-const silentPostHandler = http.post(`${env.COUNTRY_CONFIG_URL}/reindex`, () =>
-  HttpResponse.json({})
-)
-
-const failingPostHandler = http.post(
-  `${env.COUNTRY_CONFIG_URL}/reindex`,
-  () => new HttpResponse(null, { status: 500 } as HttpResponseInit)
-)
+import { getEventIndexName as getEventIndexNameMock } from '@events/storage/__mocks__/elasticsearch'
 
 // Mock getEventConfigurations to return a single event config
 const singleEventConfigHandler = http.get(
   `${env.COUNTRY_CONFIG_URL}/config/events`,
-  () => HttpResponse.json([tennisClubMembershipEvent])
+  () => HttpResponse.json([versionedTennisClubMembershipEvent])
 )
 
-const reindexToken = createTestToken({
-  userId: REINDEX_SYSTEM_ID,
-  scopes: [encodeScope({ type: 'record.reindex' })],
-  role: 'TEST_SYSTEM_ROLE',
-  userType: TokenUserType.enum.system
-})
+async function insertUnreadableEvent(event: EventDocument) {
+  // An event without actions cannot be turned into a document
+  return getClient()
+    .insertInto('events')
+    .values({
+      eventType: event.type,
+      transactionId: getUUID(),
+      trackingId: getUUID(),
+      createdAt: event.createdAt,
+      updatedAt: event.updatedAt,
+      configVersionId: event.configVersionId
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+}
+
+async function getLiveAndTemporaryIndices() {
+  const esClient = getOrCreateClient()
+  const aliasInfo = await esClient.indices.getAlias({
+    name: getEventAliasName()
+  })
+  const [liveIndex] = Object.keys(aliasInfo)
+  const allIndexes = (await esClient.cat.indices({ format: 'json' })) as {
+    index: string
+  }[]
+  const temporaryIndices = allIndexes
+    .map(({ index }) => index)
+    .filter(
+      (index) =>
+        index.startsWith(getEventAliasName()) &&
+        /_\d+$/.test(index) &&
+        index !== liveIndex
+    )
+  return { liveIndex, temporaryIndices }
+}
 
 let event: EventDocument
 let rngNumber = 949
 beforeEach(async () => {
-  mswServer.use(singleEventConfigHandler, silentPostHandler)
-  spy.mockReset()
+  mswServer.use(singleEventConfigHandler)
   const { user, eventsDb, seed } = await setupTestCase()
 
   const rng = createPrng(rngNumber)
@@ -159,7 +156,8 @@ beforeEach(async () => {
       transactionId: getUUID(),
       trackingId: event.trackingId,
       createdAt: event.createdAt,
-      updatedAt: event.updatedAt
+      updatedAt: event.updatedAt,
+      configVersionId: event.configVersionId
     })
     .returning('id')
     .executeTakeFirst()
@@ -205,7 +203,8 @@ beforeEach(async () => {
       transactionId: getUUID(),
       trackingId: draftDocument.trackingId,
       createdAt: draftDocument.createdAt,
-      updatedAt: draftDocument.updatedAt
+      updatedAt: draftDocument.updatedAt,
+      configVersionId: draftDocument.configVersionId
     })
     .returning('id')
     .executeTakeFirst()
@@ -228,25 +227,8 @@ beforeEach(async () => {
     .execute()
 })
 
-test(`prevents forbidden access if missing required scope`, async () => {
-  const client = createSystemTestClient(TEST_SYSTEM_ID, [])
-
-  await expect(client.event.reindex.trigger()).rejects.toMatchObject(
-    new TRPCError({ code: 'FORBIDDEN' })
-  )
-})
-
-test('allows access with reindex scope', async () => {
-  const client = createSystemTestClient(TEST_SYSTEM_ID, [
-    encodeScope({ type: 'record.reindex' })
-  ])
-
-  await expect(client.event.reindex.trigger()).resolves.not.toThrow()
-})
-
 test('reindexing indexes all events into Elasticsearch', async () => {
-  mswServer.use(postHandler)
-  await runReindex(reindexToken)
+  await runReindex()
 
   const esClient = getOrCreateClient()
 
@@ -265,15 +247,14 @@ test('reindexing indexes all events into Elasticsearch', async () => {
     }
   })
 
-  expect(spy.mock.calls[0]).toHaveLength(1)
   // Does not reindex draftDocument - thus only one record is indexed
   expect(body.hits.hits).toHaveLength(1)
 })
 
 test('reindexing twice', async () => {
-  await runReindex(reindexToken)
-  await runReindex(reindexToken)
-  await runReindex(reindexToken)
+  await runReindex()
+  await runReindex()
+  await runReindex()
 
   const esClient = getOrCreateClient()
 
@@ -290,8 +271,6 @@ test('reindexing twice', async () => {
     }
   })
 
-  expect(postHandler.isUsed).toBe(true)
-
   // Does not reindex draftDocument - thus only one record is indexed
   expect(body.hits.hits).toHaveLength(1)
   expect((body.hits.hits[0]._source as EventIndex).trackingId).toEqual(
@@ -299,10 +278,13 @@ test('reindexing twice', async () => {
   )
 })
 
-test('reindex given original concrete index is replaced by a timestamped index', async () => {
+test('reindex given original concrete index of a version is replaced by a timestamped index', async () => {
   const esClient = getOrCreateClient()
 
-  const liveIndexName = getEventIndexName(TENNIS_CLUB_MEMBERSHIP)
+  const liveIndexName = getEventVersionIndexName(
+    TENNIS_CLUB_MEMBERSHIP,
+    INITIAL_EVENT_CONFIG_VERSION_ID
+  )
 
   const indicesPointingToAlias = Object.keys(
     await esClient.indices.getAlias({
@@ -312,11 +294,7 @@ test('reindex given original concrete index is replaced by a timestamped index',
 
   expect(indicesPointingToAlias).toContain(liveIndexName)
 
-  getTemporaryIndexName.mockImplementation(
-    (eventType, time) => `${eventType}__new__${time}`
-  )
-
-  await runReindex(reindexToken)
+  await runReindex()
 
   const indicesPointingToAliasAfter = Object.keys(
     await esClient.indices.getAlias({
@@ -340,15 +318,17 @@ test('reindex given original concrete index is replaced by a timestamped index',
   })
 
   const indexesBehindAlias = Object.keys(aliasInfo)
-  expect(indexesBehindAlias.every((index) => index.includes('__new__'))).toBe(
-    true
-  )
+  expect(indexesBehindAlias).toHaveLength(1)
+  expect(indexesBehindAlias[0]).toMatch(new RegExp(`^${liveIndexName}_\\d+$`))
 })
 
-test('reindex given first-reindex and concrete index conflicts with alias name - write alias created after removing original concrete index to avoid conflicts', async () => {
+test('reindex given first-reindex and concrete index of a version conflicts with alias name - write alias created after removing original concrete index to avoid conflicts', async () => {
   const esClient = getOrCreateClient()
 
-  const writeAliasName = getEventIndexName(TENNIS_CLUB_MEMBERSHIP)
+  const writeAliasName = getEventVersionIndexName(
+    TENNIS_CLUB_MEMBERSHIP,
+    INITIAL_EVENT_CONFIG_VERSION_ID
+  )
 
   // Confirm we start with a bare concrete index (not yet an alias)
   const isConcreteBefore = await esClient.indices.exists({
@@ -360,7 +340,7 @@ test('reindex given first-reindex and concrete index conflicts with alias name -
   expect(isConcreteBefore).toBe(true)
   expect(isAliasBefore).toBe(false)
 
-  await runReindex(reindexToken)
+  await runReindex()
 
   // After reindex the write alias must exist and point to a timestamped index
   const isAliasAfter = await esClient.indices.existsAlias({
@@ -384,7 +364,7 @@ test('reindex given first-reindex and concrete index conflicts with alias name -
 test('reindex data is searchable via alias immediately after alias swap', async () => {
   const esClient = getOrCreateClient()
 
-  await runReindex(reindexToken)
+  await runReindex()
 
   await esClient.indices.refresh({ index: getEventAliasName() })
 
@@ -400,50 +380,53 @@ test('reindex data is searchable via alias immediately after alias swap', async 
   )
 })
 
-test('reindex on country config failure, temp index is cleaned up and no orphaned indexes remain', async () => {
-  await runReindex(reindexToken)
-
-  const esClient = getOrCreateClient()
-
-  const aliasInfoBefore = await esClient.indices.getAlias({
-    name: getEventAliasName()
-  })
-  const liveIndexBefore = Object.keys(aliasInfoBefore)[0]
-
-  // Simulate a failure on the next reindex
-  mswServer.use(failingPostHandler)
-
-  await runReindex(reindexToken).catch(() => {
-    // Swallow the error to complete the test
-  })
-
-  // The alias must still point to the same index as before (live index untouched)
-  const aliasInfoAfter = await esClient.indices.getAlias({
-    name: getEventAliasName()
-  })
-  const liveIndexAfter = Object.keys(aliasInfoAfter)[0]
-  expect(liveIndexAfter).toEqual(liveIndexBefore)
-
-  // There must be no orphaned temporary indexes l
-  const aliasPrefix = getEventAliasName()
-  const allIndexes = await esClient.cat.indices({ format: 'json' })
-  const tempIndexes = (allIndexes as { index: string }[]).filter(
-    ({ index }) =>
-      index.startsWith(aliasPrefix) &&
-      /_\d+$/.test(index) &&
-      index !== liveIndexAfter
+test('runReindex sends each batch to country config signed by core and without a token', async () => {
+  const batches: EventDocument[][] = []
+  const verifications: CoreRequestVerification[] = []
+  const authorizations: (string | null)[] = []
+  mswServer.use(
+    http.post(`${env.COUNTRY_CONFIG_URL}/reindex`, async ({ request }) => {
+      verifications.push(await verifySignedByCore(request))
+      authorizations.push(request.headers.get('authorization'))
+      batches.push((await request.json()) as EventDocument[])
+      return HttpResponse.json({})
+    })
   )
-  expect(tempIndexes).toHaveLength(0)
+
+  await runReindex()
+
+  expect(verifications).toEqual([{ valid: true, keyid: expect.any(String) }])
+  expect(authorizations).toEqual([null])
+  expect(batches.flat().map(({ trackingId }) => trackingId)).toEqual([
+    event.trackingId
+  ])
 })
 
-test('runReindex records completed status in reindexing_status index', async () => {
-  mswServer.use(postHandler)
-  await runReindex(reindexToken)
+test('runReindex fails and keeps the live index when country config rejects a batch', async () => {
+  await runReindex()
+  const before = await getLiveAndTemporaryIndices()
+  mswServer.use(
+    http.post(
+      `${env.COUNTRY_CONFIG_URL}/reindex`,
+      () => new HttpResponse(null, { status: 500 })
+    )
+  )
 
-  const client = createSystemTestClient(REINDEX_SYSTEM_ID, [
-    encodeScope({ type: 'record.reindex' })
-  ])
-  const history = await client.event.reindex.status()
+  await expect(runReindex()).rejects.toThrow(
+    'Country config did not accept the reindex batch: 500 Internal Server Error'
+  )
+
+  const after = await getLiveAndTemporaryIndices()
+  expect(after.liveIndex).toEqual(before.liveIndex)
+  expect(after.temporaryIndices).toHaveLength(0)
+  const [latest] = await getReindexingStatusHistory()
+  expect(latest.status).toBe('failed')
+}, 60_000)
+
+test('runReindex records completed status in reindexing_status index', async () => {
+  await runReindex()
+
+  const history = await getReindexingStatusHistory()
 
   expect(history).toHaveLength(1)
   expect(history[0].status).toBe('completed')
@@ -452,83 +435,82 @@ test('runReindex records completed status in reindexing_status index', async () 
   expect(history[0].progress.processed).toBeGreaterThanOrEqual(0)
 })
 
-test('runReindex skips events that cannot be read and reports them in its status', async () => {
-  mswServer.use(postHandler)
+test('runReindex fails when a record cannot be read, and keeps the live index', async () => {
+  await runReindex()
+  const before = await getLiveAndTemporaryIndices()
 
-  // An event without actions cannot be turned into a document
-  const unreadable = await getClient()
-    .insertInto('events')
-    .values({
-      eventType: event.type,
-      transactionId: getUUID(),
-      trackingId: getUUID(),
-      createdAt: event.createdAt,
-      updatedAt: event.updatedAt
-    })
-    .returning('id')
-    .executeTakeFirstOrThrow()
+  await insertUnreadableEvent(event)
 
-  await runReindex(reindexToken)
+  await expect(runReindex()).rejects.toThrow()
 
-  const client = createSystemTestClient(REINDEX_SYSTEM_ID, [
-    encodeScope({ type: 'record.reindex' })
-  ])
-  const history = await client.event.reindex.status()
+  const after = await getLiveAndTemporaryIndices()
+  expect(after.liveIndex).toEqual(before.liveIndex)
+  expect(after.temporaryIndices).toHaveLength(0)
 
-  expect(history[0].status).toBe('completed')
-  // The rest of the chunk is still indexed, the draft is filtered out
-  expect(history[0].progress.processed).toBe(1)
-  expect(history[0].progress.skipped).toBe(1)
-  expect(history[0].progress.errors).toHaveLength(1)
-  expect(history[0].progress.errors[0]).toContain(unreadable.id)
+  const [latest] = await getReindexingStatusHistory()
+  expect(latest.status).toBe('failed')
+  expect(latest.error_message).toBeTruthy()
+  expect(latest.completed_at).not.toBeNull()
 })
 
-test('runReindex fails when no event in a chunk can be read', async () => {
-  mswServer.use(postHandler)
+test('runReindex fails when an event is stamped with a version that is not configured', async () => {
+  await getClient()
+    .updateTable('events')
+    .set({ configVersionId: 'v9' })
+    .where('trackingId', '=', event.trackingId)
+    .execute()
 
-  await getClient().deleteFrom('eventActions').execute()
+  await expect(runReindex()).rejects.toThrow(
+    `Event '${TENNIS_CLUB_MEMBERSHIP}' has no version 'v9'`
+  )
 
-  await expect(runReindex(reindexToken)).rejects.toThrow()
-
-  const client = createSystemTestClient(REINDEX_SYSTEM_ID, [
-    encodeScope({ type: 'record.reindex' })
-  ])
-  const history = await client.event.reindex.status()
-
-  expect(history[0].status).toBe('failed')
-})
-
-test('runReindex records failed status when country config returns 500', async () => {
-  mswServer.use(failingPostHandler)
-
-  await runReindex(reindexToken).catch(() => {
-    // Swallow the error — we only want to inspect status
-  })
-
-  const client = createSystemTestClient(REINDEX_SYSTEM_ID, [
-    encodeScope({ type: 'record.reindex' })
-  ])
-  const history = await client.event.reindex.status()
+  const history = await getReindexingStatusHistory()
 
   expect(history).toHaveLength(1)
   expect(history[0].status).toBe('failed')
-  expect(history[0].error_message).toBeTruthy()
-  expect(history[0].completed_at).not.toBeNull()
 })
 
-test('reindex per-type write alias is re-pointed on every subsequent reindex', async () => {
+test('a second reindex that starts while one runs fails and does not change the indices', async () => {
+  await runReindex()
+  const before = await getLiveAndTemporaryIndices()
+  const historyBefore = await getReindexingStatusHistory()
+
+  const second = vi.fn(async () => runReindex())
+  await withReindexLock(async () => {
+    await expect(withReindexLock(second)).rejects.toThrow(
+      ReindexAlreadyRunningError
+    )
+  })
+
+  expect(second).not.toHaveBeenCalled()
+  expect(await getLiveAndTemporaryIndices()).toEqual(before)
+  expect(await getReindexingStatusHistory()).toEqual(historyBefore)
+})
+
+test('the reindex lock is free again after a reindex fails', async () => {
+  await expect(
+    withReindexLock(async () => Promise.reject(new Error('simulated failure')))
+  ).rejects.toThrow('simulated failure')
+
+  await expect(withReindexLock(async () => runReindex())).resolves.not.toThrow()
+})
+
+test('reindex per-version write alias is re-pointed on every subsequent reindex', async () => {
   const esClient = getOrCreateClient()
 
-  await runReindex(reindexToken)
+  await runReindex()
 
-  const writeAliasName = getEventIndexName(TENNIS_CLUB_MEMBERSHIP)
+  const writeAliasName = getEventVersionIndexName(
+    TENNIS_CLUB_MEMBERSHIP,
+    INITIAL_EVENT_CONFIG_VERSION_ID
+  )
   const aliasAfterFirst = await esClient.indices.getAlias({
     name: writeAliasName
   })
   const indexAfterFirst = Object.keys(aliasAfterFirst)[0]
 
   // Second reindex — the write alias must point to the new index
-  await runReindex(reindexToken)
+  await runReindex()
 
   const aliasAfterSecond = await esClient.indices.getAlias({
     name: writeAliasName
@@ -537,6 +519,45 @@ test('reindex per-type write alias is re-pointed on every subsequent reindex', a
 
   expect(indexAfterSecond).not.toEqual(indexAfterFirst)
   expect(indexAfterSecond).toMatch(new RegExp(`^${writeAliasName}_\\d+$`))
+})
+
+test('reindex deletes the index of a version that was removed from the config', async () => {
+  const esClient = getOrCreateClient()
+  const [initialVersion] = versionedTennisClubMembershipEvent.versions
+  const v2Name = getEventVersionIndexName(TENNIS_CLUB_MEMBERSHIP, 'v2')
+
+  mswServer.use(
+    http.get(`${env.COUNTRY_CONFIG_URL}/config/events`, () =>
+      HttpResponse.json([
+        {
+          ...versionedTennisClubMembershipEvent,
+          versions: [
+            initialVersion,
+            { ...initialVersion, id: 'v2', effectiveFrom: '2999-01-01' }
+          ]
+        }
+      ])
+    )
+  )
+  await runReindex()
+  const [v2Index] = Object.keys(
+    await esClient.indices.getAlias({ name: v2Name })
+  )
+
+  // v2 never took effect, so no record uses it and it can be removed.
+  mswServer.use(singleEventConfigHandler)
+  await runReindex()
+
+  expect(await esClient.indices.exists({ index: v2Index })).toBe(false)
+
+  const eventIndexName = getEventIndexName(TENNIS_CLUB_MEMBERSHIP)
+  await esClient.indices.refresh({ index: eventIndexName })
+  const body = await esClient.search({
+    index: eventIndexName,
+    body: { query: { match_all: {} } }
+  })
+  // The declared record of the initial version is still found; the draft is not indexed.
+  expect(body.hits.hits).toHaveLength(1)
 })
 
 test('does not stop runReindex when the cleanup itself fails', async () => {
@@ -549,16 +570,13 @@ test('does not stop runReindex when the cleanup itself fails', async () => {
     .spyOn(esClient.indices, 'getAlias')
     .mockRejectedValueOnce(new Error('simulated getAlias failure'))
 
-  await expect(runReindex(reindexToken)).resolves.not.toThrow()
+  await expect(runReindex()).resolves.not.toThrow()
   expect(getAliasSpy).toHaveBeenCalled()
 
   getAliasSpy.mockRestore()
   clientSpy.mockRestore()
 
-  const client = createSystemTestClient(REINDEX_SYSTEM_ID, [
-    encodeScope({ type: 'record.reindex' })
-  ])
-  const history = await client.event.reindex.status()
+  const history = await getReindexingStatusHistory()
   expect(history[0].status).toBe('completed')
 })
 
@@ -581,9 +599,42 @@ describe('cleanupOrphanedIndices', () => {
     const orphanIndex = `${getEventIndexNameMock(TENNIS_CLUB_MEMBERSHIP)}_${Date.now() - TWO_DAYS_MS}`
     await esClient.indices.create({ index: orphanIndex })
 
-    await cleanupOrphanedIndices([tennisClubMembershipEvent])
+    await cleanupOrphanedIndices([versionedTennisClubMembershipEvent])
 
     expect(await esClient.indices.exists({ index: orphanIndex })).toBe(false)
+  })
+
+  test('deletes an old temp index of a version with no alias', async () => {
+    const esClient = getOrCreateClient()
+    useProductionIndexNames()
+
+    const versionIndexName = getEventVersionIndexName(
+      TENNIS_CLUB_MEMBERSHIP,
+      INITIAL_EVENT_CONFIG_VERSION_ID
+    )
+    const orphanIndex = `${versionIndexName}_${Date.now() - TWO_DAYS_MS}`
+    await esClient.indices.create({ index: orphanIndex })
+
+    await cleanupOrphanedIndices([versionedTennisClubMembershipEvent])
+
+    expect(await esClient.indices.exists({ index: orphanIndex })).toBe(false)
+  })
+
+  test('leaves the bare index of a version (no timestamp suffix) untouched even without an alias', async () => {
+    const esClient = getOrCreateClient()
+    useProductionIndexNames()
+
+    const versionIndexName = getEventVersionIndexName(
+      TENNIS_CLUB_MEMBERSHIP,
+      INITIAL_EVENT_CONFIG_VERSION_ID
+    )
+    await esClient.indices.create({ index: versionIndexName })
+
+    await cleanupOrphanedIndices([versionedTennisClubMembershipEvent])
+
+    expect(await esClient.indices.exists({ index: versionIndexName })).toBe(
+      true
+    )
   })
 
   test('leaves a recent temp index alone, as it may belong to an in-progress reindex', async () => {
@@ -593,7 +644,7 @@ describe('cleanupOrphanedIndices', () => {
     const inProgressIndex = `${getEventIndexNameMock(TENNIS_CLUB_MEMBERSHIP)}_${Date.now()}`
     await esClient.indices.create({ index: inProgressIndex })
 
-    await cleanupOrphanedIndices([tennisClubMembershipEvent])
+    await cleanupOrphanedIndices([versionedTennisClubMembershipEvent])
 
     expect(await esClient.indices.exists({ index: inProgressIndex })).toBe(true)
   })
@@ -608,7 +659,7 @@ describe('cleanupOrphanedIndices', () => {
       aliases: { [getEventAliasName()]: {} }
     })
 
-    await cleanupOrphanedIndices([tennisClubMembershipEvent])
+    await cleanupOrphanedIndices([versionedTennisClubMembershipEvent])
 
     expect(await esClient.indices.exists({ index: liveIndex })).toBe(true)
   })
@@ -621,7 +672,7 @@ describe('cleanupOrphanedIndices', () => {
     const liveIndexName = getEventIndexNameMock(TENNIS_CLUB_MEMBERSHIP)
     await esClient.indices.create({ index: liveIndexName })
 
-    await cleanupOrphanedIndices([tennisClubMembershipEvent])
+    await cleanupOrphanedIndices([versionedTennisClubMembershipEvent])
 
     expect(await esClient.indices.exists({ index: liveIndexName })).toBe(true)
   })
@@ -632,7 +683,10 @@ describe('cleanupOrphanedIndices', () => {
 
     // `<prefix>_marriage_2025` ends in `_<digits>`, so a loose suffix match
     // would mistake it for a temp index.
-    const configuration = { ...tennisClubMembershipEvent, id: 'marriage_2025' }
+    const configuration = {
+      ...versionedTennisClubMembershipEvent,
+      id: 'marriage_2025'
+    }
     const liveIndexName = getEventIndexNameMock(configuration.id)
     await esClient.indices.create({ index: liveIndexName })
 
@@ -648,7 +702,7 @@ describe('cleanupOrphanedIndices', () => {
     const foreignIndex = `${getEventIndexNameMock('not-configured')}_${Date.now() - TWO_DAYS_MS}`
     await esClient.indices.create({ index: foreignIndex })
 
-    await cleanupOrphanedIndices([tennisClubMembershipEvent])
+    await cleanupOrphanedIndices([versionedTennisClubMembershipEvent])
 
     expect(await esClient.indices.exists({ index: foreignIndex })).toBe(true)
   })
@@ -671,7 +725,7 @@ describe('cleanupOrphanedIndices', () => {
     // A failed delete must not throw out of cleanupOrphanedIndices -- it's a
     // best-effort step that shouldn't be able to block the reindex it precedes.
     await expect(
-      cleanupOrphanedIndices([tennisClubMembershipEvent])
+      cleanupOrphanedIndices([versionedTennisClubMembershipEvent])
     ).resolves.not.toThrow()
 
     expect(deleteSpy).toHaveBeenCalledWith({ index: orphanIndex })

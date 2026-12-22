@@ -14,15 +14,18 @@ import {
   EventDocument,
   EventState,
   getCurrentEventState,
-  getEventValidatorContext
+  getOrThrow
 } from '@opencrvs/commons/client'
 import * as customApi from '@client/v2-events/custom-api'
-import { useEventConfigurations } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationResolver } from '@client/v2-events/features/events/useEventConfiguration'
 import {
   deleteLocalEvent,
   findLocalEventDocument
 } from '@client/v2-events/features/events/useEvents/api'
-import { getCleanedDeclarationDiff } from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
+import {
+  getCleanedDeclarationDiff,
+  getSubmissionForm
+} from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
 import { updateEventOptimistically } from '@client/v2-events/features/events/useEvents/procedures/actions/utils'
 import {
   deleteLocalEventAndToastOnDuplicate,
@@ -32,9 +35,9 @@ import {
 } from '@client/v2-events/features/events/useEvents/procedures/actions/mutationHandlers'
 import { waitUntilEventIsCreated } from '@client/v2-events/features/events/useEvents/procedures/utils'
 import { queryClient } from '@client/v2-events/trpc'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useEventlessFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 
-type CustomMutationKeys = keyof typeof customApi
+export type CustomMutationKeys = keyof typeof customApi
 
 const customMutationKeys = {
   registerOnDeclare: [['registerOnDeclare']],
@@ -128,9 +131,9 @@ queryClient.setMutationDefaults(customMutationKeys.makeCorrectionOnRequest, {
 export function useEventCustomAction<T extends CustomMutationKeys>(
   mutationName: T
 ) {
-  const eventConfigurations = useEventConfigurations()
+  const findEventConfiguration = useEventConfigurationResolver()
 
-  const validatorContext = useValidatorContext()
+  const eventlessContext = useEventlessFormConditionalContext()
   const mutationKey = customMutationKeys[mutationName]
   const mutation = useMutation({
     mutationKey,
@@ -139,11 +142,13 @@ export function useEventCustomAction<T extends CustomMutationKeys>(
 
   return {
     mutate: (params: Omit<CustomMutationTypes[T], 'eventConfiguration'>) => {
-      const localEvent = findLocalEventDocument(params.eventId)
-
-      const eventConfiguration = eventConfigurations.find(
-        (event) => event.id === localEvent?.type
+      // A custom action needs the assignment, and the assignment downloads the event.
+      const localEvent = getOrThrow(
+        findLocalEventDocument(params.eventId),
+        `The event ${params.eventId} must be downloaded before the custom action is sent`
       )
+
+      const eventConfiguration = findEventConfiguration(localEvent)
 
       if (!eventConfiguration) {
         throw new Error('Event configuration not found')
@@ -168,7 +173,7 @@ export function useEventCustomAction<T extends CustomMutationKeys>(
           params.event as EventDocument,
           eventConfiguration
         ).declaration
-      } else if (needsOriginalDeclaration && localEvent) {
+      } else if (needsOriginalDeclaration) {
         originalDeclaration = getCurrentEventState(
           localEvent,
           eventConfiguration
@@ -180,13 +185,13 @@ export function useEventCustomAction<T extends CustomMutationKeys>(
         eventConfiguration,
         declaration: getCleanedDeclarationDiff({
           eventConfiguration,
+          form: getSubmissionForm(eventConfiguration, mutationName),
           originalDeclaration,
           declarationDiff: params.declaration,
-          validatorContext: {
-            ...validatorContext,
-            event:
-              localEvent &&
-              getEventValidatorContext(localEvent, eventConfiguration)
+          conditionalContext: {
+            ...eventlessContext,
+            eventDocument: localEvent,
+            eventConfig: eventConfiguration
           }
         })
       })

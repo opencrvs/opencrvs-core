@@ -13,8 +13,7 @@ import { randomUUID } from 'crypto'
 import * as z from 'zod/v4'
 import { TRPCError } from '@trpc/server'
 import { NoResultError } from 'kysely'
-import { DatabaseError } from 'pg'
-import { EncodedScope, TokenUserType, UUID } from '@opencrvs/commons'
+import { EncodedScope, UUID } from '@opencrvs/commons'
 import { AuditLogEntrySchema } from '@opencrvs/commons/events'
 import {
   publicProcedure,
@@ -22,7 +21,11 @@ import {
   userAndSystemProcedure,
   userOnlyProcedure
 } from '@events/router/trpc'
-import { allowedWithAnyOfScopes } from '@events/router/middleware'
+import {
+  allowedWithAnyOfScopes,
+  requireSystemClientById,
+  requireUserManagedSystemClient
+} from '@events/router/middleware'
 import {
   queryClientAuditLog,
   writeAuditLog
@@ -33,29 +36,18 @@ import {
   listSystemClients,
   updateSystemClientStatus,
   deleteSystemClient,
-  refreshSystemClientSecret
+  refreshSystemClientSecret,
+  SystemClientSource
 } from '@events/storage/postgres/events/system-clients'
-import { compare, generateSaltedHash } from '@events/service/auth/hash'
-
-/** Postgres `unique_violation`, raised when a pre-shared client id is taken */
-const PG_UNIQUE_VIOLATION = '23505'
+import {
+  compare,
+  generateSaltedHash,
+  matchesSha256Hash
+} from '@events/service/auth/hash'
 
 const CreateIntegrationInput = z.object({
   name: z.string().min(1, 'Integration name is required'),
-  scopes: z.array(z.string()).min(1, 'At least one scope is required'),
-  /**
-   * Pre-shared credentials. When given, the client is seeded with exactly
-   * these values, so an integrating system (e.g. mosip-api) can authenticate
-   * immediately using the pair it already carries in its own environment — no
-   * manual "Reveal keys" step. Omit to have credentials generated, which is
-   * what the Integrations UI does.
-   *
-   * Nested so that seeding one half without the other — a client nobody can
-   * authenticate as — cannot be expressed.
-   */
-  credentials: z.optional(
-    z.object({ clientId: UUID, clientSecret: z.string().min(1) })
-  )
+  scopes: z.array(z.string()).min(1, 'At least one scope is required')
 })
 
 const CreateIntegrationOutput = z.object({
@@ -77,9 +69,9 @@ const ListIntegrationsOutput = z.array(
     scopes: z.array(z.string()),
     status: z.string(),
     createdAt: z.iso.datetime(),
-    // Null for integrations registered from the country configuration on
-    // startup — those are created by a system token, not by a user
-    createdBy: UUID.nullable()
+    // Integrations declared by country configuration have createdBy as null
+    createdBy: UUID.nullable(),
+    source: SystemClientSource
   })
 )
 
@@ -105,7 +97,8 @@ const GetIntegrationOutput = z.object({
   status: z.string(),
   shaSecret: z.string().nullable(),
   createdAt: z.string(),
-  createdBy: UUID.nullable()
+  createdBy: UUID.nullable(),
+  source: SystemClientSource
 })
 
 const ToggleStatusOutput = z.object({
@@ -154,40 +147,15 @@ const IntegrationAuditOutput = z.object({
   total: z.number()
 })
 
-class SystemClientNotFoundError extends TRPCError {
-  constructor(id: string) {
-    super({
-      code: 'NOT_FOUND',
-      message: `System client not found with ID: ${id}`
-    })
-  }
-}
-
-/**
- * Get a system client by ID. Throws tRPC HTTP 404 if it does not exist.
- *
- * `getSystemClientById` throws Kysely's `NoResultError`, and the service has no
- * global mapping from that to a 404, so unhandled it surfaces as a 500. Same
- * shape as `getEventById` in `service/events/events.ts`.
- */
-async function requireSystemClientById(id: UUID) {
-  try {
-    return await getSystemClientById(id)
-  } catch (error) {
-    if (error instanceof NoResultError) {
-      throw new SystemClientNotFoundError(id)
-    }
-    throw error
-  }
-}
-
 export const integrationsRouter = router({
-  create: userAndSystemProcedure
+  create: userOnlyProcedure
     .meta({
       openapi: {
         method: 'POST',
         path: '/integrations',
         summary: 'Create a new integration client',
+        description:
+          'Only a user can call this endpoint. A system client gets 403 FORBIDDEN, even when it has the integration.create scope.',
         tags: ['Integrations']
       }
     })
@@ -195,36 +163,18 @@ export const integrationsRouter = router({
     .output(CreateIntegrationOutput)
     .use(allowedWithAnyOfScopes(['integration.create']))
     .mutation(async ({ input, ctx }) => {
-      const clientSecret = input.credentials?.clientSecret ?? randomUUID()
+      const clientSecret = randomUUID()
       const shaSecret = randomUUID()
       const { hash: secretHash, salt } = await generateSaltedHash(clientSecret)
 
       const row = await createSystemClient({
-        // Kysely treats `undefined` as "not provided", so the column default
-        // generates an id when no pre-shared one is given
-        id: input.credentials?.clientId,
         name: input.name,
         scopes: input.scopes,
-        // A system caller is the startup bootstrap token, which has no
-        // users(id) behind it to reference
-        createdBy:
-          ctx.user.type === TokenUserType.enum.system ? null : ctx.user.id,
+        createdBy: ctx.user.id,
         secretHash,
         salt,
         shaSecret,
         status: 'active'
-      }).catch((error: unknown) => {
-        if (
-          input.credentials &&
-          error instanceof DatabaseError &&
-          error.code === PG_UNIQUE_VIOLATION
-        ) {
-          throw new TRPCError({
-            code: 'CONFLICT',
-            message: `An integration with client id ${input.credentials.clientId} already exists`
-          })
-        }
-        throw error
       })
 
       const result = {
@@ -248,13 +198,23 @@ export const integrationsRouter = router({
     .input(AuthenticateSystemInput)
     .output(AuthenticateSystemOutput)
     .mutation(async ({ input }) => {
-      const systemClient = await getSystemClientById(input.client_id)
+      const systemClient = await getSystemClientById(input.client_id).catch(
+        (error: unknown) => {
+          // An unknown client id gets the same answer as a wrong secret, so
+          // that a caller cannot find out which client ids exist
+          if (error instanceof NoResultError) {
+            throw new TRPCError({ code: 'UNAUTHORIZED' })
+          }
+          throw error
+        }
+      )
 
-      if (!systemClient.secretHash || !systemClient.salt) {
-        throw new TRPCError({ code: 'UNAUTHORIZED' })
-      }
+      const secretMatches =
+        systemClient.source === SystemClientSource.enum.config
+          ? matchesSha256Hash(input.client_secret, systemClient.secretHash)
+          : await compare(input.client_secret, systemClient.secretHash)
 
-      if (!(await compare(input.client_secret, systemClient.secretHash))) {
+      if (!secretMatches) {
         throw new TRPCError({ code: 'UNAUTHORIZED' })
       }
 
@@ -286,7 +246,8 @@ export const integrationsRouter = router({
         scopes: row.scopes as string[],
         status: row.status,
         createdAt: row.createdAt,
-        createdBy: row.createdBy
+        createdBy: row.createdBy,
+        source: SystemClientSource.parse(row.source)
       }))
     }),
 
@@ -303,7 +264,8 @@ export const integrationsRouter = router({
         status: row.status,
         shaSecret: row.shaSecret,
         createdAt: row.createdAt,
-        createdBy: row.createdBy
+        createdBy: row.createdBy,
+        source: SystemClientSource.parse(row.source)
       }
     }),
 
@@ -311,6 +273,7 @@ export const integrationsRouter = router({
     .input(IntegrationIdInput)
     .output(ToggleStatusOutput)
     .use(allowedWithAnyOfScopes(['integration.create']))
+    .use(requireUserManagedSystemClient)
     .mutation(async ({ input, ctx }) => {
       const row = await updateSystemClientStatus(input.id, 'disabled')
 
@@ -329,6 +292,7 @@ export const integrationsRouter = router({
     .input(IntegrationIdInput)
     .output(ToggleStatusOutput)
     .use(allowedWithAnyOfScopes(['integration.create']))
+    .use(requireUserManagedSystemClient)
     .mutation(async ({ input, ctx }) => {
       const row = await updateSystemClientStatus(input.id, 'active')
 
@@ -347,6 +311,7 @@ export const integrationsRouter = router({
     .input(IntegrationIdInput)
     .output(DeleteOutput)
     .use(allowedWithAnyOfScopes(['integration.create']))
+    .use(requireUserManagedSystemClient)
     .mutation(async ({ input, ctx }) => {
       const row = await deleteSystemClient(input.id)
 
@@ -365,6 +330,7 @@ export const integrationsRouter = router({
     .input(IntegrationIdInput)
     .output(RefreshSecretOutput)
     .use(allowedWithAnyOfScopes(['integration.create']))
+    .use(requireUserManagedSystemClient)
     .mutation(async ({ input, ctx }) => {
       const clientSecret = randomUUID()
       const { hash: secretHash, salt } = await generateSaltedHash(clientSecret)

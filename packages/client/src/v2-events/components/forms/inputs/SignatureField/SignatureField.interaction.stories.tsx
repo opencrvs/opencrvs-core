@@ -12,7 +12,6 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { within, expect, waitFor } from 'storybook/test'
-import superjson from 'superjson'
 import React from 'react'
 import styled from 'styled-components'
 import { userEvent } from 'storybook/test'
@@ -33,7 +32,10 @@ import {
   type FormFieldGeneratorHandle
 } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
-import { storybookEventId, TestImage } from '@client/v2-events/features/events/fixtures'
+import {
+  storybookEventId,
+  TestImage
+} from '@client/v2-events/features/events/fixtures'
 import { shouldBypassLock } from '@client/utils/lockBypass'
 import { getTestValidatorContext } from '../../../../../../.storybook/decorators'
 import { SignatureField } from './SignatureField'
@@ -111,8 +113,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const createdEvent = generateEventDocument({
@@ -128,7 +129,9 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
+            conditionalContext={getTestValidatorContext()}
             fields={[
               {
                 id: 'storybook.signature',
@@ -142,7 +145,7 @@ export const SignatureFileUpload: StoryObj<typeof StyledFormFieldGenerator> = {
               }
             ]}
             id="my-form"
-            validatorContext={getTestValidatorContext()}
+            siblingValues={null}
           />
         )
       },
@@ -254,7 +257,9 @@ export const UploadButtonsArmLockBypass: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
+            conditionalContext={getTestValidatorContext()}
             fields={[
               {
                 id: 'storybook.signature',
@@ -296,7 +301,7 @@ export const UploadButtonsArmLockBypass: StoryObj<
               }
             ]}
             id="my-form"
-            validatorContext={getTestValidatorContext()}
+            siblingValues={null}
           />
         )
       },
@@ -398,7 +403,9 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
           path: '/event/:eventId',
           element: (
             <StyledFormFieldGenerator
+              annotates={null}
               attachmentPath={eventAttachmentPath(storybookEventId)}
+              conditionalContext={getTestValidatorContext()}
               fields={[
                 {
                   id: 'storybook.signature',
@@ -412,7 +419,7 @@ export const SignatureCanvasUpload: StoryObj<typeof StyledFormFieldGenerator> =
                 }
               ]}
               id="my-form"
-              validatorContext={getTestValidatorContext()}
+              siblingValues={null}
             />
           )
         },
@@ -536,7 +543,9 @@ export const NoDuplicateErrorAfterDelete: StoryObj<
         element: (
           <StyledFormFieldGenerator
             ref={noDuplicateErrorFormRef}
+            annotates={null}
             attachmentPath={eventAttachmentPath(storybookEventId)}
+            conditionalContext={getTestValidatorContext()}
             fields={[
               {
                 id: 'storybook.signature',
@@ -559,7 +568,7 @@ export const NoDuplicateErrorAfterDelete: StoryObj<
               }
             }}
             id="my-form"
-            validatorContext={getTestValidatorContext()}
+            siblingValues={null}
           />
         )
       },

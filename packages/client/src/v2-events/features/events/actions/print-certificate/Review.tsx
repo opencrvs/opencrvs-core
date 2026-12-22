@@ -9,7 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import React, { useRef } from 'react'
+import React, { useRef, useState } from 'react'
 import { defineMessages, useIntl } from 'react-intl'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { v4 as uuid } from 'uuid'
@@ -48,17 +48,18 @@ import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents
 import { useModal } from '@client/v2-events/hooks/useModal'
 import { FormLayout } from '@client/v2-events/layouts'
 import { usePrintableCertificate } from '@client/v2-events/hooks/usePrintableCertificate'
+import { useCertificateFonts } from '@client/v2-events/hooks/useCertificateFonts'
 import { useAppConfig } from '@client/v2-events/hooks/useAppConfig'
 import { useUsers } from '@client/v2-events/hooks/useUsers'
 import { useLocations } from '@client/v2-events/hooks/useLocations'
 import { getUserIdsFromActions } from '@client/v2-events/utils'
 import { useActionAnnotation } from '@client/v2-events/features/events/useActionAnnotation'
 import { validationErrorsInActionFormExist } from '@client/v2-events/components/forms/validation'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useOnlineStatus } from '@client/utils'
 import { getUserDetails } from '@client/profile/profileSelectors'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { useAdministrativeAreas } from '../../../../hooks/useAdministrativeAreas'
 
 const CertificateContainer = styled.div`
@@ -161,6 +162,8 @@ export function Review() {
   const isOnline = useOnlineStatus()
   const isOnlineRef = useRef(isOnline)
   isOnlineRef.current = isOnline
+  // Keeps the print button disabled until the page navigates away
+  const [isPrinting, setIsPrinting] = useState(false)
   const [modal, openModal] = useModal()
 
   const {
@@ -168,10 +171,13 @@ export function Review() {
     onlineActions,
     actions: { assignment }
   } = useEvents()
-  const fullEvent = getEvent.getFromCache(eventId)
-  const { eventConfiguration } = useEventConfiguration(fullEvent.type)
+  const fullEvent = getEvent.useGetEventFromCache(eventId)
+  const { eventConfiguration } = useEventConfigurationForRecord(fullEvent)
   const fullEventIndex = getCurrentEventState(fullEvent, eventConfiguration)
-  const validatorContext = useValidatorContext(fullEvent)
+  const conditionalContext = useActionFormConditionalContext(
+    fullEvent,
+    eventConfiguration
+  )
 
   const userIds = getUserIdsFromActions(getAcceptedActions(fullEvent))
 
@@ -233,6 +239,9 @@ export function Review() {
     certificateConfig,
     language
   })
+
+  const fontsLoaded = useCertificateFonts(certificateConfig?.fonts)
+
   /**
    * If there are validation errors in the form, redirect to the
    * print certificate form page, since the user should not be able to
@@ -241,7 +250,8 @@ export function Review() {
   const validationErrorExist = validationErrorsInActionFormExist({
     formConfig,
     form: annotation,
-    context: validatorContext
+    annotates: fullEventIndex.declaration,
+    conditionalContext
   })
 
   if (validationErrorExist) {
@@ -257,7 +267,8 @@ export function Review() {
     )
   }
 
-  if (!svgCode) {
+  // Wait until the certificate is generated and the fonts are loaded before showing the review page.
+  if (!svgCode || !fontsLoaded) {
     return <Spinner id="review-certificate-loading" />
   }
 
@@ -303,6 +314,8 @@ export function Review() {
      * NOTE: We have separated the preparing and printing of the PDF certificate. Without the separation, user is already unassigned from the event and cache is cleared. @see preparePdfCertificate for more details.
      */
     if (confirmed) {
+      setIsPrinting(true)
+      let printed = false
       try {
         const printCertificate = await preparePdfCertificate(fullEvent)
 
@@ -316,6 +329,7 @@ export function Review() {
           transactionId: uuid(),
           type: ActionType.PRINT_CERTIFICATE
         })
+        printed = true
 
         printCertificate()
 
@@ -345,6 +359,10 @@ export function Review() {
           })
         }
       } catch (error) {
+        // Keep the button disabled after the print action is saved. A second print would save a duplicate print action.
+        if (!printed) {
+          setIsPrinting(false)
+        }
         // TODO: add notification alert
         // eslint-disable-next-line no-console
         console.error(error)
@@ -396,7 +414,7 @@ export function Review() {
               >
                 <Button
                   fullWidth
-                  disabled={!isOnline || isPending}
+                  disabled={!isOnline || isPending || isPrinting}
                   id="confirm-print"
                   size="large"
                   type="positive"

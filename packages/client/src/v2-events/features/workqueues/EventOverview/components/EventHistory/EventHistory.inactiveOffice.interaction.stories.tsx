@@ -12,7 +12,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { expect, waitFor, within } from 'storybook/test'
 import {
   ActionType,
@@ -32,11 +31,11 @@ import {
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { testDataGenerator } from '@client/tests/test-data-generators'
 import { buildInactiveLocation } from '@client/tests/v2-events/location.utils'
+import { locationListHandlers } from '../../../../../../../.storybook/default-request-handlers'
 import { EventOverviewIndex } from '../../EventOverview'
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
-  links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  links: [httpLink({ url: '/api/events' })]
 })
 
 const generator = testDataGenerator()
@@ -174,15 +173,15 @@ export const InactiveOfficeIsNotLinked: Story = {
     msw: {
       handlers: {
         eventLocations: [
-          tRPCMsw.locations.list.query(() => [
-            ...V2_DEFAULT_MOCK_LOCATIONS.filter(
-              (location) => location.id !== office.id
-            ),
-            inactiveOffice
-          ]),
-          tRPCMsw.administrativeAreas.list.query(
-            () => V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS
-          )
+          ...locationListHandlers({
+            locations: [
+              ...V2_DEFAULT_MOCK_LOCATIONS.filter(
+                (location) => location.id !== office.id
+              ),
+              inactiveOffice
+            ],
+            administrativeAreas: V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS
+          })
         ]
       }
     }

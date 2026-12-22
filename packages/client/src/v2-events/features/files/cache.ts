@@ -15,9 +15,10 @@ import {
   DocumentPath,
   Draft,
   EventDocument,
-  FileFieldValue,
-  FileFieldWithOptionValue,
-  getAcceptedActions
+  isFileFieldValue,
+  isFileFieldWithOptionValue,
+  getAcceptedActions,
+  parseDocumentPath
 } from '@opencrvs/commons/client'
 import { precacheFiles, removeCached } from '@client/v2-events/cache'
 
@@ -42,17 +43,15 @@ export function getFilepathsFromActionDocument(
      * the documents download.
      */
     const actionFilePaths = [...annotationValues, ...declarationValues].flatMap(
-      (value) => {
+      (value): DocumentPath[] => {
         // Handle single file field & signatures
-        const fileParsed = FileFieldValue.safeParse(value)
-        if (fileParsed.success) {
-          return [fileParsed.data.path]
+        if (isFileFieldValue(value)) {
+          return [value.path]
         }
 
         // Handle multiple file field (file with options)
-        const fileOptionParsed = FileFieldWithOptionValue.safeParse(value)
-        if (fileOptionParsed.success) {
-          return fileOptionParsed.data.map((val) => val.path)
+        if (isFileFieldWithOptionValue(value)) {
+          return value.map((val) => val.path)
         }
 
         return []
@@ -78,6 +77,11 @@ export async function cacheFilesFromEventDocument(event: EventDocument) {
   )
 }
 
+/** Keeps the files of users, for example their signatures. Other records use them too. */
 export async function removeCachedFiles(event: EventDocument) {
-  return Promise.all(getEventFilepaths(event).map(removeCached))
+  return Promise.all(
+    getEventFilepaths(event)
+      .filter((path) => parseDocumentPath(path)?.kind !== 'user')
+      .map(removeCached)
+  )
 }

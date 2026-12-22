@@ -12,7 +12,6 @@ import React from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import { Outlet } from 'react-router-dom'
-import superjson from 'superjson'
 import { expect, waitFor, within, userEvent } from 'storybook/test'
 import {
   ActionType,
@@ -26,14 +25,18 @@ import {
   defineDeclarationForm,
   generateUuid,
   generateActionDocument,
+  generateActionDocuments,
   generateTranslationConfig,
-  FieldUpdateValue
+  FieldUpdateValue,
+  withDeclaration,
+  getDeclaration,
+  toVersionedEventConfig,
+  INITIAL_EVENT_CONFIG_VERSION_ID
 } from '@opencrvs/commons/client'
 import { ROUTES } from '@client/v2-events/routes'
 import { AppRouter } from '@client/v2-events/trpc'
 import { EventOverviewLayout } from '@client/v2-events/layouts'
 import { EventOverviewIndex } from '@client/v2-events/features/workqueues/EventOverview/EventOverview'
-import { setEventData, addLocalEventConfig } from '../../../useEvents/api'
 import { router } from './router'
 import * as Request from './index'
 
@@ -49,8 +52,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const RecommenderType = {
@@ -93,11 +95,13 @@ const recommenderOtherThanClubMembers = and(
   not(field('recommender.relation').isFalsy())
 )
 
-const overriddenEventConfig = {
-  ...tennisClubMembershipEvent,
-  id: 'death', // use an existing event id, so that permissions to it are in scopes
-  declaration: defineDeclarationForm({
-    ...tennisClubMembershipEvent.declaration,
+const overriddenEventConfig = withDeclaration(
+  {
+    ...tennisClubMembershipEvent,
+    id: 'death' // use an existing event id, so that permissions to it are in scopes
+  },
+  defineDeclarationForm({
+    ...getDeclaration(tennisClubMembershipEvent),
     pages: [
       {
         id: 'recommender',
@@ -183,14 +187,14 @@ const overriddenEventConfig = {
       }
     ]
   })
-}
+)
 
 const overridenActions = [
   generateActionDocument({
     configuration: overriddenEventConfig,
     action: ActionType.CREATE
   }),
-  generateActionDocument({
+  ...generateActionDocuments({
     configuration: overriddenEventConfig,
     action: ActionType.DECLARE,
     defaults: {
@@ -202,7 +206,7 @@ const overridenActions = [
       }
     }
   }),
-  generateActionDocument({
+  ...generateActionDocuments({
     configuration: overriddenEventConfig,
     action: ActionType.REGISTER,
     defaults: { declaration: {} }
@@ -210,6 +214,7 @@ const overridenActions = [
 ]
 const overridenEvent = {
   trackingId: generateUuid(),
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   type: overriddenEventConfig.id,
   actions: overridenActions,
   createdAt: new Date(Date.now()).toISOString(),
@@ -217,14 +222,11 @@ const overridenEvent = {
   updatedAt: new Date(Date.now()).toISOString()
 }
 export const FormFieldParentChildReset: Story = {
-  beforeEach: () => {
-    /*
-     * Ensure record is "downloaded offline" in the user's browser
-     */
-    addLocalEventConfig(overriddenEventConfig)
-    setEventData(overridenEvent.id, overridenEvent)
-  },
   parameters: {
+    offline: {
+      configs: [overriddenEventConfig],
+      events: [overridenEvent]
+    },
     reactRouter: {
       router: {
         path: '/',
@@ -249,13 +251,14 @@ export const FormFieldParentChildReset: Story = {
       handlers: {
         events: [
           tRPCMsw.event.config.get.query(() => {
-            return [overriddenEventConfig]
+            return [toVersionedEventConfig(overriddenEventConfig)]
           })
         ],
         event: [
           tRPCMsw.event.get.query(() => {
             return overridenEvent
-          })
+          }),
+          tRPCMsw.event.search.query(() => ({ results: [], total: 0 }))
         ],
         actions: [
           tRPCMsw.event.actions.correction.request.request.mutation(
@@ -274,7 +277,7 @@ export const FormFieldParentChildReset: Story = {
                 ...overridenEvent,
                 actions: [
                   ...overridenEvent.actions,
-                  generateActionDocument({
+                  ...generateActionDocuments({
                     configuration: overriddenEventConfig,
                     action: ActionType.REQUEST_CORRECTION,
                     defaults: {

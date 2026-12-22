@@ -79,6 +79,8 @@ spec:
     spec:
       {{- include "opencrvs.imagePullSecrets" (dict "root" . "service" .Values.countryconfig) | nindent 6 }}
       {{- include "pod-service-account-values-helper" (dict "service_name" "countryconfig" "Values" .Values) | nindent 6 }}
+      {{- include "node-affinity-helper" (dict "service_name" "countryconfig" "Values" .Values) | nindent 6 }}
+      {{- include "tolerations-helper" (dict "service_name" "countryconfig" "Values" .Values) | nindent 6 }}
       containers:
         - name: countryconfig
           image: {{ include "opencrvs.image" (dict "root" . "service" .Values.countryconfig) | quote }}
@@ -112,12 +114,27 @@ spec:
               value: "http://auth.{{ .Release.Namespace }}.svc.cluster.local:4040"
             - name: EVENTS_URL
               value: "http://events.{{ .Release.Namespace }}.svc.cluster.local:5555/"
-          {{- if not (eq .Values.postgres.auth_mode "managed") }}
             - name: ANALYTICS_DATABASE_URL
               valueFrom:
                 secretKeyRef:
                   key: events_analytics_db_url
                   name: {{ .Values.postgres.urls_secret }}
+            - name: COUNTRY_CONFIG_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  key: COUNTRYCONFIG_INTEGRATION_CLIENT_ID
+                  name: {{ .Values.countryconfig.integration_client_secret_name }}
+            - name: COUNTRY_CONFIG_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: COUNTRYCONFIG_INTEGRATION_CLIENT_SECRET
+                  name: {{ .Values.countryconfig.integration_client_secret_name }}
+          {{- range .Values.integrations }}
+            - name: {{ .name }}_INTEGRATION_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  key: {{ .name }}_INTEGRATION_CLIENT_ID
+                  name: {{ .secretName }}
           {{- end }}
           {{- include "render-env-vars" (dict "service_name" "countryconfig" "Values" .Values) }}
           {{- include "resources-helper" (dict "service_name" "countryconfig" "Values" .Values) | indent 10 }}

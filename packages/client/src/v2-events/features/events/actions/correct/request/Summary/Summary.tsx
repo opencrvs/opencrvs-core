@@ -33,19 +33,19 @@ import {
   Frame,
   Icon
 } from '@opencrvs/components'
-import { Check } from '@opencrvs/components/lib/icons'
+import { Check } from '@opencrvs/components/icons'
 import { messages as registerMessages } from '@client/i18n/messages/views/register'
 import { messages as correctionMessages } from '@client/i18n/messages/views/correction'
 import { constantsMessages } from '@client/i18n/messages'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
 import { useEventFormNavigation } from '@client/v2-events/features/events/useEventFormNavigation'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { ROUTES } from '@client/v2-events/routes'
 import { useActionAnnotation } from '@client/v2-events/features/events/useActionAnnotation'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
 import { getChangedDeclarationDiff } from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { CorrectionDetails } from './CorrectionDetails'
 
 const messages = defineMessages({
@@ -90,9 +90,12 @@ export function Summary() {
   const intl = useIntl()
 
   const events = useEvents()
-  const event = events.getEvent.getFromCache(eventId)
-  const validatorContext = useValidatorContext(event)
-  const { eventConfiguration } = useEventConfiguration(event.type)
+  const event = events.getEvent.useGetEventFromCache(eventId)
+  const { eventConfiguration } = useEventConfigurationForRecord(event)
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    eventConfiguration
+  )
   const eventIndex = getCurrentEventState(event, eventConfiguration)
   const togglePrompt = () => setShowPrompt(!showPrompt)
 
@@ -107,43 +110,50 @@ export function Summary() {
   const { isActionAllowed } = useUserAllowedActions(eventIndex)
   const userMayCorrect = isActionAllowed(ActionType.APPROVE_CORRECTION)
 
-  const submitCorrection = React.useCallback(() => {
-    const formWithOnlyChangedValues = getChangedDeclarationDiff(
-      fields,
-      form,
-      previousFormValues,
-      eventConfiguration,
-      validatorContext
+  const formWithOnlyChangedValues = getChangedDeclarationDiff(
+    fields,
+    form,
+    previousFormValues,
+    eventConfiguration,
+    conditionalContext
+  )
+
+  const valuesThatGotHidden = fields.filter((field) => {
+    const wasVisible = isFieldVisible(
+      field,
+      { declaration: previousFormValues },
+      conditionalContext
     )
+    const isHidden = !isFieldVisible(
+      field,
+      { declaration: form },
+      conditionalContext
+    )
+    return wasVisible && isHidden
+  })
 
-    const valuesThatGotHidden = fields.filter((field) => {
-      const wasVisible = isFieldVisible(
-        field,
-        previousFormValues,
-        validatorContext
-      )
-      const isHidden = !isFieldVisible(field, form, validatorContext)
-      return wasVisible && isHidden
-    })
+  const nullifiedHiddenValues = setEmptyValuesForFields(valuesThatGotHidden)
 
-    const nullifiedHiddenValues = setEmptyValuesForFields(valuesThatGotHidden)
+  const uncorrectableFieldIds = getDeclarationFields(eventConfiguration)
+    .filter((f) => f.uncorrectable)
+    .map((f) => f.id)
 
-    const uncorrectableFieldIds = getDeclarationFields(eventConfiguration)
-      .filter((f) => f.uncorrectable)
-      .map((f) => f.id)
+  const declaration = Object.fromEntries(
+    Object.entries({
+      ...formWithOnlyChangedValues,
+      ...nullifiedHiddenValues
+    }).filter(([key]) => !uncorrectableFieldIds.includes(key))
+  )
+  const hasChanges = Object.keys(declaration).length > 0
 
+  const submitCorrection = React.useCallback(() => {
     const mutationPayload = {
       eventId,
-      declaration: Object.fromEntries(
-        Object.entries({
-          ...formWithOnlyChangedValues,
-          ...nullifiedHiddenValues
-        }).filter(([key]) => !uncorrectableFieldIds.includes(key))
-      ),
+      declaration,
       transactionId: generateTransactionId(),
       annotation,
       event,
-      context: validatorContext,
+      context: conditionalContext,
       fullEvent: event
     }
 
@@ -159,18 +169,15 @@ export function Summary() {
       navigate(ROUTES.V2.EVENTS.EVENT.buildPath({ eventId }))
     }
   }, [
-    form,
-    fields,
+    declaration,
     event,
     events.customActions.makeCorrectionOnRequest,
     events.actions.correction.request,
     eventId,
     annotation,
-    previousFormValues,
     navigate,
     userMayCorrect,
-    validatorContext,
-    eventConfiguration,
+    conditionalContext,
     backTo
   ])
 
@@ -233,6 +240,7 @@ export function Summary() {
             <Button
               key="make-correction"
               fullWidth
+              disabled={!hasChanges}
               id="make-correction"
               size="large"
               type="primary"
@@ -269,11 +277,11 @@ export function Summary() {
           <CorrectionDetails
             annotation={annotation}
             backTo={backTo}
+            conditionalContext={conditionalContext}
             editable={true}
             event={event}
             form={form}
             requesting={!userMayCorrect}
-            validatorContext={validatorContext}
           />
         </Content>
       </Frame>

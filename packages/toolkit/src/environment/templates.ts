@@ -21,9 +21,6 @@ Handlebars.registerHelper('data_label_idx', function (value) {
   return parseInt(value) + 2
 })
 
-// START: TEMPORAL SECTION FOR TRANSITION FROM DOCKER SWARM TO K8s
-// Extract users from the old inventory
-// Docker swarm format to new
 export function extractAndModifyUsers(data: any): any {
   if (!data?.all?.vars?.users) {
     return { users: [] }
@@ -41,42 +38,6 @@ export function extractAndModifyUsers(data: any): any {
   return users
 }
 
-export function dockerManagerFirst(data: any): string {
-  if (!data?.['docker-manager-first']?.hosts) {
-    throw new Error(
-      'Invalid YAML structure: missing docker-manager-first.hosts'
-    )
-  }
-  const hosts = data['docker-manager-first'].hosts
-  const dockerManagerFirst = Object.values(hosts)
-    .filter((host: any) => host.ansible_host)
-    .map((host: any) => host.ansible_host)
-  return dockerManagerFirst.length === 1 ? dockerManagerFirst[0] : ''
-}
-
-export function extractBackupNode(data: any): string {
-  if (!data?.['backups']?.hosts) {
-    return ''
-  }
-  const hosts = data['backups'].hosts
-  const backupHostEntry = Object.values(hosts)
-    .filter((host: any) => host.ansible_host)
-    .map((host: any) => host.ansible_host)
-  return backupHostEntry.length === 1 ? backupHostEntry[0] : ''
-}
-
-export function extractWorkerNodes(data: any): string[] {
-  if (!data?.['docker-workers']?.hosts) {
-    return []
-  }
-  const hosts = data['docker-workers'].hosts
-  const worker_hosts = Object.values(hosts)
-    .filter((host: any) => host.ansible_host)
-    .map((host: any) => host.ansible_host)
-  return worker_hosts
-}
-// END: TEMPORAL SECTION FOR TRANSITION FROM DOCKER SWARM TO K8s
-
 /**
  * Copy charts-values directory into environments/<env>
  * @param env Environment name
@@ -87,7 +48,10 @@ export function extractWorkerNodes(data: any): string[] {
  */
 export function copyChartsValues(
   env: string,
-  values: Record<string, string | boolean>
+  values: Record<
+    string,
+    string | boolean | Array<{ name: string; secretName: string }>
+  >
 ) {
   const srcDir = path.resolve(__dirname, 'templates', 'charts-values')
   const destDir = path.resolve(process.cwd(), 'environments', env)
@@ -150,7 +114,10 @@ export function generateInventory(env: string, values: Record<string, any>) {
     'inventory',
     'inventory.template.yml'
   )
-  const outputPath = path.resolve(process.cwd(), getEnvironmentInventoryPath(env))
+  const outputPath = path.resolve(
+    process.cwd(),
+    getEnvironmentInventoryPath(env)
+  )
 
   const templateFile = fs.readFileSync(templatePath, 'utf-8')
   const template = Handlebars.compile(templateFile)

@@ -37,6 +37,20 @@ const eventConfig: DeepPartial<EventConfig> = {
   actions: [
     {
       type: ActionType.DECLARE,
+      declaration: {
+        label: { id: '', defaultMessage: '', description: '' },
+        pages: [
+          {
+            id: 'first-page',
+            type: PageTypes.enum.FORM,
+            title: { id: '', defaultMessage: '', description: '' },
+            fields: [
+              { id: 'number-field', type: FieldType.NUMBER },
+              { id: 'text-field', type: FieldType.TEXT }
+            ]
+          }
+        ]
+      },
       flags: [
         {
           id: 'too-large-number-flag',
@@ -95,11 +109,6 @@ const eventConfig: DeepPartial<EventConfig> = {
       customActionType: 'VALIDATE_DECLARATION',
       flags: [{ id: InherentFlags.REJECTED, operation: 'remove' }]
     },
-    {
-      type: ActionType.CUSTOM,
-      customActionType: 'COMPLETE_NOTIFICATION',
-      flags: [{ id: InherentFlags.INCOMPLETE, operation: 'remove' }]
-    },
     { type: ActionType.PRINT_CERTIFICATE, flags: [] },
     {
       type: ActionType.MARK_AS_DUPLICATE,
@@ -136,21 +145,7 @@ const eventConfig: DeepPartial<EventConfig> = {
         { id: 'always-added-flag', operation: 'remove' }
       ]
     }
-  ],
-  declaration: {
-    label: { id: '', defaultMessage: '', description: '' },
-    pages: [
-      {
-        id: 'first-page',
-        type: PageTypes.enum.FORM,
-        title: { id: '', defaultMessage: '', description: '' },
-        fields: [
-          { id: 'number-field', type: FieldType.NUMBER },
-          { id: 'text-field', type: FieldType.TEXT }
-        ]
-      }
-    ]
-  }
+  ]
 }
 
 const now = new Date()
@@ -811,26 +806,13 @@ describe('resolveEventCustomFlags() – NOTIFY config isolation', () => {
       },
       {
         type: ActionType.DECLARE,
-        flags: [{ id: 'declare-only-flag', operation: 'add' }]
+        flags: [{ id: 'declare-only-flag', operation: 'add' }],
+        declaration: {
+          label: { id: '', defaultMessage: '', description: '' },
+          pages: []
+        }
       }
-    ],
-    declaration: {
-      label: { id: '', defaultMessage: '', description: '' },
-      pages: []
-    }
-  }
-
-  const configWithoutNotify: DeepPartial<EventConfig> = {
-    actions: [
-      {
-        type: ActionType.DECLARE,
-        flags: [{ id: 'declare-only-flag', operation: 'add' }]
-      }
-    ],
-    declaration: {
-      label: { id: '', defaultMessage: '', description: '' },
-      pages: []
-    }
+    ]
   }
 
   test('NOTIFY action uses NOTIFY flags when NOTIFY config is present', () => {
@@ -868,108 +850,6 @@ describe('resolveEventCustomFlags() – NOTIFY config isolation', () => {
     expect(flags).toContain('declare-only-flag')
     expect(flags).not.toContain('notify-only-flag')
   })
-
-  test('NOTIFY action falls back to DECLARE flags when no NOTIFY config is present', () => {
-    const event: DeepPartial<EventDocument> = {
-      actions: [
-        {
-          type: ActionType.NOTIFY,
-          declaration: {},
-          createdAt: formatISO(now),
-          status: ActionStatus.Accepted
-        }
-      ]
-    }
-
-    // @ts-expect-error - allow partial actions and event config
-    const flags = resolveEventCustomFlags(event, configWithoutNotify)
-    expect(flags).toContain('declare-only-flag')
-  })
-})
-
-describe('getEventFlags() – any inherent flag is clearable by action config', () => {
-  test('INCOMPLETE is present for a notified record', () => {
-    const event: DeepPartial<EventDocument> = {
-      actions: [
-        {
-          type: ActionType.NOTIFY,
-          declaration: {},
-          createdAt: formatISO(now),
-          status: ActionStatus.Accepted
-        }
-      ]
-    }
-
-    // @ts-expect-error - allow partial event document and event config
-    expect(getEventFlags(event, eventConfig)).toContain(
-      InherentFlags.INCOMPLETE
-    )
-  })
-
-  test('INCOMPLETE survives an archive/unarchive round trip back to NOTIFIED', () => {
-    const event: DeepPartial<EventDocument> = {
-      actions: [
-        ActionType.NOTIFY,
-        ActionType.ARCHIVE,
-        ActionType.UNARCHIVE
-      ].map((type, idx) => ({
-        type,
-        declaration: {},
-        createdAt: formatISO(subDays(now, 3 - idx)),
-        status: ActionStatus.Accepted
-      }))
-    }
-
-    // @ts-expect-error - allow partial event document and event config
-    expect(getEventFlags(event, eventConfig)).toContain(
-      InherentFlags.INCOMPLETE
-    )
-  })
-
-  test('INCOMPLETE stays absent when a declared record is archived and unarchived', () => {
-    const event: DeepPartial<EventDocument> = {
-      actions: [
-        ActionType.DECLARE,
-        ActionType.ARCHIVE,
-        ActionType.UNARCHIVE
-      ].map((type, idx) => ({
-        type,
-        declaration: {},
-        createdAt: formatISO(subDays(now, 3 - idx)),
-        status: ActionStatus.Accepted
-      }))
-    }
-
-    // @ts-expect-error - allow partial event document and event config
-    expect(getEventFlags(event, eventConfig)).not.toContain(
-      InherentFlags.INCOMPLETE
-    )
-  })
-
-  test('INCOMPLETE is cleared by a custom action whose config removes it', () => {
-    const event: DeepPartial<EventDocument> = {
-      actions: [
-        {
-          type: ActionType.NOTIFY,
-          declaration: {},
-          createdAt: formatISO(subDays(now, 1)),
-          status: ActionStatus.Accepted
-        },
-        {
-          type: ActionType.CUSTOM,
-          customActionType: 'COMPLETE_NOTIFICATION',
-          declaration: {},
-          createdAt: formatISO(now),
-          status: ActionStatus.Accepted
-        }
-      ]
-    }
-
-    // @ts-expect-error - allow partial event document and event config
-    expect(getEventFlags(event, eventConfig)).not.toContain(
-      InherentFlags.INCOMPLETE
-    )
-  })
 })
 
 describe('resolveEventCustomFlags() – late registration against the declaration', () => {
@@ -986,20 +866,23 @@ describe('resolveEventCustomFlags() – late registration against the declaratio
 
   const lateRegistrationConfig: DeepPartial<EventConfig> = {
     actions: [
-      { type: ActionType.DECLARE, flags: [lateRegistrationFlag] },
+      {
+        type: ActionType.DECLARE,
+        declaration: {
+          label: { id: '', defaultMessage: '', description: '' },
+          pages: [
+            {
+              id: 'child',
+              type: PageTypes.enum.FORM,
+              title: { id: '', defaultMessage: '', description: '' },
+              fields: [{ id: 'child.dob', type: FieldType.DATE }]
+            }
+          ]
+        },
+        flags: [lateRegistrationFlag]
+      },
       { type: ActionType.APPROVE_CORRECTION, flags: [lateRegistrationFlag] }
-    ],
-    declaration: {
-      label: { id: '', defaultMessage: '', description: '' },
-      pages: [
-        {
-          id: 'child',
-          type: PageTypes.enum.FORM,
-          title: { id: '', defaultMessage: '', description: '' },
-          fields: [{ id: 'child.dob', type: FieldType.DATE }]
-        }
-      ]
-    }
+    ]
   }
 
   const dob = '2026-01-01'

@@ -131,7 +131,10 @@ describe('rateLimitedRoute key resolution', () => {
 
     // Super user auth only sends a password — this is the case that used to 500.
     expect(() => handler(...makeArgs({ password: 'pw' }))).toThrow(
-      "Couldn't find the value for a rate limiting key in payload"
+      expect.objectContaining({
+        message: "Couldn't find the value for a rate limiting key in payload",
+        output: expect.objectContaining({ statusCode: 400 })
+      })
     )
     expect(fn).not.toHaveBeenCalled()
   })

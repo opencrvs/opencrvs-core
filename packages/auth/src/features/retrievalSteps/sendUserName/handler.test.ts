@@ -14,10 +14,12 @@ import {
   storeRetrievalStepInformation,
   getRetrievalStepInformation,
   RetrievalSteps,
+  setLatestRecoveryLink,
   type IRetrievalStepInformation
 } from '@auth/features/retrievalSteps/verifyUser/service'
 import { recordAnonymousUserAuditEvent } from '@auth/features/authenticate/service'
 import { triggerUserEventNotification } from '@opencrvs/commons'
+import { coreSigningKey } from '@auth/request-signing'
 
 const fetch = fetchAny as fetchAny.FetchMock
 
@@ -55,7 +57,8 @@ const retrievalRecord: Omit<IRetrievalStepInformation, 'status'> = {
   mobile: '123123123',
   securityQuestionKey: 'TEST_SECURITY_QUESTION_KEY',
   scope: [],
-  retrieveFlow: 'username'
+  retrieveFlow: 'username',
+  linkId: 'TEST_LINK'
 }
 
 describe('username reminder', () => {
@@ -66,6 +69,7 @@ describe('username reminder', () => {
     fetch.resetMocks()
     fetch.mockResponse('OK')
     jest.clearAllMocks()
+    await setLatestRecoveryLink('123', 'TEST_LINK')
     storeRetrievalStepInformation(
       VERIFIED_NONCE,
       RetrievalSteps.SECURITY_Q_VERIFIED,
@@ -94,17 +98,14 @@ describe('username reminder', () => {
         }
       })
       /*
-       * The Authorization header is asserted explicitly: `/sendUserName` is
-       * itself unauthenticated, so there is no incoming token to forward. If
-       * this handler stops minting one, country config rejects the trigger
-       * with a 401 and the user silently never receives their username.
+       * The signing key is asserted explicitly: without it country config
+       * rejects the trigger with a 403 and the user silently never receives
+       * their username.
        */
       expect(triggerUserEventNotification).toHaveBeenCalledWith(
         expect.objectContaining({
           event: 'username-reminder',
-          authHeader: {
-            Authorization: expect.stringMatching(/^Bearer \S+$/)
-          }
+          signingKey: coreSigningKey
         })
       )
     })

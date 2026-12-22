@@ -10,17 +10,16 @@
  */
 import React from 'react'
 import { useIntl } from 'react-intl'
-import { Table } from '@opencrvs/components/lib/Table'
+import { Table, ColumnContentAlignment } from '@opencrvs/components'
 import {
   ActionDocument,
   EventDocument,
   getActionFormFields,
   getCurrentEventState,
   isFieldVisible,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
-import { ColumnContentAlignment } from '@opencrvs/components'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { Output } from '@client/v2-events/features/events/components/Output'
 import { recordAnchorDate } from '@client/v2-events/utils'
 
@@ -31,14 +30,14 @@ import { recordAnchorDate } from '@client/v2-events/utils'
 export function ActionFormContent({
   event,
   action,
-  validatorContext
+  conditionalContext
 }: {
   event: EventDocument
   action: ActionDocument
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
 }) {
   const intl = useIntl()
-  const { eventConfiguration } = useEventConfiguration(event.type)
+  const { eventConfiguration } = useEventConfigurationForRecord(event)
 
   const originalAction =
     event.actions.find(
@@ -50,14 +49,17 @@ export function ActionFormContent({
 
   // These are form values, so their locations resolve at the record's form
   // anchor (date of event, falling back to creation) — not the action date.
-  const anchor = recordAnchorDate(
-    getCurrentEventState(event, eventConfiguration)
-  )
+  const eventState = getCurrentEventState(event, eventConfiguration)
+  const anchor = recordAnchorDate(eventState)
 
   const content = formFields
     .filter(
       (f) =>
-        isFieldVisible(f, annotation ?? {}, validatorContext) &&
+        isFieldVisible(
+          f,
+          { declaration: eventState.declaration, annotation: annotation ?? {} },
+          conditionalContext
+        ) &&
         annotation?.[f.id] != null &&
         annotation[f.id] !== ''
     )

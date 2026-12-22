@@ -17,11 +17,11 @@ import { TRPCError } from '@trpc/server'
 import * as jwt from 'jsonwebtoken'
 import {
   logger,
-  REINDEX_USER_ID,
   TokenUserType,
   TokenWithBearer,
   SystemContext,
-  UserContext
+  UserContext,
+  isTokenWithBearer
 } from '@opencrvs/commons'
 export { SystemContext, UserContext }
 import { env } from './environment'
@@ -139,14 +139,6 @@ async function resolveUserDetails(
   }
 
   try {
-    if (userId === REINDEX_USER_ID) {
-      return SystemContext.parse({
-        type: TokenUserType.enum.system,
-        id: userId,
-        primaryOfficeId: undefined
-      })
-    }
-
     if (userType === TokenUserType.enum.system) {
       return SystemContext.parse({
         type: userType,
@@ -177,7 +169,10 @@ async function resolveUserDetails(
 
 export async function createContext({ req }: { req: IncomingMessage }) {
   const normalizedHeaders = normalizeHeaders(req.headers)
-  const token = TokenWithBearer.safeParse(normalizedHeaders.authorization).data
+
+  const token = isTokenWithBearer(normalizedHeaders.authorization)
+    ? normalizedHeaders.authorization
+    : undefined
 
   return {
     token,

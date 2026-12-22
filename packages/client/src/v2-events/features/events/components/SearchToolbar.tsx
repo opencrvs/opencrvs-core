@@ -13,9 +13,8 @@ import styled from 'styled-components'
 import { useIntl } from 'react-intl'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { ClearText } from '@opencrvs/components/src/icons'
-import { Button } from '@opencrvs/components/src/Button'
-import { Icon } from '@opencrvs/components/src/Icon'
+import { ClearText } from '@opencrvs/components/icons'
+import { Button, Icon } from '@opencrvs/components'
 import { getAcceptedScopesByType } from '@opencrvs/commons/client'
 import { ROUTES } from '@client/v2-events/routes'
 import { serializeSearchParams } from '@client/v2-events/features/events/Search/utils'
@@ -126,6 +125,13 @@ export const SearchToolbar = () => {
       scopes
     }).length > 0
 
+  useEffect(() => {
+    // Clear the search term when navigating away from the search results page
+    if (location.pathname !== ROUTES.V2.SEARCH.buildPath({})) {
+      setSearchTerm(undefined)
+    }
+  }, [location.pathname])
+
   if (!hasSearchScope) {
     return null
   }
@@ -142,21 +148,15 @@ export const SearchToolbar = () => {
     e.preventDefault()
     const searchUrl = ROUTES.V2.SEARCH.buildPath({})
 
-    if (!searchTerm) {
+    const term = searchTerm?.trim()
+    if (!term) {
       return
     }
 
-    const serializedParams = serializeSearchParams({ term: searchTerm })
+    const serializedParams = serializeSearchParams({ term })
 
     navigate(`${searchUrl}?${serializedParams}`)
   }
-
-  useEffect(() => {
-    // Clear the search term when navigating away from the search results page
-    if (location.pathname !== ROUTES.V2.SEARCH.buildPath({})) {
-      setSearchTerm(undefined)
-    }
-  }, [location.pathname])
 
   return (
     <SearchBox className={'search-tool'}>

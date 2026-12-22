@@ -13,7 +13,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import React from 'react'
-import superjson from 'superjson'
 import { userEvent, within } from 'storybook/test'
 import addDays from 'date-fns/addDays'
 import {
@@ -28,10 +27,12 @@ import {
   UUID,
   TestUserRole,
   generateActionDocument,
+  generateActionDocuments,
   ActionDocument,
   generateUuid,
   generateTrackingId,
-  generateRandomSignature
+  generateRandomSignature,
+  INITIAL_EVENT_CONFIG_VERSION_ID
 } from '@opencrvs/commons/client'
 import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
@@ -63,8 +64,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const refData = testDataGenerator()
@@ -104,7 +104,7 @@ const duplicateEvent = {
         assignedTo: refData.user.id.localRegistrar
       }
     }),
-    generateActionDocument({
+    ...generateActionDocuments({
       configuration: tennisClubMembershipEvent,
       action: ActionType.DECLARE,
       defaults: actionDefaults
@@ -194,7 +194,7 @@ export const Overview: Story = {
             return [
               generateEventDraftDocument({
                 eventId: defaultEvent.id,
-                actionType: ActionType.REGISTER,
+                actionType: ActionType.DECLARE,
                 declaration: {
                   'applicant.name': {
                     firstname: 'Riku',
@@ -238,7 +238,7 @@ export const OverviewMobile: Story = {
             return [
               generateEventDraftDocument({
                 eventId: defaultEvent.id,
-                actionType: ActionType.REGISTER,
+                actionType: ActionType.DECLARE,
                 declaration: {
                   'applicant.name': {
                     firstname: 'Amelie',
@@ -431,7 +431,7 @@ export const WithSystemUserActions: Story = {
             return [
               generateEventDraftDocument({
                 eventId: tennisClubMembershipEventDocument.id,
-                actionType: ActionType.REGISTER,
+                actionType: ActionType.DECLARE,
                 declaration: {
                   'applicant.name': {
                     firstname: 'Riku',
@@ -725,7 +725,7 @@ export const WithVariousUserRoles: Story = {
             return [
               generateEventDraftDocument({
                 eventId: tennisClubMembershipEventDocument.id,
-                actionType: ActionType.REGISTER,
+                actionType: ActionType.DECLARE,
                 declaration: {
                   'applicant.name': {
                     firstname: 'Sara',
@@ -783,7 +783,7 @@ const annotationUpdateOnValidateEvent = {
         createdAt: actionDefaults.createdAt
       }
     }),
-    generateActionDocument({
+    ...generateActionDocuments({
       action: ActionType.DECLARE,
       configuration: tennisClubMembershipEvent,
       defaults: {
@@ -805,6 +805,7 @@ const annotationUpdateOnValidateEvent = {
     })
   ],
   trackingId: generateTrackingId(rng),
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   updatedAt: actionDefaults.createdAt,
   createdAt: actionDefaults.createdAt
 }
@@ -850,7 +851,7 @@ const annotationChangeDuringRegisterEvent = {
       configuration: tennisClubMembershipEvent,
       defaults: actionDefaults
     }),
-    generateActionDocument({
+    ...generateActionDocuments({
       action: ActionType.DECLARE,
       configuration: tennisClubMembershipEvent,
       defaults: {
@@ -896,6 +897,7 @@ const annotationChangeDuringRegisterEvent = {
     })
   ],
   trackingId: generateTrackingId(rng),
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   updatedAt: actionDefaults.createdAt,
   createdAt: actionDefaults.createdAt
 }
@@ -945,6 +947,7 @@ const immediateCorrectionsAtPageBoundaryEvent = {
   id: getUUID() as UUID,
   type: 'tennis-club-membership',
   trackingId: generateTrackingId(createPrng(99)),
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   createdAt: actionDefaults.createdAt,
   updatedAt: actionDefaults.createdAt,
   actions: [

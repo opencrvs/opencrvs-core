@@ -10,17 +10,23 @@
  */
 import { authApi } from '@login/utils/authApi'
 import { emailAddressFormat, phoneNumberFormat } from '@login/utils/validate'
-import { InputField } from '@opencrvs/components/lib/InputField'
-import { TextInput } from '@opencrvs/components/lib/TextInput'
-import { Frame } from '@opencrvs/components/lib/Frame'
-import { Content, ContentSize } from '@opencrvs/components/lib/Content'
-import { AppBar } from '@opencrvs/components/lib/AppBar'
-import { Button } from '@opencrvs/components/lib/Button'
-import { Icon } from '@opencrvs/components/lib/Icon'
+import {
+  InputField,
+  TextInput,
+  Frame,
+  Content,
+  ContentSize,
+  AppBar,
+  Button,
+  Icon,
+  Toast
+} from '@opencrvs/components'
+import { isAxiosError, AxiosError } from 'axios'
 import React, { useEffect, useState } from 'react'
 import { injectIntl, WrappedComponentProps } from 'react-intl'
 import styled from 'styled-components'
 import { messages } from '@login/i18n/messages/views/resetCredentialsForm'
+import { messages as stepOneMessages } from '@login/i18n/messages/views/stepOneForm'
 import { convertToMSISDN } from '@login/utils/dataCleanse'
 import { messages as validationMessages } from '@login/i18n/messages/validations'
 import { constantsMessages } from '@login/i18n/messages/constants'
@@ -39,6 +45,7 @@ const AuthDetailsVerificationComponent = ({ intl }: WrappedComponentProps) => {
   const [touched, setTouched] = useState(false)
   const [error, setError] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [networkError, setNetworkError] = useState(false)
   const [notificationMethod] = useState(
     window.config.USER_NOTIFICATION_DELIVERY_METHOD
   )
@@ -88,9 +95,10 @@ const AuthDetailsVerificationComponent = ({ intl }: WrappedComponentProps) => {
       return
     }
 
-    // /verifyUser answers 200 empty either way, so the navigation is in
-    // `finally` on purpose: no route, message or timing may distinguish a known
-    // address from an unknown one. A failure must not surface to the user here.
+    // /verifyUser answers 200 empty either way: no route, message or timing may
+    // distinguish a known address from an unknown one. So every answer from the
+    // server leads to the same page. Only a request that did not reach the
+    // server shows an error.
     try {
       await authApi.verifyUser({
         mobile:
@@ -100,12 +108,16 @@ const AuthDetailsVerificationComponent = ({ intl }: WrappedComponentProps) => {
         email: notificationMethod === 'email' ? email : undefined,
         retrieveFlow: forgottenItem
       })
-    } catch {
-      // Swallowed, not rethrown: an unhandled rejection here would be one more
-      // thing that behaves differently depending on the address entered.
-    } finally {
-      navigate(routes.RECOVERY_LINK_SENT, { state: { forgottenItem } })
+    } catch (err) {
+      // If the request failed due to a network error, show a network error toast message
+      // And return early to prevent navigation to the next page
+      if (isAxiosError(err) && err.code === AxiosError.ERR_NETWORK) {
+        setNetworkError(true)
+        return
+      }
     }
+
+    navigate(routes.RECOVERY_LINK_SENT, { state: { forgottenItem } })
   }
 
   const validationError =
@@ -113,6 +125,7 @@ const AuthDetailsVerificationComponent = ({ intl }: WrappedComponentProps) => {
     (notificationMethod === 'sms'
       ? phoneNumberFormat(phone)
       : emailAddressFormat(email))
+
   return (
     <>
       <Frame
@@ -234,6 +247,11 @@ const AuthDetailsVerificationComponent = ({ intl }: WrappedComponentProps) => {
             </Actions>
           </Content>
         </form>
+        {networkError && (
+          <Toast type="error" onClose={() => setNetworkError(false)}>
+            {intl.formatMessage(stepOneMessages.networkError)}
+          </Toast>
+        )}
       </Frame>
     </>
   )

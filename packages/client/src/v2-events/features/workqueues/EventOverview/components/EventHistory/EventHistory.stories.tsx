@@ -12,7 +12,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { expect, waitFor } from 'storybook/test'
 import {
   getCurrentEventState,
@@ -54,8 +53,7 @@ export default meta
 type Story = StoryObj<typeof EventOverviewIndex>
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
-  links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  links: [httpLink({ url: '/api/events' })]
 })
 
 const localRegistrar = testDataGenerator().user
@@ -144,6 +142,39 @@ export const HistoryLinksAreLeftAligned: Story = {
       )
 
       await expect(getComputedStyle(profileLink).textAlign).toBe('left')
+    })
+  }
+}
+
+/**
+ * The audit history lists the latest action first.
+ */
+export const LatestActionFirst: Story = {
+  parameters: {
+    ...auditRouteParameters,
+    chromatic: { disableSnapshot: true }
+  },
+  play: async ({ canvasElement, step }) => {
+    const getActionTitles = () =>
+      Array.from(
+        // The action title is the second cell of each row
+        canvasElement.querySelectorAll(
+          '#listTable-task-history [id^="row_"] > :nth-child(2)'
+        )
+      ).map((element) => element.textContent)
+
+    await step('Wait for the event history table to load', async () => {
+      await waitFor(async () => expect(getActionTitles()).toHaveLength(3), {
+        timeout: 10000
+      })
+    })
+
+    await step('Actions are ordered latest first', async () => {
+      await expect(getActionTitles()).toEqual([
+        'Assigned',
+        'Registered',
+        'Declared'
+      ])
     })
   }
 }

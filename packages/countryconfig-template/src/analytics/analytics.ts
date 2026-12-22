@@ -23,7 +23,8 @@ import {
   getActionAnnotationFields,
   getCurrentEventState,
   getDeclarationFields,
-  Location
+  Location,
+  resolveEventConfig
 } from '@opencrvs/toolkit/events'
 
 import { ExpressionBuilder, Kysely } from 'kysely'
@@ -37,9 +38,9 @@ import { Event } from '@countryconfig/events/utils/types'
 /**
  * You can exclude events from analytics by setting 'analytics' property to 'false' in the event config.
  */
-const analyticsEventConfigs = eventConfigs.filter(
-  (event) => event.analytics === true
-)
+const analyticsEventConfigs = eventConfigs
+  .map(resolveEventConfig)
+  .filter((event) => event.analytics === true)
 
 function findEventConfig(eventType: string) {
   return analyticsEventConfigs.find((event) => event.id === eventType)
@@ -245,19 +246,26 @@ async function upsertAnalyticsEventActions(
   return
 }
 
+function keepIfInAnalytics(event: EventDocument) {
+  if (findEventConfig(event.type)) {
+    return true
+  }
+  logger.warn(
+    `Event with id "${event.id}" has unsupported event type "${event.type}". Record will not be written in the analytics database.`
+  )
+  return false
+}
+
 export async function importEvents(events: EventDocument[], trx: Kysely<any>) {
-  if (events.length === 0) {
+  const supportedEvents = events.filter(keepIfInAnalytics)
+  if (supportedEvents.length === 0) {
     return
   }
-  await upsertAnalyticsEventActions(events, trx)
+  await upsertAnalyticsEventActions(supportedEvents, trx)
 }
 
 export async function importEvent(event: EventDocument, trx: Kysely<any>) {
-  const eventConfig = findEventConfig(event.type)
-  if (!eventConfig) {
-    logger.warn(
-      `Event with id "${event.id}" has unsupported event type "${event.type}". Record will not be written in the analytics database.`
-    )
+  if (!keepIfInAnalytics(event)) {
     return
   }
 

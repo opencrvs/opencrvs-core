@@ -14,24 +14,27 @@ import React, { useState } from 'react'
 import { injectIntl, WrappedComponentProps } from 'react-intl'
 import { useQuery } from '@tanstack/react-query'
 
-import { Pagination } from '@opencrvs/components/lib/Pagination'
-import { ArrowDownBlue } from '@opencrvs/components/lib/icons'
-import { Table } from '@opencrvs/components/lib/Table'
+import {
+  Pagination,
+  Table,
+  ITheme,
+  ColumnContentAlignment,
+  Dialog,
+  Text,
+  useWindowSize,
+  Link
+} from '@opencrvs/components'
+import { ArrowDownBlue } from '@opencrvs/components/icons'
 import { GenericErrorToast } from '@client/components/GenericErrorToast'
 import { DateRangePicker } from '@client/components/DateRangePicker'
-import { ITheme } from '@opencrvs/components/lib/theme'
-import { ColumnContentAlignment } from '@opencrvs/components/lib/Workqueue'
 import { getUserAuditDescription } from '@client/views/SysAdmin/Team/utils'
 import { orderBy } from 'lodash'
 
 import subMonths from 'date-fns/subMonths'
+import endOfDay from 'date-fns/endOfDay'
 
-import { Dialog } from '@opencrvs/components/lib/Dialog'
 import format from '@client/utils/date-formatting'
-import { Text } from '@opencrvs/components/lib/Text'
-import { useWindowSize } from '@opencrvs/components/src/hooks'
 import { useTRPC } from '@client/v2-events/trpc'
-import { Link } from '@opencrvs/components'
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '@client/v2-events/routes'
 import {
@@ -43,7 +46,8 @@ import {
   getAcceptedScopesByType,
   getActionConfig,
   getEventConfigById,
-  UUID
+  getEventConfigsInLookupOrder,
+  maybeUuid
 } from '@opencrvs/commons/client'
 
 /** Audit log entries that carry a full event response summary (eventId, trackingId). */
@@ -54,9 +58,11 @@ type EventActionLikeAuditLogParams = (
   Pick<AuditLogParams, 'clientId' | 'clientType'>
 import { useSelector } from 'react-redux'
 import { getScope } from '@client/profile/profileSelectors'
-import { useEventConfigurations } from '@client/v2-events/features/events/useEventConfiguration'
+import { useVersionedEventConfigurations } from '@client/v2-events/features/events/useEventConfiguration'
+import { useCountryToday } from '@client/v2-events/hooks/useCountryToday'
 
 const DEFAULT_LIST_SIZE = 10
+const POLL_INTERVAL = 20000
 
 const OPERATIONS_TO_HIDE = [
   'event.search',
@@ -129,7 +135,8 @@ type State = {
 }
 
 function UserAuditHistoryComponent(props: Props) {
-  const eventConfigurations = useEventConfigurations()
+  const versionedEventConfigurations = useVersionedEventConfigurations()
+  const today = useCountryToday()
 
   const scopes = useSelector(getScope) ?? []
   const hasRecordRead =
@@ -152,14 +159,18 @@ function UserAuditHistoryComponent(props: Props) {
   const navigate = useNavigate()
   const trpc = useTRPC()
   const { data, isLoading, isError } = useQuery(
-    trpc.user.audit.list.queryOptions({
-      userId: props.userId,
-      timeStart: state.timeStart.toISOString(),
-      timeEnd: state.timeEnd.toISOString(),
-      skip: (state.currentPageNumber - 1) * DEFAULT_LIST_SIZE,
-      excludeOperations: OPERATIONS_TO_HIDE,
-      count: DEFAULT_LIST_SIZE
-    })
+    trpc.user.audit.list.queryOptions(
+      {
+        userId: props.userId,
+        timeStart: state.timeStart.toISOString(),
+        // The browser clock can be behind the server clock that stamps the entries
+        timeEnd: endOfDay(state.timeEnd).toISOString(),
+        skip: (state.currentPageNumber - 1) * DEFAULT_LIST_SIZE,
+        excludeOperations: OPERATIONS_TO_HIDE,
+        count: DEFAULT_LIST_SIZE
+      },
+      { refetchInterval: POLL_INTERVAL }
+    )
   )
 
   function setDateRangePickerValues(startDate: Date, endDate: Date) {
@@ -226,19 +237,19 @@ function UserAuditHistoryComponent(props: Props) {
     if (entry.operation === 'event.create') {
       return {
         trackingId: entry.responseSummary.trackingId || '-',
-        eventId: UUID.safeParse(entry.responseSummary.eventId)?.data
+        eventId: maybeUuid(entry.responseSummary.eventId)
       }
     }
     if (entry.operation === 'event.get') {
       return {
         trackingId: entry.responseSummary.trackingId || '-',
-        eventId: UUID.safeParse(entry.requestData.eventId)?.data
+        eventId: maybeUuid(entry.requestData.eventId)
       }
     }
     if (isEventActionEntry(entry)) {
       return {
         trackingId: entry.requestData.trackingId || '-',
-        eventId: UUID.safeParse(entry.requestData.eventId)?.data
+        eventId: maybeUuid(entry.requestData.eventId)
       }
     }
     return {
@@ -254,22 +265,30 @@ function UserAuditHistoryComponent(props: Props) {
 
   function getActionMessage(entry: AuditLogEntry) {
     if (entry.operation === 'event.actions.custom.request') {
-      const eventConfig = getEventConfigById(
-        eventConfigurations,
+      const versionedConfig = getEventConfigById(
+        versionedEventConfigurations,
         entry.requestData.eventType
       )
 
-      const actionConfig = getActionConfig({
-        eventConfiguration: eventConfig,
-        actionType: ActionType.CUSTOM,
-        customActionType: entry.requestData.customAction
-      })
-      if (actionConfig?.type === ActionType.CUSTOM) {
+      // The entry does not name the config version of the record, and the
+      // action can exist only in an older version. So look in every version.
+      const actionConfig = getEventConfigsInLookupOrder(versionedConfig, today)
+        .map((eventConfiguration) =>
+          getActionConfig({
+            eventConfiguration,
+            actionType: ActionType.CUSTOM,
+            customActionType: entry.requestData.customAction
+          })
+        )
+        .find((config) => config !== undefined)
+
+      if (actionConfig) {
         return props.intl.formatMessage(actionConfig.auditHistoryLabel)
       }
-      // This will not be needed once getActionConfig() returns typed config
+
       return entry.requestData.customAction
     }
+
     const actionDescriptor = getUserAuditDescription(entry.operation)
     return actionDescriptor
       ? props.intl.formatMessage(actionDescriptor)

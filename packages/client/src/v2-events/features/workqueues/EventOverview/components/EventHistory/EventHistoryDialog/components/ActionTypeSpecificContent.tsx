@@ -14,7 +14,7 @@ import {
   ActionStatus,
   ActionType,
   EventDocument,
-  ValidatorContext
+  ActionFormConditionalContext
 } from '@opencrvs/commons/client'
 import { RequestCorrection } from './RequestCorrection'
 import { PrintCertificate } from './PrintCertificate'
@@ -26,11 +26,11 @@ import { ActionFormContent } from './ActionFormContent'
 export function ActionTypeSpecificContent({
   action,
   fullEvent,
-  validatorContext
+  conditionalContext
 }: {
   action: ActionDocument
   fullEvent: EventDocument
-  validatorContext: ValidatorContext
+  conditionalContext: ActionFormConditionalContext
 }) {
   const { type } = action
 
@@ -38,8 +38,8 @@ export function ActionTypeSpecificContent({
     return (
       <RequestCorrection
         action={action}
+        conditionalContext={conditionalContext}
         fullEvent={fullEvent}
-        validatorContext={validatorContext}
       />
     )
   }
@@ -48,8 +48,8 @@ export function ActionTypeSpecificContent({
     return (
       <PrintCertificate
         action={action}
+        conditionalContext={conditionalContext}
         event={fullEvent}
-        validatorContext={validatorContext}
       />
     )
   }
@@ -58,8 +58,8 @@ export function ActionTypeSpecificContent({
     return (
       <CustomActionContent
         action={action}
+        conditionalContext={conditionalContext}
         event={fullEvent}
-        validatorContext={validatorContext}
       />
     )
   }
@@ -68,8 +68,8 @@ export function ActionTypeSpecificContent({
     return (
       <Edit
         action={action}
+        conditionalContext={conditionalContext}
         fullEvent={fullEvent}
-        validatorContext={validatorContext}
       />
     )
   }
@@ -83,15 +83,17 @@ export function ActionTypeSpecificContent({
     ActionType.DECLARE,
     ActionType.REGISTER,
     ActionType.ARCHIVE,
-    ActionType.REJECT
+    ActionType.REJECT,
+    ActionType.REVOKE_REGISTRATION,
+    ActionType.REINSTATE_REGISTRATION
   ]
 
   if (coreDialogFormActions.includes(type)) {
     return (
       <ActionFormContent
         action={action}
+        conditionalContext={conditionalContext}
         event={fullEvent}
-        validatorContext={validatorContext}
       />
     )
   }

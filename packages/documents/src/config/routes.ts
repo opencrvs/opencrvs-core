@@ -11,10 +11,8 @@
 import * as Hapi from '@hapi/hapi'
 import {
   fileUploadHandler,
-  documentUploadHandler,
   fileExistsHandler
 } from '@documents/features/uploadDocument/handler'
-import { vsExportUploaderHandler } from '@documents/features/uploadVSExportFile/handler'
 import {
   createPreSignedUrl,
   createPresignedUrlsInBulk,
@@ -72,7 +70,7 @@ export const getRoutes = () => {
         tags: ['api']
       }
     },
-    // upload a file to minio
+    // upload a file to the object store
     {
       method: 'POST',
       path: '/files',
@@ -86,15 +84,6 @@ export const getRoutes = () => {
         }
       }
     },
-    // upload a document
-    {
-      method: 'POST',
-      path: '/upload',
-      handler: documentUploadHandler,
-      options: {
-        tags: ['api']
-      }
-    },
     // upload svg
     {
       method: 'POST',
@@ -105,16 +94,6 @@ export const getRoutes = () => {
         payload: {
           parse: false
         }
-      }
-    },
-    // upload vs export
-    {
-      method: 'POST',
-      path: '/upload-vs-export',
-      handler: vsExportUploaderHandler,
-      options: {
-        auth: false,
-        tags: ['api']
       }
     },
     // delete a document

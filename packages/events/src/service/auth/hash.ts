@@ -9,6 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
+import { createHash, timingSafeEqual } from 'crypto'
 import * as bcrypt from 'bcryptjs'
 
 interface SaltedHash {
@@ -26,6 +27,23 @@ export async function compare(password: string, hash: string) {
       }
     })
   })
+}
+
+/**
+ * Compares a secret with a SHA-256 hash in hex, in constant time.
+ *
+ * Use this only for a secret that is random and long, for example the 32 random
+ * bytes that the deployment makes for a declared integration. SHA-256 is fast,
+ * so an attacker who has the hash can guess a secret that is short or that a
+ * person chose, for example by trying many common passwords.
+ */
+export function matchesSha256Hash(secret: string, hexHash: string) {
+  const actual = createHash('sha256').update(secret).digest()
+  // Buffer.from() stops at the first character that is not hex, so a value
+  // that is not a hash gives a shorter buffer and the length check rejects it
+  const expected = Buffer.from(hexHash, 'hex')
+
+  return expected.length === actual.length && timingSafeEqual(actual, expected)
 }
 
 export async function generateHash(

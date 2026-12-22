@@ -12,10 +12,7 @@
 import styled from 'styled-components'
 import React, { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
-import PanControls from '@opencrvs/components/lib/DocumentViewer/components/PanControls'
-import PanViewer from '@opencrvs/components/lib/DocumentViewer/components/PanViewer'
-import { Button } from '@opencrvs/components/lib/Button'
-import { Spinner } from '@opencrvs/components/lib/Spinner'
+import { PanControls, PanViewer, Button, Spinner } from '@opencrvs/components'
 import { DocumentPath } from '@opencrvs/commons/client'
 import { Option } from '@client/v2-events/utils'
 import {

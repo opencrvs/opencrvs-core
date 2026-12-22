@@ -14,7 +14,6 @@ import {
   ActionType,
   EventIndex,
   CustomActionConfig,
-  getOrThrow,
   isActionEnabled,
   isActionVisible,
   getAvailableActionsForEvent,
@@ -25,10 +24,10 @@ import {
 } from '@opencrvs/commons/client'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { getScope } from '@client/profile/profileSelectors'
 import { useCustomActionModal } from '@client/v2-events/features/events/actions/quick-actions/useQuickActionModal'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { useCanAccessEventWithScopes } from '@client/v2-events/hooks/useCanAccessEventWithScopes'
 import { ActionMenuItem } from './utils'
 
@@ -40,17 +39,17 @@ export function useCustomActionConfigs(event: EventIndex): {
   const { useFindEventFromCache } = useEvents().getEvent
   const cachedEvent = useFindEventFromCache(event.id)
   const isDownloaded = Boolean(cachedEvent.data)
-  const validatorContext = useValidatorContext(cachedEvent.data)
   const { canAccessEventWithScopes } = useCanAccessEventWithScopes(event.id, [
     'record.custom-action'
   ])
 
-  const userId = getOrThrow(
-    validatorContext.user?.sub,
-    'Authentication is not available but is required'
+  const { eventConfiguration } = useEventConfigurationForRecord(event)
+  const actionContext = useActionConditionalContext(
+    cachedEvent.data
+      ? { eventDocument: cachedEvent.data, eventConfig: eventConfiguration }
+      : { eventIndex: event }
   )
-
-  const { eventConfiguration } = useEventConfiguration(event.type)
+  const userId = actionContext.user.sub
   const { customActionModal, onCustomAction } = useCustomActionModal(
     event.id,
     eventConfiguration
@@ -60,20 +59,19 @@ export function useCustomActionConfigs(event: EventIndex): {
   const isDownloadedAndAssignedToUser =
     assignmentStatus === AssignmentStatus.ASSIGNED_TO_SELF && isDownloaded
 
-  const customActionScopes = getAcceptedScopesByType({
-    acceptedScopes: ['record.custom-action'],
-    scopes: scopes ?? []
-  })
-
-  // If no custom action scopes are found, we can return early.
-  if (customActionScopes.length === 0) {
-    return {
-      customActionModal: null,
-      customActionConfigs: []
-    }
-  }
+  const hasCustomActionScope =
+    getAcceptedScopesByType({
+      acceptedScopes: ['record.custom-action'],
+      scopes: scopes ?? []
+    }).length > 0
 
   const customActionConfigs = useMemo(() => {
+    const form = { declaration: event.declaration }
+
+    if (!hasCustomActionScope) {
+      return []
+    }
+
     // The event's status and flags decide whether custom actions are available
     // at all. The backend enforces the same list, so skipping this check would
     // offer actions that fail with a 409.
@@ -95,20 +93,24 @@ export function useCustomActionConfigs(event: EventIndex): {
         onClick: async (backTo?: string) => onCustomAction(action, backTo),
         disabled: !(
           isDownloadedAndAssignedToUser &&
-          isActionEnabled(action, event, validatorContext)
+          isActionEnabled(action, form, actionContext)
         ),
-        hidden: !isActionVisible(action, event, validatorContext),
+        hidden: !isActionVisible(action, form, actionContext),
         type: ActionType.CUSTOM,
         customActionType: action.customActionType
       }))
   }, [
+    hasCustomActionScope,
     eventConfiguration.actions,
     isDownloadedAndAssignedToUser,
-    validatorContext,
+    actionContext,
     event,
     onCustomAction,
     canAccessEventWithScopes
   ])
 
-  return { customActionModal, customActionConfigs }
+  return {
+    customActionModal: hasCustomActionScope ? customActionModal : null,
+    customActionConfigs
+  }
 }

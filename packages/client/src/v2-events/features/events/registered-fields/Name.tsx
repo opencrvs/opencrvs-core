@@ -11,6 +11,7 @@
 import React, { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
+  FormConditionalContext,
   alwaysTrue,
   ConditionalType,
   EventConfig,
@@ -23,13 +24,13 @@ import {
   NameField,
   NameFieldValue,
   not,
-  TextField,
-  ValidatorContext
+  TextField
 } from '@opencrvs/commons/client'
 import { mergeWithoutNullsOrUndefined } from '@client/v2-events/utils'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
+import { FormContextValues } from '@client/v2-events/components/forms/formValues'
 
-interface Props {
+interface Props extends FormContextValues {
   configuration?: NameField['configuration']
   disabled?: boolean
   eventConfig?: EventConfig
@@ -39,7 +40,7 @@ interface Props {
   onChange: (newValue: NameFieldValue) => void
   touched: IndexMap<FormState<boolean>> | undefined
   validation: FieldConfig['validation']
-  validatorContext: ValidatorContext
+  conditionalContext: FormConditionalContext
   value?: NameFieldValue
 }
 
@@ -142,7 +143,9 @@ function NameInput({
   value,
   eventConfig,
   configuration,
-  validatorContext,
+  annotates,
+  siblingValues,
+  conditionalContext,
   ...props
 }: Props) {
   value ??= defaultNameFieldValue(configuration?.name)
@@ -236,13 +239,15 @@ function NameInput({
   return (
     <>
       <FormFieldGenerator
+        annotates={annotates}
         attachmentPath={null}
+        conditionalContext={conditionalContext}
         eventConfig={eventConfig}
         fields={fields}
         formTouched={touched}
         formValues={value}
         id={id}
-        validatorContext={validatorContext}
+        siblingValues={siblingValues}
         onFormChange={(values) =>
           onChange(
             mergeWithoutNullsOrUndefined(

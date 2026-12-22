@@ -1,4 +1,3 @@
-{{- if eq .Values.elasticsearch.auth_mode "auto" }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -16,6 +15,8 @@ spec:
     spec:
       {{- include "opencrvs.imagePullSecrets" (dict "root" . "service" .Values.utilities) | nindent 6 }}
       {{- include "pod-service-account-values-helper" (dict "service_name" "deployment-jobs" "Values" .Values) | nindent 6 }}
+      {{- include "node-affinity-helper" (dict "service_name" "deployment-jobs" "Values" .Values) | nindent 6 }}
+      {{- include "tolerations-helper" (dict "service_name" "deployment-jobs" "Values" .Values) | nindent 6 }}
       containers:
         - name: elasticsearch-on-deploy
           command: ["/scripts/setup.sh"]
@@ -49,4 +50,3 @@ spec:
             defaultMode: 0755
       restartPolicy: "OnFailure"
 
-{{- end }}

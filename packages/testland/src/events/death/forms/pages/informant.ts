@@ -131,17 +131,20 @@ export const informant = defineFormPage({
     id: 'form.section.informant.title'
   },
   fields: [
-    {
-      id: 'informant.relation',
-      type: FieldType.SELECT,
-      required: true,
-      label: {
-        defaultMessage: 'Informant type',
-        description: 'This is the label for the field',
-        id: 'event.death.action.declare.form.section.informant.field.relation.label'
+    connectToMOSIPVerificationStatus(
+      {
+        id: 'informant.relation',
+        type: FieldType.SELECT,
+        required: true,
+        label: {
+          defaultMessage: 'Informant type',
+          description: 'This is the label for the field',
+          id: 'event.death.action.declare.form.section.informant.field.relation.label'
+        },
+        options: deathInformantTypeOptions
       },
-      options: deathInformantTypeOptions
-    },
+      { disableIf: ['pending', 'verified', 'authenticated'] }
+    ),
     {
       id: 'informant.other.relation',
       type: FieldType.TEXT,
@@ -162,15 +165,16 @@ export const informant = defineFormPage({
       parent: field('informant.relation')
     },
     // fields:
-    // informant.verified, informant.query-params, informant.verify-nid-http-fetch,
-    // informant.fetch-loader, informant.id-reader
+    // informant.query-params, informant.verify-nid-http-fetch,
+    // informant.fetch-loader, informant.id-reader, informant.verified
     ...getMOSIPIntegrationFields('informant', {
       existingConditionals: [
         {
           type: ConditionalType.SHOW,
           conditional: informantOtherThanSpouse
         }
-      ]
+      ],
+      parent: field('informant.relation')
     }),
     connectToMOSIPIdReader(
       {

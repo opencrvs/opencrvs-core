@@ -10,7 +10,6 @@
  */
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { waitFor, within, expect } from 'storybook/test'
-import superjson from 'superjson'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import {
   ActionType,
@@ -53,7 +52,7 @@ const configuration = {
         defaultMessage: 'Compare duplicates',
         description: 'Country-configured label for the mark-as-duplicate action'
       },
-      icon: 'Copy',
+      icon: 'Copy' as const,
       flags: []
     }
   ]
@@ -103,7 +102,7 @@ const configurationWithConditional = {
         defaultMessage: 'Compare duplicates',
         description: 'Country-configured label for the mark-as-duplicate action'
       },
-      icon: 'Copy',
+      icon: 'Copy' as const,
       flags: [],
       conditionals: [
         {
@@ -142,8 +141,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 export const markAsDuplicateLabelAndIconAreConfigurable: StoryObj<

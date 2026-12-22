@@ -11,17 +11,29 @@
 import { Page, expect, test } from '@playwright/test'
 import { goToSection, login } from '@e2e/support/helpers'
 import { openBirthDeclaration } from '@e2e/support/birth/helpers'
+import {
+  CLIENT_URL,
+  SAFE_INPUT_CHANGE_TIMEOUT_MS
+} from '@e2e/support/constants'
 
-async function authenticateInformantWithESignet(page: Page) {
+// Identity of John Dino Doe in packages/mosip-api/docs/mock-identities.json
+const KNOWN_NID = '1234567892'
+// Not in the mock identities, so eSignet returns an error
+const UNKNOWN_NID = '0000000000'
+
+async function authenticateInformantWithESignet(page: Page, nid = KNOWN_NID) {
+  // The redirect can happen before the form saves the informant type
+  await page.waitForTimeout(SAFE_INPUT_CHANGE_TIMEOUT_MS)
   await page.locator('#informant____verify').click()
 
   // Only tested with mosip-mock so far
-  // https://github.com/opencrvs/mosip/blob/release-v1.8.0/packages/esignet-mock/src/index.ts#L166
-  await expect(page).toHaveURL(/authorize/)
-  // https://github.com/opencrvs/mosip/blob/release-v1.8.0/docs/mock-identities.json#L24
-  await page.locator('#id-input').fill('1234567892')
+  // See the `/authorize` route in packages/esignet-mock/src/index.ts
+  await page.waitForURL(/authorize/)
+  await page.locator('#id-input').fill(nid)
   await page.locator('#authenticate').click()
-  await expect(page).not.toHaveURL(/authorize/)
+
+  // Wait until we are back on the app, not just away from eSignet
+  await page.waitForURL((url) => url.origin === new URL(CLIENT_URL).origin)
 }
 
 test('E-Signet LINK_BUTTON inserts and locks informant data', async ({
@@ -36,7 +48,7 @@ test('E-Signet LINK_BUTTON inserts and locks informant data', async ({
     await goToSection(page, 'informant')
 
     await page.locator('#informant____relation').click()
-    await page.getByText('Brother', { exact: true }).click()
+    await page.getByText('Legal guardian', { exact: true }).click()
 
     await authenticateInformantWithESignet(page)
 
@@ -60,5 +72,49 @@ test('E-Signet LINK_BUTTON inserts and locks informant data', async ({
     await expect(page.locator('#informant____nid')).toBeHidden()
   })
 
+  await test.step('Informant type is locked until the ID is revoked', async () => {
+    await expect(page.locator('#informant____relation input')).toBeDisabled()
+
+    await page.getByRole('button', { name: 'Revoke' }).click()
+    await page.getByTestId('confirm').click()
+
+    await expect(page.locator('#informant____relation input')).toBeEnabled()
+    await expect(page.locator('#firstname')).toHaveValue('')
+    await expect(page.locator('#surname')).toHaveValue('')
+  })
+
   await test.step.skip('Handle surnames with spaces', async () => {})
+})
+
+// https://github.com/opencrvs/opencrvs-core/issues/14740
+test('A failed E-Signet status resets when the informant type changes', async ({
+  page
+}) => {
+  await test.step('Login', async () => {
+    await login(page)
+  })
+
+  await test.step('E-Signet fails for the informant', async () => {
+    await openBirthDeclaration(page)
+    await goToSection(page, 'informant')
+
+    await page.locator('#informant____relation').click()
+    await page.getByText('Legal guardian', { exact: true }).click()
+
+    await authenticateInformantWithESignet(page, UNKNOWN_NID)
+
+    await expect(page.getByText('Unverified ID', { exact: true })).toBeVisible({
+      timeout: 60_000
+    })
+  })
+
+  await test.step('Changing the informant type resets the identity status', async () => {
+    await page.locator('#informant____relation').click()
+    await page.getByText('Grandmother', { exact: true }).click()
+
+    await expect(
+      page.getByText('Unverified ID', { exact: true })
+    ).not.toBeVisible()
+    await expect(page.getByText('Scan QR code')).toBeVisible()
+  })
 })

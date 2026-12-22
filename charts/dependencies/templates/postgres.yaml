@@ -192,12 +192,7 @@ spec:
           configMap:
             name: postgres-pgbackrest-config
         - name: pgbackrest-ssh
-          secret:
-            secretName: {{ default $global.backup_server_secret $local.server_secret }}
-            defaultMode: 0400
-            items:
-              - key: ssh_key
-                path: id_rsa
+          {{- include "render-backup-ssh-credentials-volume" (dict "service_name" "postgres" "mode" $mode "Values" .Values) | nindent 10 }}
       {{- end }}
 
 {{ include "network-policy-rules" (dict "service_name" "postgres"  "Values" .Values) }}

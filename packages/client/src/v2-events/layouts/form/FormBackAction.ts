@@ -9,11 +9,15 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import {
+  FormConditionalContext,
   EventState,
   isPageVisible,
-  PageConfig,
-  ValidatorContext
+  PageConfig
 } from '@opencrvs/commons/client'
+import {
+  FormContextValues,
+  formForConditionals
+} from '@client/v2-events/components/forms/formValues'
 
 /**
  * Derives the form header's Back action from the current pagination state.
@@ -29,18 +33,24 @@ import {
 export function getFormBackAction({
   formPages,
   formData,
-  validatorContext,
+  annotates,
+  conditionalContext,
   pageId,
   onNavigateToPage
 }: {
   formPages: PageConfig[]
   formData: EventState
-  validatorContext: ValidatorContext
+  annotates: FormContextValues['annotates']
+  conditionalContext: FormConditionalContext
   pageId: string
   onNavigateToPage: (nextPageId: string) => void
 }): (() => void) | undefined {
   const visiblePages = formPages.filter((page) =>
-    isPageVisible(page, formData, validatorContext)
+    isPageVisible(
+      page,
+      formForConditionals(formData, annotates, null),
+      conditionalContext
+    )
   )
   const pageIdx = visiblePages.findIndex((p) => p.id === pageId)
 

@@ -9,6 +9,7 @@ RUN apk add --no-cache \
       openssl \
       openssh \
       rsync \
+      rclone \
       kubectl \
       grep \
       coreutils \

@@ -63,8 +63,3 @@ export async function runEnvironmentUsers() {
   const { manageEnvironmentUsers } = await import('./users.js')
   await manageEnvironmentUsers()
 }
-
-export async function runEnvironmentSwarmToK8s() {
-  validateRepositoryStructure()
-  await import('./swarm-to-k8s.js')
-}
