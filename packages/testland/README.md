@@ -140,8 +140,6 @@ These endpoints are examples and are not required by OpenCRVS Core.
 - `POST /trigger/events/adoption/actions/REGISTER`: seals the original birth record of the adopted child, then generates the registration number and sends the informant notification. The registration is rejected if sealing fails.
 - `/verifiable-credentials/*` and `/_demo-issuer/*`: verifiable credential issuance examples
 - `GET /locations` & `GET /administrative-areas`: QA tool pages for the location write APIs, with `GET /{locations|administrative-areas}/search`, `POST`, `PUT /{id}` and `DELETE /{id}/versions/{versionId}` routes that proxy search and writes to the gateway
-- `/graphql`: proxies requests to the Core gateway
-- `GET /{param*}`: serves the [public](public) folder, a page for printing all registrations
 
 **<a href="https://documentation.opencrvs.org/technical/guides/configuration">Read our documentation</a> in order to learn how to make your own country configuration!**
 

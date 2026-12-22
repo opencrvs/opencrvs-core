@@ -486,39 +486,8 @@ export async function createServer() {
     }
   })
 
-  server.route({
-    method: '*',
-    path: '/graphql',
-    handler: (_, h) =>
-      h.proxy({
-        uri: `${GATEWAY_URL}/graphql`,
-        passThrough: true
-      }),
-    options: {
-      auth: false,
-      payload: {
-        output: 'data',
-        parse: false
-      }
-    }
-  })
-
   server.route(getLocationsQaRoutes())
   server.route(getAdministrativeAreasQaRoutes())
-
-  server.route({
-    method: 'GET',
-    path: '/{param*}',
-    options: {
-      auth: false
-    },
-    handler: {
-      directory: {
-        path: 'public',
-        index: ['index.html', 'default.html']
-      }
-    }
-  })
 
   server.route({
     method: 'GET',
