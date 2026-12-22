@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   stale:
+    if: github.repository == 'opencrvs/opencrvs-core'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/stale@v9

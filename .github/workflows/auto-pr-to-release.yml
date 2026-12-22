@@ -29,7 +29,7 @@ on:
 
 jobs:
   resolve-releases:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.merged == true || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'opencrvs/opencrvs-core' && (github.event_name == 'pull_request' && github.event.pull_request.merged == true || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-26.04
     outputs:
       matrix: ${{ steps.resolve-applicable-versions.outputs.matrix }}
