@@ -676,7 +676,7 @@ test('8. Validate declaration review page', async ({ page }) => {
     })
 
     await test.step('8.1.7 Notify', async () => {
-      eventId = getEventIdFromUrl(page)
+      eventId = await getEventIdFromUrl(page)
       await triggerDeclarationAction(page, 'Notify')
     })
 

@@ -215,7 +215,7 @@ test('10. Death declaration case - 10', async ({ page }) => {
     })
 
     await test.step('10.1.7 Notify', async () => {
-      eventId = getEventIdFromUrl(page)
+      eventId = await getEventIdFromUrl(page)
       await triggerDeclarationAction(page, 'Notify')
 
       await expect(page.getByText('Farajaland CRS')).toBeVisible()
