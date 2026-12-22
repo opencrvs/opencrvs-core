@@ -1,0 +1,209 @@
+import { Meta, ColorPalette, ColorItem } from '@storybook/addon-docs/blocks'
+import styled from 'styled-components'
+import { colors, primitives, semantic } from '@opencrvs/components'
+import colorsSource from '../src/tokens/colors.ts?raw'
+
+<Meta title="Foundations/Colours" />
+
+export const nameOfPrimitive = Object.fromEntries(
+  Object.entries(primitives).flatMap(([name, value]) =>
+    typeof value === 'string'
+      ? [[value, name]]
+      : Object.entries(value).map(([step, hex]) => [
+          hex,
+          /^\d+$/.test(step) ? `${name}[${step}]` : `${name}.${step}`
+        ])
+  )
+)
+
+export const noteOfOldKey = Object.fromEntries(
+  // The `@deprecated` note on each old key in colors.ts names the token to use.
+  [
+    ...colorsSource
+      .slice(colorsSource.indexOf('export const colors'))
+      .matchAll(/\/\*\*([\s\S]*?)\*\/\s*(\w+)[,:]/g)
+  ].map(([, comment, key]) => [
+    key,
+    comment
+      .replace(/^\s*\*/gm, ' ')
+      .replace('@deprecated', '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  ])
+)
+
+export const oldKeys = Object.keys(colors).filter((key) => !(key in semantic))
+
+export const tokenName = new RegExp(
+  `\\b((?:${Object.keys(semantic).join('|')})\\.[a-zA-Z]+)\\b`
+)
+
+export const Note = ({ children }) =>
+  children
+    .split(tokenName)
+    .map((part, index) =>
+      index % 2 === 1 ? <code key={index}>{part}</code> : part
+    )
+
+export const Table = styled.table`
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 32px;
+  th,
+  td {
+    text-align: start;
+    padding: 8px 12px;
+    border-bottom: 1px solid ${semantic.border.subtle};
+    overflow-wrap: anywhere;
+  }
+  th:nth-of-type(1),
+  th:nth-of-type(3) {
+    width: 25%;
+  }
+  th:nth-of-type(2) {
+    width: 10%;
+  }
+`
+
+export const Swatch = styled.span`
+  display: block;
+  width: 48px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid ${semantic.border.default};
+  background: ${({ $color }) => $color};
+`
+
+export const TokenTable = ({ group }) => (
+  <Table>
+    <thead>
+      <tr>
+        <th>Token</th>
+        <th>Colour</th>
+        <th>Value</th>
+        <th>Primitive</th>
+      </tr>
+    </thead>
+    <tbody>
+      {Object.entries(semantic[group]).map(([token, value]) => (
+        <tr key={token}>
+          <td>
+            <code>{`${group}.${token}`}</code>
+          </td>
+          <td>
+            <Swatch $color={value} />
+          </td>
+          <td>
+            <code>{value}</code>
+          </td>
+          <td>
+            {nameOfPrimitive[value] ? (
+              <code>{nameOfPrimitive[value]}</code>
+            ) : (
+              '–'
+            )}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </Table>
+)
+
+# Colours
+
+The colours have two levels. The primitives are the palette. A semantic token gives a primitive a purpose, for example `text.primary`. New code uses the semantic tokens.
+
+## Primitives
+
+The semantic tokens use these colours. New code does not use a primitive directly. Use a semantic token.
+
+<ColorPalette>
+  {Object.entries(primitives).map(([name, value]) => (
+    <ColorItem
+      key={name}
+      title={name}
+      subtitle={`primitives.${name}`}
+      colors={typeof value === 'string' ? { [name]: value } : value}
+    />
+  ))}
+</ColorPalette>
+
+## Semantic tokens
+
+New code uses a semantic token on the theme, for example `theme.colors.text.primary`. Choose the group by the part that you paint.
+
+### Surface
+
+`surface` is any fill that is not a button.
+
+<TokenTable group="surface" />
+
+### Action
+
+`action` is the fill of a button.
+
+<TokenTable group="action" />
+
+### Border
+
+`border` is a line, as a stroke or a 1 px fill.
+
+<TokenTable group="border" />
+
+### Text
+
+`text` is the colour of text.
+
+<TokenTable group="text" />
+
+### Icon
+
+`icon` is the colour of an icon or a status mark.
+
+<TokenTable group="icon" />
+
+### Focus
+
+`focus` is the focus indicator on any element.
+
+<TokenTable group="focus" />
+
+### Overlay
+
+`overlay` is a layer over the page that you can see through. Example: `overlay.scrim` is the layer behind a dialog.
+
+<TokenTable group="overlay" />
+
+## Deprecated keys
+
+The old keys stay on the theme until no code uses them. New code does not use an old key. The last column is the `@deprecated` note on the key in `colors.ts`. It names the token to use.
+
+<Table>
+  <thead>
+    <tr>
+      <th>Old key</th>
+      <th>Colour</th>
+      <th>Value</th>
+      <th>Use</th>
+    </tr>
+  </thead>
+  <tbody>
+    {oldKeys.map((key) => (
+      <tr key={key}>
+        <td>
+          <code>{key}</code>
+        </td>
+        <td>
+          <Swatch $color={colors[key]} />
+        </td>
+        <td>
+          <code>{colors[key]}</code>
+        </td>
+        <td>
+          <Note>{noteOfOldKey[key] ?? '–'}</Note>
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</Table>

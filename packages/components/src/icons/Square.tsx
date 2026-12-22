@@ -9,12 +9,12 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import * as React from 'react'
-import { colors } from '../tokens'
+import { colors, IColor } from '../tokens'
 
 export const Square = ({
   color = 'primary',
   ...props
-}: { color?: keyof typeof colors } & React.SVGAttributes<SVGElement>) => (
+}: { color?: IColor } & React.SVGAttributes<SVGElement>) => (
   <svg
     width="24"
     height="24"
