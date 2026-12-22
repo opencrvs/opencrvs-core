@@ -539,7 +539,8 @@ const EVENT_ID_URL_REGEX =
  * and never captured the id from a create response.
  *
  * A new record has a temporary id ('tmp-<uuid>') in the URL until the server creates
- * it. The helper waits for the id of the server.
+ * it. The helper waits for the id of the server. The client changes the URL only on the
+ * form pages, so call this before the review page.
  */
 export async function getEventIdFromUrl(page: Page): Promise<string> {
   await expect(page).not.toHaveURL(/\/tmp-/, { timeout: 30_000 })

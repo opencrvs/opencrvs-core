@@ -62,6 +62,7 @@ test('Hospital official notifies a death after deleting a previously persisted s
     await page.getByLabel('Death').click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
+    eventId = await getEventIdFromUrl(page)
   })
 
   await test.step('Fill deceased details', async () => {
@@ -71,7 +72,6 @@ test('Hospital official notifies a death after deleting a previously persisted s
 
   await test.step('Continue to review', async () => {
     await goToSection(page, 'review')
-    eventId = await getEventIdFromUrl(page)
   })
 
   await test.step('Provide informant signature', async () => {
