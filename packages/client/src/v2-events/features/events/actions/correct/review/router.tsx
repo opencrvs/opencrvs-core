@@ -18,7 +18,13 @@ import { ROUTES } from '@client/v2-events/routes'
 export const router = {
   path: ROUTES.V2.EVENTS.REVIEW_CORRECTION.REVIEW.path,
   element: (
-    <DeclarationAction actionType={ActionType.APPROVE_CORRECTION}>
+    <DeclarationAction
+      actionType={ActionType.APPROVE_CORRECTION}
+      anyOfActions={[
+        ActionType.APPROVE_CORRECTION,
+        ActionType.REJECT_CORRECTION
+      ]}
+    >
       <Review />
     </DeclarationAction>
   )

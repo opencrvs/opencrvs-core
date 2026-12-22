@@ -26,8 +26,10 @@ import {
   mergeDrafts,
   EventDocument,
   EventConfig,
+  getActionConfig,
   getAvailableActionsForEvent,
   getCurrentEventState,
+  isActionAvailable,
   applyDraftToEventIndex
 } from '@opencrvs/commons/client'
 import { withSuspense } from '@client/v2-events/components/withSuspense'
@@ -40,6 +42,7 @@ import { ROUTES } from '@client/v2-events/routes'
 import { NavigationStack } from '@client/v2-events/components/NavigationStack'
 import { useUserAllowedActions } from '@client/v2-events/features/workqueues/Actions/useUserAllowedActions'
 import { useToastAndRedirect } from '@client/v2-events/features/events/useToastAndRedirect'
+import { useActionConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { useEventConfigurationForRecord } from '../../useEventConfiguration'
 import {
   AvailableActionTypes,
@@ -92,21 +95,45 @@ function shouldReuseHistoricalAnnotation(
  * @param actionType Action type of the declaration action
  * @param event Event document
  * @param eventConfiguration Event configuration
+ * @param anyOfActions The actions that the page serves. At least one of them must be available.
  *
- * If the action is not allowed for the event, redirect the user to overview page.
+ * If none of the actions is available for the event, redirect the user to overview page.
  * Or throws an error if the user does not have permission to perform the action.
  */
 function useActionGuard(
   actionType: AvailableActionTypes,
   event: EventDocument,
-  eventConfiguration: EventConfig
+  eventConfiguration: EventConfig,
+  anyOfActions: AvailableActionTypes[]
 ) {
   const eventState = getCurrentEventState(event, eventConfiguration)
   const availableActions = getAvailableActionsForEvent(eventState)
   const { isActionAllowed } = useUserAllowedActions(eventState)
   const { redirectToEventOverviewPage } = useToastAndRedirect()
-  // If the action is not available for the event, redirect to the overview page
-  if (!availableActions.includes(actionType)) {
+  const actionContext = useActionConditionalContext({
+    eventDocument: event,
+    eventConfig: eventConfiguration
+  })
+
+  const isAvailable = (type: AvailableActionTypes) => {
+    const actionConfig = getActionConfig({
+      eventConfiguration,
+      actionType: type
+    })
+
+    return (
+      availableActions.includes(type) &&
+      (!actionConfig ||
+        isActionAvailable(
+          actionConfig,
+          { declaration: eventState.declaration },
+          actionContext
+        ))
+    )
+  }
+
+  // If none of the actions is available for the event, redirect to the overview page
+  if (!anyOfActions.some(isAvailable)) {
     const isProd = import.meta.env.PROD
 
     // Some Storybook tests expect the action guard to throw errors.
@@ -155,9 +182,11 @@ function useActionGuard(
 function DeclarationActionComponent({
   children,
   actionType,
+  anyOfActions,
   event
 }: PropsWithChildren<{
   actionType: AvailableActionTypes
+  anyOfActions: AvailableActionTypes[]
   event: EventDocument
 }>) {
   const eventId = event.id
@@ -166,7 +195,7 @@ function DeclarationActionComponent({
 
   const { eventConfiguration } = useEventConfigurationForRecord(event)
 
-  useActionGuard(actionType, event, eventConfiguration)
+  useActionGuard(actionType, event, eventConfiguration, anyOfActions)
 
   const remoteDraft = useRemoteDraftByEventId(event.id)
 
@@ -309,9 +338,12 @@ function DeclarationActionComponent({
  */
 function DeclarationActionContainer({
   children,
-  actionType
+  actionType,
+  anyOfActions = [actionType]
 }: PropsWithChildren<{
   actionType: AvailableActionTypes
+  /** Set this when the page serves more than one action. The page opens if any of them is available. */
+  anyOfActions?: AvailableActionTypes[]
 }>) {
   const { eventId } = useTypedParams(ROUTES.V2.EVENTS.DECLARE.PAGES)
   const events = useEvents()
@@ -359,7 +391,11 @@ function DeclarationActionContainer({
   }
 
   return (
-    <DeclarationActionComponent actionType={actionType} event={event}>
+    <DeclarationActionComponent
+      actionType={actionType}
+      anyOfActions={anyOfActions}
+      event={event}
+    >
       {children}
     </DeclarationActionComponent>
   )
