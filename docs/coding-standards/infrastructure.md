@@ -17,3 +17,6 @@ Put default values in `values.yaml` instead of `| default` or helper logic in te
 
 - Before you add a library, check that the platform and the libraries in the repository cannot do the job. Give the reason for a new library in the PR.
 - When a security update arrives for a dependency, first check if the code uses the dependency. Remove it if you can.
+- An image can contain packages that pnpm bundles. Corepack installs pnpm from `packageManager`, so a lockfile change cannot update these packages. Update `packageManager` in the root `package.json` and in `packages/countryconfig-template/package.json`.
+- To see where a package in an image comes from, read `PkgPath` in the JSON report of Trivy. The path shows if a tool in the image, for example pnpm, brings in the package.
+- `pnpm install` can change the versions of unrelated peer dependencies in the root lockfile. Check the diff and keep only the lines of the package that you update. Then run `pnpm install --frozen-lockfile`.
