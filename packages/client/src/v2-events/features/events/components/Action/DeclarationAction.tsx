@@ -95,14 +95,16 @@ function shouldReuseHistoricalAnnotation(
  * @param actionType Action type of the declaration action
  * @param event Event document
  * @param eventConfiguration Event configuration
+ * @param anyOfActions The actions that the page serves. At least one of them must be available.
  *
- * If the action is not allowed for the event, redirect the user to overview page.
+ * If none of the actions is available for the event, redirect the user to overview page.
  * Or throws an error if the user does not have permission to perform the action.
  */
 function useActionGuard(
   actionType: AvailableActionTypes,
   event: EventDocument,
-  eventConfiguration: EventConfig
+  eventConfiguration: EventConfig,
+  anyOfActions: AvailableActionTypes[]
 ) {
   const eventState = getCurrentEventState(event, eventConfiguration)
   const availableActions = getAvailableActionsForEvent(eventState)
@@ -113,28 +115,25 @@ function useActionGuard(
     eventConfig: eventConfiguration
   })
 
-  // The correction review page serves both approve and reject
-  const guardedActionTypes =
-    actionType === ActionType.APPROVE_CORRECTION
-      ? [ActionType.APPROVE_CORRECTION, ActionType.REJECT_CORRECTION]
-      : [actionType]
-
-  const isConfigAvailable = guardedActionTypes.some((type) => {
+  const isAvailable = (type: AvailableActionTypes) => {
     const actionConfig = getActionConfig({
       eventConfiguration,
       actionType: type
     })
-    return actionConfig
-      ? isActionAvailable(
+
+    return (
+      availableActions.includes(type) &&
+      (!actionConfig ||
+        isActionAvailable(
           actionConfig,
           { declaration: eventState.declaration },
           actionContext
-        )
-      : true
-  })
+        ))
+    )
+  }
 
-  // If the action is not available for the event or by its config, redirect to the overview page
-  if (!availableActions.includes(actionType) || !isConfigAvailable) {
+  // If none of the actions is available for the event, redirect to the overview page
+  if (!anyOfActions.some(isAvailable)) {
     const isProd = import.meta.env.PROD
 
     // Some Storybook tests expect the action guard to throw errors.
@@ -183,9 +182,11 @@ function useActionGuard(
 function DeclarationActionComponent({
   children,
   actionType,
+  anyOfActions,
   event
 }: PropsWithChildren<{
   actionType: AvailableActionTypes
+  anyOfActions: AvailableActionTypes[]
   event: EventDocument
 }>) {
   const eventId = event.id
@@ -194,7 +195,7 @@ function DeclarationActionComponent({
 
   const { eventConfiguration } = useEventConfigurationForRecord(event)
 
-  useActionGuard(actionType, event, eventConfiguration)
+  useActionGuard(actionType, event, eventConfiguration, anyOfActions)
 
   const remoteDraft = useRemoteDraftByEventId(event.id)
 
@@ -337,9 +338,12 @@ function DeclarationActionComponent({
  */
 function DeclarationActionContainer({
   children,
-  actionType
+  actionType,
+  anyOfActions = [actionType]
 }: PropsWithChildren<{
   actionType: AvailableActionTypes
+  /** Set this when the page serves more than one action. The page opens if any of them is available. */
+  anyOfActions?: AvailableActionTypes[]
 }>) {
   const { eventId } = useTypedParams(ROUTES.V2.EVENTS.DECLARE.PAGES)
   const events = useEvents()
@@ -387,7 +391,11 @@ function DeclarationActionContainer({
   }
 
   return (
-    <DeclarationActionComponent actionType={actionType} event={event}>
+    <DeclarationActionComponent
+      actionType={actionType}
+      anyOfActions={anyOfActions}
+      event={event}
+    >
       {children}
     </DeclarationActionComponent>
   )
