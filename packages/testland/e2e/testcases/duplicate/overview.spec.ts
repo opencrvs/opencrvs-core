@@ -8,7 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { expect, test } from '@playwright/test'
+import { expect, test, type Response } from '@playwright/test'
 import {
   getToken,
   login,
@@ -138,38 +138,91 @@ test('Mark as not a duplicate', async ({ page }) => {
 
   const name = formatV2ChildName(details)
   let trackingId: string
-  let duplicateTrackingId: string
+  let eventId: string
+
+  const isSearchOfEvent = (res: Response) =>
+    res.url().includes('event.search') &&
+    res.ok() &&
+    res.request().method() === 'POST' &&
+    (res.request().postData()?.includes(eventId) ?? false)
 
   await test.step('Create a record and its potential duplicate', async () => {
     const token = await getToken(CREDENTIALS.REGISTRAR)
     trackingId = (await createDeclaration(token, details)).trackingId!
-    duplicateTrackingId = (
-      await createDeclaration(token, details, ActionType.DECLARE)
-    ).trackingId!
+    await createDeclaration(token, details, ActionType.DECLARE)
   })
 
   await test.step("Open the potential duplicate's overview", async () => {
     await login(page, CREDENTIALS.REGISTRAR)
-    await searchFromSearchBar(page, duplicateTrackingId, false)
+    await page.getByRole('button', { name: 'Potential duplicate' }).click()
     await openRecordByTitle(page, name)
+    eventId = page.url().split('/events/')[1].split(/[/?]/)[0]
     await ensureAssignedToUser(page, CREDENTIALS.REGISTRAR)
     await expect(
       page.getByText(`Potential duplicate of record ${trackingId}`)
     ).toBeVisible()
   })
 
+  let overviewSearchResponse: Promise<Response>
+  let releaseRequest = () => {}
+  const requestReleased = new Promise<void>((resolve) => {
+    releaseRequest = resolve
+  })
+
   await test.step('Mark as not a duplicate', async () => {
+    // Hold the request so that the overview is checked before the server answers
+    await page.route(
+      /event\.actions\.duplicate\.markNotDuplicate/,
+      async (route) => {
+        await requestReleased
+        await route.continue()
+      }
+    )
     await selectAction(page, 'Review potential duplicates')
     await page.getByRole('button', { name: 'Not a duplicate' }).click()
+    overviewSearchResponse = page.waitForResponse(isSearchOfEvent)
     await page.locator('#not-duplicate-confirm').click()
   })
 
   await test.step('Duplicate banner and review action are gone', async () => {
+    // The search of the overview still returns the old record
+    await overviewSearchResponse
     await expect(page.getByTestId('status-value')).toBeVisible()
     await expect(
       page.getByText(`Potential duplicate of record ${trackingId}`)
     ).toHaveCount(0)
 
+    await page.getByRole('button', { name: 'Action', exact: true }).click()
+    await expect(
+      page.locator('#action-Dropdown-Content li:not([disabled])', {
+        hasText: 'Review potential duplicates'
+      })
+    ).toHaveCount(0)
+  })
+
+  await test.step('Duplicate banner stays gone after the server answers', async () => {
+    await page.keyboard.press('Escape')
+
+    let actionDone = false
+    const actionResponse = page
+      .waitForResponse(
+        (res) =>
+          res.url().includes('event.actions.duplicate.markNotDuplicate') &&
+          res.ok()
+      )
+      .then(() => {
+        actionDone = true
+      })
+    const searchRefetchResponse = page.waitForResponse(
+      (res) => actionDone && isSearchOfEvent(res)
+    )
+
+    releaseRequest()
+    await Promise.all([actionResponse, searchRefetchResponse])
+
+    await expect(
+      page.getByText(`Potential duplicate of record ${trackingId}`)
+    ).toHaveCount(0)
     await page.getByRole('button', { name: 'Action', exact: true }).click()
     await expect(
       page.locator('#action-Dropdown-Content li:not([disabled])', {
