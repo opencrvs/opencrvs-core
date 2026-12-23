@@ -40,7 +40,7 @@ interface AnchorButtonProps
   extends ButtonCustomization,
     React.HTMLAttributes<HTMLAnchorElement> {
   element: 'a'
-  href: string
+  href?: string
 }
 
 interface NativeButtonProps

@@ -12,10 +12,11 @@
 import React from 'react'
 import { useIntl } from 'react-intl'
 import { useSearchParams } from 'react-router-dom'
-import { LinkButtonField } from '@opencrvs/commons/client'
+import { EventDocument, LinkButtonField } from '@opencrvs/commons/client'
 import { Button, Icon } from '@opencrvs/components'
 import { useOnlineStatus } from '@client/utils'
 import { storeBackTo } from '@client/v2-events/features/events/backToStorage'
+import { isTemporaryId } from '@client/v2-events/utils'
 import { throwIfUnsupportedIcon } from './Button'
 
 export function getCleanRedirectURI() {
@@ -41,25 +42,33 @@ function setRedirectURI(url: string) {
 function LinkButtonInput({
   id,
   disabled,
-  configuration
+  configuration,
+  event
 }: {
   id: string
   configuration: LinkButtonField['configuration']
   disabled?: boolean
+  event: EventDocument | null
 }) {
   const intl = useIntl()
   const url = setRedirectURI(configuration.url)
   const isOnline = useOnlineStatus()
-  const isDisabled = disabled || !isOnline
+  // The redirect_uri contains the ID of the event. Until the event is saved, that ID is
+  // temporary and it changes while the user is on the external system.
+  const isUnsaved = event !== null && isTemporaryId(event.id)
+  const isDisabled = disabled || !isOnline || isUnsaved
   const [searchParams] = useSearchParams()
 
   return (
     <Button
       fullWidth
+      aria-disabled={isDisabled}
       disabled={isDisabled}
       element="a"
-      href={url}
+      // A link without href does not react to the keyboard
+      href={isDisabled ? undefined : url}
       id={id}
+      role="link"
       size="large"
       type="primary"
       onClick={() => storeBackTo(searchParams.get('backTo'))}

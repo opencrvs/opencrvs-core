@@ -10,10 +10,22 @@
  */
 import { Meta, StoryObj } from '@storybook/react-vite'
 import React from 'react'
-import { expect, within } from 'storybook/test'
+import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import styled from 'styled-components'
-import { ConditionalType, user } from '@opencrvs/commons/client'
-import { TRPCProvider } from '@client/v2-events/trpc'
+import {
+  ActionType,
+  ConditionalType,
+  EventDocument,
+  FieldType,
+  generateEventDocument,
+  tennisClubMembershipEvent,
+  toVersionedEventConfig,
+  user,
+  withDeclarationField
+} from '@opencrvs/commons/client'
+import { ROUTES, routesConfig } from '@client/v2-events/routes'
+import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { withValidatorContext } from '../../../../../.storybook/decorators'
 import { FormFieldGeneratorPropsWithoutRef } from '../../../components/forms/FormFieldGenerator/FormFieldGenerator'
@@ -106,5 +118,104 @@ export const Redirection: Story = {
         />
       </Container>
     )
+  }
+}
+
+const tRPCMsw = createTRPCMsw<AppRouter>({
+  links: [
+    httpLink({
+      url: '/api/events'
+    })
+  ]
+})
+
+const eventWithLinkButton = withDeclarationField(tennisClubMembershipEvent, {
+  id: 'applicant.authenticate',
+  type: FieldType.LINK_BUTTON,
+  label: {
+    id: 'event.tennisClubMembership.person.noNID',
+    defaultMessage: 'No NID?',
+    description: 'Label when the person has no NID'
+  },
+  configuration: {
+    text: {
+      id: 'event.tennisClubMembership.person.authenticate',
+      defaultMessage: 'Authenticate by external system',
+      description: 'Authenticate'
+    },
+    url
+  }
+})
+
+const savedEvent = generateEventDocument({
+  configuration: tennisClubMembershipEvent,
+  actions: [{ type: ActionType.CREATE }, { type: ActionType.ASSIGN }]
+})
+
+let completeSave: (event: EventDocument) => void
+
+/**
+ * The external system sends the user back to the URL of the page. Until the
+ * record is saved, that URL has a temporary ID that the server does not know.
+ */
+export const DisabledUntilRecordIsSaved: Story = {
+  parameters: {
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.EVENTS.CREATE.buildPath({})
+    },
+    offline: {
+      configs: [eventWithLinkButton],
+      events: []
+    },
+    chromatic: { disableSnapshot: true },
+    msw: {
+      handlers: {
+        events: [
+          tRPCMsw.event.config.get.query(() => [
+            toVersionedEventConfig(eventWithLinkButton)
+          ]),
+          tRPCMsw.event.create.mutation(
+            async () =>
+              new Promise<EventDocument>((resolve) => {
+                completeSave = resolve
+              })
+          ),
+          tRPCMsw.event.get.query(() => savedEvent)
+        ]
+      }
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const findLinkButton = async () =>
+      canvas.findByRole('link', { name: 'Authenticate by external system' })
+
+    await step('Start a new declaration', async () => {
+      await userEvent.click(
+        await canvas.findByLabelText('Tennis club membership application')
+      )
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Continue' })
+      )
+    })
+
+    await step(
+      'The button is disabled before the record is saved',
+      async () => {
+        const link = await findLinkButton()
+        await expect(link).toHaveAttribute('aria-disabled', 'true')
+        await expect(link).not.toHaveAttribute('href')
+      }
+    )
+
+    await step('The button is enabled after the record is saved', async () => {
+      completeSave(savedEvent)
+      await waitFor(async () => {
+        const link = await findLinkButton()
+        await expect(link).toHaveAttribute('aria-disabled', 'false')
+        await expect(link).toHaveAttribute('href')
+      })
+    })
   }
 }
