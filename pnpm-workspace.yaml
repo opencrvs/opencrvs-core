@@ -41,7 +41,7 @@ overrides:
   rollup: '4.59.0'
   # CVE-2026-137197, CVE-2026-137198, CVE-2026-137199. Remove when every
   # package that depends on cross-spawn asks for 7.1.1 or later.
-  cross-spawn: '7.1.1'
+  cross-spawn: '7.1.2'
   flatted: '3.4.2'
   picomatch: '2.3.2'
   underscore: '1.13.8'
