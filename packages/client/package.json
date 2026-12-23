@@ -60,7 +60,7 @@
     "eslint-plugin-import": "^2.31.0",
     "focus-visible": "^5.0.2",
     "formik": "^2.2.9",
-    "handlebars": "^4.7.9",
+    "handlebars": "^4.7.10",
     "html-to-pdfmake": "^2.5.13",
     "idb-keyval": "^6.2.2",
     "iframe-resizer-react": "^1.1.0",
