@@ -193,11 +193,24 @@ type CompiledClientFunction = (
 const compiledFunctionCache = new Map<string, CompiledClientFunction>()
 
 /**
+ * Client functions (customClientValidator, customClientEvaluation, evaluate)
+ * are code from the country configuration. Only the browser runs them.
+ * Services, such as the events service, never run them.
+ */
+function canRunClientFunctions() {
+  return typeof window !== 'undefined'
+}
+
+/**
  * Deserialises a serialised function string (produced by `.toString()`) into a callable.
  * Results are cached by code string so each unique function body is compiled at most once.
  * Runs in a clean scope — no access to outer closures or external imports.
+ * Throws outside the browser, so that a service can never run country configuration code.
  */
 export function compileClientFunction(code: string): CompiledClientFunction {
+  if (!canRunClientFunctions()) {
+    throw new Error('Client functions run only in the browser')
+  }
   let fn = compiledFunctionCache.get(code)
   if (!fn) {
     fn = new Function(`return (${code})`)() as CompiledClientFunction
@@ -427,6 +440,12 @@ ajv.addKeyword({
     _: unknown,
     dataContext?: { rootData: ClientFunctionContext; instancePath: string }
   ) {
+    // The validator runs only in the browser. On the server, the check counts
+    // as passed. A check that the server must enforce belongs in the country
+    // configuration, for example in an action confirmation endpoint.
+    if (!canRunClientFunctions()) {
+      return true
+    }
     // External references (lodash etc.) are intentionally unavailable — validators must be
     // self-contained so they survive serialisation into JSONSchema and transmission to core.
     return Boolean(

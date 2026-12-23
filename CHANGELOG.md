@@ -556,21 +556,24 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - Removed the unused `POST /upload-vs-export` endpoint from the documents service. It accepted requests without authentication and stored the request body as a CSV file in the documents bucket. Its only caller was the nightly VS export job of the `scheduler` service, which was removed in 2.0.0, so nothing changes in the application. The documents service is not reachable from outside the cluster. Only a country configuration that calls `http://documents:9050/upload-vs-export` directly is affected. [#14549](https://github.com/opencrvs/opencrvs-core/pull/14549)
 - `rsync` is replaced with `rclone` for the RustFS `differential` backup. [#14722](https://github.com/opencrvs/opencrvs-core/pull/14722)
 
+## 2.1.6
+
 ## 2.1.5
-
-### Bug fixes
-
-- The "Kubernetes Pods" view of the Kibana Infrastructure inventory shows the pods again. Dropped the `kubernetes.pod.uid` field from Filebeat and metricbeat `drop_fields` list, which this view needs. [#14620](https://github.com/opencrvs/opencrvs-core/pull/14620)
-- `npx @opencrvs/toolkit upgrade` now sets `version` and `@opencrvs/toolkit` in your `package.json` to the toolkit version it runs from, points scripts at `assets/` instead of `infrastructure/`, and removes scripts whose file no longer exists, such as `snapshot`, `port-forward` and `environment:init` [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
-- Without `--docker-swarm`, `npx @opencrvs/toolkit upgrade` now deletes what is left in `infrastructure/` once you confirm, as it said it would. Pass `--remove-infrastructure` to delete without asking. Files git does not track are never deleted [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
-- `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
-- Tilt now forwards the ports of PostgreSQL (5432), Elasticsearch (9200), Redis (6379) and MinIO (3535 and 3536) to `localhost` while it runs, so a database client can connect without `kubectl port-forward`. Run `npx @opencrvs/toolkit upgrade` to get the new `tilt/common.tilt` in an existing country configuration. [#14687](https://github.com/opencrvs/opencrvs-core/pull/14687)
-- A record that was declared on time no longer becomes a late registration when a registrar validates, registers or corrects it after the deadline. Date rules could only compare with today. Now they can also compare with the date of an action on the record, for example `field('child.dob').isAfter().days(365).beforeAction(event.firstAction(ActionType.NOTIFY, ActionType.DECLARE))`. Use `event.firstAction(...)` or `event.lastAction(...)` with one or more action types, and `.beforeAction(...)` or `.afterAction(...)` after `isAfter().days(n)` or `isBefore().days(n)`. Only accepted actions count. Until a matching action exists, the rule compares with today. To get this behaviour, replace `.inPast()` with `.beforeAction(...)` in your late registration rules. [#14329](https://github.com/opencrvs/opencrvs-core/issues/14329)
 
 ### Improvements
 
-- Add an alert when a server needs a restart
-- A time field, such as time of birth or time of death, no longer fills in a time when the user leaves it empty. Before, leaving the empty hour box set it to `01` (or `00` in 24-hour format), and the form saved `01:00` or `00:00` with no error. Now the empty box stays empty, and a required time field shows the "Required" error. [#14690](https://github.com/opencrvs/opencrvs-core/issues/14690)
+- **An alert tells you when a server needs a restart.** A new Kibana rule finds each server that needs a restart, and Elastalert sends an email (or a `post2` request) with its name, each weekday until the server restarts. The cron job that reports it is in [opencrvs/infrastructure#473](https://github.com/opencrvs/infrastructure/pull/473). [#14699](https://github.com/opencrvs/opencrvs-core/pull/14699)
+- **Tilt forwards the ports of the data services to `localhost`.** While Tilt runs, a database client can connect to PostgreSQL (5432), Elasticsearch (9200), Redis (6379) and MinIO (3535 and 3536) with no `kubectl port-forward`. **Action:** run `npx @opencrvs/toolkit upgrade` to get the new `tilt/common.tilt` in an existing country configuration. [#14687](https://github.com/opencrvs/opencrvs-core/pull/14687)
+
+### Bug fixes
+
+- **A record that was declared on time stays on time.** Before, it became a late registration when a registrar validated, registered or corrected it after the deadline. Date rules can now compare with the date of an action on the record, not only with today. **Action:** in your late registration rules, replace `.inPast()` with `.beforeAction(event.firstAction(ActionType.NOTIFY, ActionType.DECLARE))`. [#14329](https://github.com/opencrvs/opencrvs-core/issues/14329)
+- **The signature of a new user is saved.** When an administrator created a user with a signature, the file was not stored, so certificates and the "Edit details" page showed a broken image. **Action:** add the signature again for these users. To find them: `SELECT id FROM app.users WHERE signature_path LIKE 'users/tmp-%';` [#14350](https://github.com/opencrvs/opencrvs-core/issues/14350)
+- **The events service no longer runs `customClientValidator` code.** Only the browser runs it, so a validator cannot block on the server an action that the form allowed. **Action:** move each check that the server must enforce to an action confirmation endpoint, and do not use `customClientValidator` in a SHOW or ENABLE conditional. [#14665](https://github.com/opencrvs/opencrvs-core/issues/14665)
+- **An empty time field stays empty.** Time of birth, time of death and other time fields no longer save `01:00` or `00:00` when the user leaves them empty, and a required time field shows "Required". [#14690](https://github.com/opencrvs/opencrvs-core/issues/14690)
+- **`npx @opencrvs/toolkit upgrade` updates `package.json` and cleans up `infrastructure/`.** It sets `version` and `@opencrvs/toolkit` to its own version, points scripts at `assets/`, and removes scripts whose file is gone, such as `snapshot`. Without `--docker-swarm`, it deletes what is left in `infrastructure/` after you confirm, or at once with `--remove-infrastructure`. It never deletes files that git does not track. [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- **`opencrvs environment` says `pnpm` instead of `yarn`.** Its messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users`, because `yarn` fails in the infrastructure repository. [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
+- **The Kibana "Kubernetes Pods" view shows the pods again.** Filebeat and Metricbeat no longer drop the `kubernetes.pod.uid` field, which this view needs. [#14620](https://github.com/opencrvs/opencrvs-core/pull/14620)
 
 ## 2.1.4
 
