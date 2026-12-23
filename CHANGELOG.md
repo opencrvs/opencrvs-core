@@ -2,6 +2,10 @@
 
 ## 2.0.9
 
+### Bug fixes
+
+- **The E-Signet button is disabled until a new record is saved.** Before, a user who clicked it too early could come back to a failed authentication. This affects countries that use link buttons in their forms. [#14835](https://github.com/opencrvs/opencrvs-core/pull/14835)
+
 ## 2.0.8
 
 ### Security
