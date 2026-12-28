@@ -56,6 +56,22 @@ function getEventConfig(eventType: string) {
   return config
 }
 
+/** The ids of the analytics fields of each config, collected once per config. */
+const analyticsFieldIdsByEventConfig = new WeakMap<EventConfig, Set<string>>()
+
+function getAnalyticsFieldIds(eventConfig: EventConfig) {
+  let fieldIds = analyticsFieldIdsByEventConfig.get(eventConfig)
+  if (!fieldIds) {
+    fieldIds = new Set(
+      getDeclarationFields(eventConfig)
+        .filter((field) => field.analytics === true)
+        .map((field) => field.id)
+    )
+    analyticsFieldIdsByEventConfig.set(eventConfig, fieldIds)
+  }
+  return fieldIds
+}
+
 /**
  * Only analytics fields (`analytics: true`) must be included in `declaration`
  */
@@ -63,13 +79,9 @@ function pickDeclarationAnalyticsFields(
   declaration: EventState,
   eventConfig: EventConfig
 ) {
-  const analyticsFields = getDeclarationFields(eventConfig).filter(
-    (field) => field.analytics === true
-  )
+  const fieldIds = getAnalyticsFieldIds(eventConfig)
 
-  return pickBy(declaration, (_, key) =>
-    analyticsFields.some((field) => field.id === key)
-  )
+  return pickBy(declaration, (_, key) => fieldIds.has(key))
 }
 
 function pickAnnotationAnalyticsFields(
