@@ -2,6 +2,10 @@
 
 ## 2.0.9
 
+### Security
+
+- Fixes a security vulnerability. Details will be published in a security advisory.
+
 ## 2.0.8
 
 ### Security
