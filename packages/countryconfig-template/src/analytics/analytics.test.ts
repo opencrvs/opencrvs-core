@@ -12,7 +12,13 @@
 import { describe, it, expect } from 'vitest'
 import { importEvents, sortAdministrativeAreasByParentFirst } from './analytics'
 import { informantNotificationTestData } from '../api/notification/testData'
-import { AdministrativeArea } from '@opencrvs/toolkit/events'
+import {
+  ActionStatus,
+  ActionType,
+  AdministrativeArea,
+  EventDocument,
+  UUID
+} from '@opencrvs/toolkit/events'
 
 function area(id: string, parentId: string | null): AdministrativeArea {
   return {
@@ -103,5 +109,53 @@ describe('importEvents', () => {
         transaction as never
       )
     ).resolves.toBeUndefined()
+  })
+
+  it('writes the office of the registrar when a system user accepts the registration', async () => {
+    const { eventDocument } = informantNotificationTestData.find(
+      ({ actionType }) => actionType === ActionType.REGISTER
+    )!
+    const requested = eventDocument.actions.find(
+      ({ type }) => type === ActionType.REGISTER
+    )!
+    const event = {
+      ...eventDocument,
+      actions: [
+        ...eventDocument.actions,
+        {
+          ...requested,
+          id: '7d0d3c3b-3b1c-4a53-9d0e-0d3a5c2b6f11' as UUID,
+          status: ActionStatus.Accepted,
+          createdAt: '2025-08-20T04:00:00.000Z',
+          createdBy: 'mosip-api',
+          createdByUserType: 'system',
+          createdAtLocation: undefined,
+          originalActionId: requested.id
+        }
+      ]
+    } as EventDocument
+
+    const written: Record<string, unknown>[] = []
+    const query = {
+      where: () => query,
+      values: (rows: Record<string, unknown>[]) => {
+        written.push(...rows)
+        return query
+      },
+      onConflict: () => query,
+      execute: async () => []
+    }
+
+    await importEvents([event], {
+      deleteFrom: () => query,
+      insertInto: () => query
+    } as never)
+
+    expect(
+      written.find(({ actionType }) => actionType === ActionType.REGISTER)
+    ).toMatchObject({
+      createdByUserType: 'system',
+      createdAtLocation: requested.createdAtLocation
+    })
   })
 })
