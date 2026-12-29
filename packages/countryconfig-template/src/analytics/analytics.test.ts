@@ -9,6 +9,13 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
+import {
+  DummyDriver,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler
+} from 'kysely'
 import { describe, it, expect } from 'vitest'
 import { importEvents, sortAdministrativeAreasByParentFirst } from './analytics'
 import { informantNotificationTestData } from '../api/notification/testData'
@@ -103,5 +110,24 @@ describe('importEvents', () => {
         transaction as never
       )
     ).resolves.toBeUndefined()
+  })
+
+  it('turns off sequential scans before it deletes the old actions, so the delete uses the index', async () => {
+    const [{ eventDocument }] = informantNotificationTestData
+    const queries: string[] = []
+    const transaction = new Kysely<any>({
+      dialect: {
+        createAdapter: () => new PostgresAdapter(),
+        createDriver: () => new DummyDriver(),
+        createIntrospector: (db) => new PostgresIntrospector(db),
+        createQueryCompiler: () => new PostgresQueryCompiler()
+      },
+      log: ({ query }) => queries.push(query.sql)
+    })
+
+    await importEvents([eventDocument], transaction)
+
+    expect(queries[0]).toBe('SET LOCAL enable_seqscan = off')
+    expect(queries[1]).toMatch(/^delete from "analytics"."event_actions"/)
   })
 })

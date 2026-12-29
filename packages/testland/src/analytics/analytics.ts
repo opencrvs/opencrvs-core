@@ -28,7 +28,7 @@ import {
   Location
 } from '@opencrvs/toolkit/events'
 
-import { ExpressionBuilder, Kysely } from 'kysely'
+import { ExpressionBuilder, Kysely, sql } from 'kysely'
 import { chunk, pickBy } from 'lodash'
 import { getClient } from './postgres'
 import { getStatistics } from '@countryconfig/utils'
@@ -153,6 +153,10 @@ async function upsertAnalyticsEventActions(
   events: EventDocument[],
   trx: Kysely<any>
 ) {
+  // Makes the delete below use the index on event_id. Without this, Postgres can
+  // choose to read the whole table for each batch. Applies to this transaction only.
+  // Why Postgres can choose wrong: https://www.postgresql.org/docs/17/populate.html#POPULATE-ANALYZE
+  await sql`SET LOCAL enable_seqscan = off`.execute(trx)
   await trx
     .deleteFrom('analytics.event_actions')
     .where(
