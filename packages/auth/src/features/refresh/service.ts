@@ -63,8 +63,10 @@ export async function refreshToken(
     throw new RefreshTokenError('password changed after the token was issued')
   }
 
-  const roleScopeMappings = await getUserRoleScopeMapping()
-  const scopes = roleScopeMappings[role]
+  const scopes =
+    status === 'pending'
+      ? [] // no scopes before activation
+      : (await getUserRoleScopeMapping())[role]
 
   const token = await createToken(
     userId,
