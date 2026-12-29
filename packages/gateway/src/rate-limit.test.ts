@@ -17,13 +17,16 @@ jest.mock('@gateway/constants', () => ({
 }))
 
 /**
- * In-memory stand-in for the node-redis client. Faithfully models the two
- * commands `withRateLimit` issues — `INCR` (creates the key at 1 on a miss or
- * after expiry) and `pEXPIRE` (sets the key's expiry) — and resolves expiry
+ * In-memory stand-in for the node-redis client. Faithfully models the commands
+ * `withRateLimit` issues — `INCR`, `PTTL` and `PEXPIRE` — and resolves expiry
  * against `Date.now()`, so Jest's fake timers can fast-forward past the window.
  */
 jest.mock('@gateway/utils/redis', () => {
   const store = new Map<string, { count: number; expiresAt: number }>()
+  const live = (key: string) => {
+    const entry = store.get(key)
+    return entry && entry.expiresAt > Date.now() ? entry : undefined
+  }
   return {
     redis: {
       multi() {
@@ -31,22 +34,21 @@ jest.mock('@gateway/utils/redis', () => {
         const builder = {
           incr(key: string) {
             ops.push(() => {
-              const entry = store.get(key)
-              if (!entry || entry.expiresAt <= Date.now()) {
-                // Fresh key: INCR creates it at 1 with no expiry until pEXPIRE.
-                store.set(key, { count: 1, expiresAt: Infinity })
-                return 1
-              }
+              // Fresh key: INCR creates it at 1 with no expiry.
+              const entry = live(key) ?? { count: 0, expiresAt: Infinity }
               entry.count += 1
+              store.set(key, entry)
               return entry.count
             })
             return builder
           },
-          pExpire(key: string, ttl: number) {
+          pTTL(key: string) {
             ops.push(() => {
-              const entry = store.get(key)
-              if (entry) entry.expiresAt = Date.now() + ttl
-              return true
+              const entry = live(key)
+              if (!entry) return -2
+              return entry.expiresAt === Infinity
+                ? -1
+                : entry.expiresAt - Date.now()
             })
             return builder
           },
@@ -55,9 +57,17 @@ jest.mock('@gateway/utils/redis', () => {
           }
         }
         return builder
+      },
+      async pExpire(key: string, ms: number) {
+        const entry = live(key)
+        if (!entry) return false
+        entry.expiresAt = Date.now() + ms
+        return true
       }
     },
-    __resetStore: () => store.clear()
+    __resetStore: () => store.clear(),
+    __setWithoutExpiry: (key: string, count: number) =>
+      store.set(key, { count, expiresAt: Infinity })
   }
 })
 
@@ -83,19 +93,26 @@ const makeForgedToken = (payload: unknown) =>
     ''
   ].join('.')
 
-const resetStore = () =>
-  (
-    jest.requireMock('@gateway/utils/redis') as { __resetStore: () => void }
-  ).__resetStore()
+const { __resetStore: resetStore, __setWithoutExpiry: setWithoutExpiry } =
+  jest.requireMock('@gateway/utils/redis') as {
+    __resetStore: () => void
+    __setWithoutExpiry: (key: string, count: number) => void
+  }
 
 const makeArgs = (
   payload: unknown,
   path = '/auth/some-route',
   authorization?: string
+) => makeRawArgs(JSON.stringify(payload), path, authorization)
+
+const makeRawArgs = (
+  body: string,
+  path = '/auth/some-route',
+  authorization?: string
 ) => {
   const request = {
     headers: authorization ? { authorization } : {},
-    payload: Buffer.from(JSON.stringify(payload))
+    payload: Buffer.from(body)
   }
   const h = { request: { path } }
   // The handler is invoked by Hapi as (request, h)
@@ -129,9 +146,33 @@ describe('rateLimitedRoute key resolution', () => {
       fn
     )
 
-    // Super user auth only sends a password — this is the case that used to 500.
     expect(() => handler(...makeArgs({ password: 'pw' }))).toThrow(
-      "Couldn't find the value for a rate limiting key in payload"
+      expect.objectContaining({
+        message: "Couldn't find the value for a rate limiting key in payload",
+        output: expect.objectContaining({ statusCode: 400 })
+      })
+    )
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['an empty body', ''],
+    ['a body that is not JSON', 'not json'],
+    ['a null body', 'null'],
+    ['a value that is only whitespace', JSON.stringify({ username: ' \t' })],
+    ['a number value', JSON.stringify({ username: 5 })],
+    ['an array value', JSON.stringify({ username: ['alice'] })]
+  ])('responds with 400 to %s', (_, body) => {
+    const fn = jest.fn(() => 'OK')
+    const handler = rateLimitedRoute(
+      { requestsPerMinute: 10, pathForKey: 'username' },
+      fn
+    )
+
+    expect(() => handler(...makeRawArgs(body))).toThrow(
+      expect.objectContaining({
+        output: expect.objectContaining({ statusCode: 400 })
+      })
     )
     expect(fn).not.toHaveBeenCalled()
   })
@@ -195,6 +236,61 @@ describe('rateLimitedRoute enforcement', () => {
     await expect(send()).resolves.toBe('OK')
     expect(fn).toHaveBeenCalledTimes(11)
   })
+
+  it('starts the window at the first request and does not extend it', async () => {
+    const fn = jest.fn(() => 'OK')
+    const handler = rateLimitedRoute(
+      { requestsPerMinute: 10, pathForKey: 'username' },
+      fn
+    )
+    const send = () => handler(...makeArgs({ username: 'alice' }))
+
+    for (let i = 0; i < 10; i++) await send()
+
+    jest.advanceTimersByTime(30_000)
+    await expect(send()).rejects.toThrow(RateLimitError)
+
+    jest.advanceTimersByTime(30_000)
+    await expect(send()).resolves.toBe('OK')
+  })
+
+  it('gives a counter without an expiry a new window', async () => {
+    setWithoutExpiry('alice:/auth/some-route', 50)
+    const handler = rateLimitedRoute(
+      { requestsPerMinute: 10, pathForKey: 'username' },
+      jest.fn(() => 'OK')
+    )
+    const send = () => handler(...makeArgs({ username: 'alice' }))
+
+    await expect(send()).rejects.toThrow(RateLimitError)
+
+    jest.advanceTimersByTime(60_000)
+    await expect(send()).resolves.toBe('OK')
+  })
+
+  it.each([
+    ['username', 'alice', ' alice '],
+    ['username', 'alice', 'alice\t'],
+    ['username', 'alice', '\u00a0alice'],
+    ['email', 'alice@example.org', 'Alice@Example.org']
+  ])(
+    'counts equivalent values of %s together (%j and %j)',
+    async (field, value, equivalentValue) => {
+      const fn = jest.fn(() => 'OK')
+      const handler = rateLimitedRoute(
+        { requestsPerMinute: 10, pathOptionsForKey: ['mobile', field] },
+        fn
+      )
+
+      for (let i = 0; i < 10; i++)
+        await handler(...makeArgs({ [field]: value }))
+
+      await expect(
+        handler(...makeArgs({ [field]: equivalentValue }))
+      ).rejects.toThrow(RateLimitError)
+      expect(fn).toHaveBeenCalledTimes(10)
+    }
+  )
 
   it('counts each key independently (one user hitting the limit does not block another)', async () => {
     const fn = jest.fn(() => 'OK')

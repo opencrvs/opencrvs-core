@@ -192,6 +192,21 @@ describe('auth proxy', () => {
     ])
   })
 
+  it.each(['', 'not json'])(
+    'responds with 400 to the body %j and does not call auth',
+    async (payload) => {
+      const res = await gateway.inject({
+        method: 'POST',
+        url: '/auth/authenticate',
+        headers: { 'content-type': 'application/json' },
+        payload
+      })
+
+      expect(res.statusCode).toBe(400)
+      expect(upstreamHits).toEqual([])
+    }
+  )
+
   // Internal auth routes mint tokens without credentials and must only be
   // reachable from inside the cluster, never through the gateway.
   const blockedAttempts = [

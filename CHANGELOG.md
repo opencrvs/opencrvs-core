@@ -2,6 +2,10 @@
 
 ## 2.1.6
 
+### Security
+
+- Fixes a security vulnerability. Details will be published in a security advisory.
+
 ## 2.1.5
 
 ### Improvements
