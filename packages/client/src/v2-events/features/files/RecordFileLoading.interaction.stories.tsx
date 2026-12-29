@@ -11,7 +11,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import { delay, http, HttpResponse } from 'msw'
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
+import {
+  expect,
+  screen,
+  spyOn,
+  userEvent,
+  waitFor,
+  within
+} from 'storybook/test'
 import {
   ActionType,
   DocumentPath,
@@ -134,13 +141,15 @@ const assignedRecord = recordWithFiles('document.svg', {
   createdBySignature: declarerSignature
 })
 const busyRecord = recordWithFiles('document.pdf', { otherDocuments: 5 })
+const leftRecord = recordWithFiles('document.svg')
 
 const allFiles = [
   signatureRecord,
   pdfRecord,
   viewedRecord,
   assignedRecord,
-  busyRecord
+  busyRecord,
+  leftRecord
 ].flatMap(({ files }) => files)
 
 let fileRequests: string[] = []
@@ -520,5 +529,46 @@ export const DocumentOnScreenDownloadsFirst: StoryObj = {
         )
       }
     )
+  }
+}
+
+let getDownloadSignal: () => AbortSignal | null | undefined
+
+export const LeavingRecordAbortsDownloads: StoryObj = {
+  parameters: {
+    offline: { events: [] },
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.EVENTS.EVENT.RECORD.buildPath({
+        eventId: leftRecord.event.id
+      })
+    },
+    msw: {
+      handlers: recordHandlers(leftRecord, {
+        [leftRecord.document]: 'infinite'
+      })
+    }
+  },
+  beforeEach: () => {
+    const fetchSpy = spyOn(window, 'fetch')
+    getDownloadSignal = () =>
+      fetchSpy.mock.calls.find(([url]) =>
+        String(url).endsWith(leftRecord.document)
+      )?.[1]?.signal
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    await step('Starts to download the document', async () => {
+      await waitFor(async () =>
+        expect(fileRequests).toContain(leftRecord.document)
+      )
+      await expect(getDownloadSignal()?.aborted).toBe(false)
+    })
+
+    await step('Leaving the record aborts the download', async () => {
+      await userEvent.click(await canvas.findByTestId('exit-event'))
+      await waitFor(async () => expect(getDownloadSignal()?.aborted).toBe(true))
+    })
   }
 }

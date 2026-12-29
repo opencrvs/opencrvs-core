@@ -225,8 +225,15 @@ async function upsertAnalyticsEventActions(
       const declareAction = actions.find((a) => a.type === ActionType.DECLARE)
       const registerAction = actions.find((a) => a.type === ActionType.REGISTER)
 
+      // A system user that accepts an action has no office. The original action has the office of the user.
+      const originalAction = event.actions.find(
+        (a) => a.id === action.originalActionId
+      )
+
       const actionWithFilteredDeclaration = {
         ...act,
+        createdAtLocation:
+          action.createdAtLocation ?? originalAction?.createdAtLocation,
         eventId: event.id,
         actionType: type,
         eventType: event.type,
