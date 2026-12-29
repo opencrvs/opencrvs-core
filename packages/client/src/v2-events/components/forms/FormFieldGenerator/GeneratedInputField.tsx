@@ -1053,6 +1053,7 @@ export const GeneratedInputField = <T extends FieldConfig>(
       <LinkButton.Input
         configuration={field.config.configuration}
         disabled={inputProps.disabled}
+        event={conditionalContext.eventDocument}
         id={field.config.id}
       />
     )

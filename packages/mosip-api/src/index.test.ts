@@ -18,6 +18,7 @@ import { createHmac, generateKeyPairSync } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { schemaJson as defaultSchemaJson } from './types/idSchemaJson'
 import { initSqlite } from './database'
+import { encodeScope } from '@opencrvs/toolkit/scopes'
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -278,6 +279,54 @@ test('authenticates WebSub callbacks', async (t) => {
       assert.notStrictEqual(response.statusCode, 401)
     }
   )
+
+  await fastify.close()
+  database.close()
+})
+
+// Keep this test last: `mosip-api` holds the rotated key for the rest of the process.
+test('gets the new public key after core rotates its key', async (t) => {
+  const { database } = initSqlite(':memory:')
+  const fastify = await buildFastify()
+  await fastify.ready()
+
+  const rotated = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
+  })
+
+  const listTransactions = (signingKey: string) => {
+    const token = jwt.sign(
+      {
+        ...createJwtPayload(),
+        scope: [encodeScope({ type: 'record.search' })]
+      },
+      signingKey,
+      { algorithm: 'RS256' }
+    )
+    return fastify.inject({
+      method: 'GET',
+      url: '/debug/transactions',
+      headers: { Authorization: `Bearer ${token}` }
+    })
+  }
+
+  assert.strictEqual((await listTransactions(privateKey)).statusCode, 200)
+
+  mswServer.use(
+    http.get(OPENCRVS_PUBLIC_KEY_URL, () =>
+      HttpResponse.text(rotated.publicKey)
+    )
+  )
+  // The key is refreshed only when the last update is more than a minute ago
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 })
+
+  assert.strictEqual(
+    (await listTransactions(rotated.privateKey)).statusCode,
+    200
+  )
+  assert.strictEqual((await listTransactions(privateKey)).statusCode, 401)
 
   await fastify.close()
   database.close()

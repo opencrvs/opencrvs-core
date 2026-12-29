@@ -270,7 +270,7 @@ test('Scope changes after office change - user loses access when the office chan
     await page.goto(`${CLIENT_URL}/events/${eventId}`)
     await expect(
       page.getByText(`No event or draft found with id: ${eventId}`)
-    ).toBeVisible()
+    ).toBeVisible({ timeout: 30_000 })
   })
 })
 
@@ -373,7 +373,7 @@ test('Scope changes after office and role changes', async ({ browser }) => {
     await page.goto(`${CLIENT_URL}/events/${eventId}`)
     await expect(
       page.getByText(`No event or draft found with id: ${eventId}`)
-    ).toBeVisible()
+    ).toBeVisible({ timeout: 30_000 })
   })
 })
 

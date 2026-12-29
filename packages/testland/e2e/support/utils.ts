@@ -166,7 +166,7 @@ export async function ensureAssignedToFullName(
     return
   }
 
-  const eventId = getEventIdFromUrl(page)
+  const eventId = await getEventIdFromUrl(page)
 
   await page.getByRole('button', { name: 'Action', exact: true }).click()
 
@@ -282,7 +282,7 @@ export async function waitForPersistedEvent(page: Page) {
     if (page.url().includes('/tmp-')) {
       return false
     }
-    const eventId = getEventIdFromUrl(page)
+    const eventId = await getEventIdFromUrl(page)
     const entries = await readKeyValuePairs(page)
     return hasPersistedEventGet(entries, eventId)
   }
