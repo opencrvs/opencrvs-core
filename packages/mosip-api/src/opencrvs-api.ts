@@ -154,9 +154,7 @@ export const confirmRegistration = (
       eventId,
       actionId,
       registrationNumber,
-      declaration: {
-        'child.nid': nationalId
-      }
+      declaration: nationalId ? { 'child.nid': nationalId } : {}
     })
     .catch((err: unknown) => {
       logger?.warn(

@@ -64,3 +64,31 @@ test('system client authentication with OpenCRVS', async (t) => {
     }
   })
 })
+
+test('confirms a death registration without the birth-only child.nid', async () => {
+  const { confirmRegistration } = await import('./opencrvs-api')
+  const { env } = await import('./constants')
+  let body = ''
+
+  const mswServer = setupServer(
+    http.post(
+      `${env.OPENCRVS_GATEWAY_URL}/events/event.actions.register.accept`,
+      async ({ request }) => {
+        body = await request.text()
+        return HttpResponse.json([{ result: { data: { json: {} } } }])
+      }
+    )
+  )
+  mswServer.listen()
+
+  try {
+    await confirmRegistration(
+      { eventId: 'event', actionId: 'action', registrationNumber: 'B123' },
+      { token: 'system-token' }
+    )
+    assert.match(body, /B123/)
+    assert.doesNotMatch(body, /child\.nid/)
+  } finally {
+    mswServer.close()
+  }
+})

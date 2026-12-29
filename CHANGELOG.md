@@ -558,6 +558,10 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 
 ## 2.1.6
 
+### Bug fixes
+
+- **A death record sent to MOSIP is registered again.** Before, the record stayed declared with "No actions available", because `mosip-api` sent the `child.nid` field when it confirmed the registration, and death records do not have that field. [#14748](https://github.com/opencrvs/opencrvs-core/issues/14748)
+
 ## 2.1.5
 
 ### Improvements
