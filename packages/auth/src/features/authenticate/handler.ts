@@ -86,18 +86,19 @@ export default async function authenticateHandler(
   const roleScopeMappings = await getUserRoleScopeMapping()
 
   const role = result.role as keyof typeof roleScopeMappings
-  const scopes = roleScopeMappings[role]
 
   if (isPendingUser) {
     response.token = await createToken(
       result.userId,
-      scopes,
+      [], // no scopes before activation
       WEB_USER_JWT_AUDIENCES,
       JWT_ISSUER,
       role
     )
     response.refreshToken = await createRefreshToken(result.userId)
   } else {
+    const scopes = roleScopeMappings[role]
+
     await storeUserInformation(
       nonce,
       result.name,

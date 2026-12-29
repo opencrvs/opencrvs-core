@@ -84,6 +84,9 @@ describe('refresh token rotation', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.result!.token).toBeDefined()
+    expect((jwt.decode(res.result!.token) as jwt.JwtPayload).scope).toContain(
+      'type=user.create'
+    )
     expect(res.result!.refreshToken).toBeDefined()
     // the new refresh token carries the rotated jti
     const [, payload] = res.result!.refreshToken.split('.')
@@ -200,9 +203,6 @@ describe('refresh token rotation', () => {
       role: 'NATIONAL_SYSTEM_ADMIN',
       status: 'pending'
     })
-    fetch.mockResponseOnce(JSON.stringify(DEFAULT_ROLES_DEFINITION), {
-      status: 200
-    })
 
     const res: {
       result?: { token: string; refreshToken: string }
@@ -217,6 +217,7 @@ describe('refresh token rotation', () => {
     expect(res.result!.token).toBeDefined()
     expect(res.result!.refreshToken).toBeDefined()
     expect(family.revokeFamily).not.toHaveBeenCalled()
+    expect((jwt.decode(res.result!.token) as jwt.JwtPayload).scope).toEqual([])
   })
 
   describe('password change', () => {
