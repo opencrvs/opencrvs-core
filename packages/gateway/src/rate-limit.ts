@@ -10,8 +10,8 @@
  */
 import { readFileSync } from 'fs'
 import { redis } from '@gateway/utils/redis'
-import { Lifecycle, ReqRefDefaults } from '@hapi/hapi'
 import { badRequest } from '@hapi/boom'
+import { Lifecycle, ReqRefDefaults } from '@hapi/hapi'
 import { get } from 'lodash'
 import jwt from 'jsonwebtoken'
 import { CERT_PUBLIC_KEY_PATH, DISABLE_RATE_LIMIT } from './constants'
@@ -70,11 +70,12 @@ const withRateLimit = <A extends any[], R>(
   }
 
   return async function (...args: A) {
-    const [requests] = await redis
-      .multi()
-      .incr(key)
-      .pExpire(key, TTL_IN_MS)
-      .exec()
+    const [requests, ttl] = await redis.multi().incr(key).pTTL(key).exec()
+
+    // Only a key without an expiry gets one, so the window is fixed
+    if (Number(ttl) < 0) {
+      await redis.pExpire(key, TTL_IN_MS)
+    }
 
     const requestsNumber = Number(requests)
 
@@ -113,6 +114,14 @@ interface RateLimitedRouteStaticKeyOptions {
    * per-user field to key on (e.g. super user auth only sends a password).
    */
   staticKey: string
+}
+
+const parseJsonBody = (body: { toString(): string }): unknown => {
+  try {
+    return JSON.parse(body.toString())
+  } catch {
+    throw badRequest('Request body must be valid JSON')
+  }
 }
 
 export const rateLimitedRoute =
@@ -155,14 +164,14 @@ export const rateLimitedRoute =
 
     if (pathForKey) pathOptionsForKey = [pathForKey]
 
-    const payload = JSON.parse(args[0].payload.toString())
+    const payload = parseJsonBody(args[0].payload)
 
     const key = pathOptionsForKey!.find(
       (path) => get(payload, path) !== undefined
     )
-    const value = get(payload, key!)
+    const value: unknown = get(payload, key!)
 
-    if (!value) {
+    if (typeof value !== 'string' || !value.trim()) {
       throw badRequest(
         "Couldn't find the value for a rate limiting key in payload"
       )
@@ -170,7 +179,7 @@ export const rateLimitedRoute =
 
     return withRateLimit(
       {
-        key: `${value}:${route}`,
+        key: `${value.trim().toLowerCase()}:${route}`,
         requestsPerMinute
       },
       fn
