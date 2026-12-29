@@ -38,9 +38,10 @@ export function toFileUrl(path: DocumentPath): string {
 
 export async function fetchFileFromUrl(
   externalUrl: string,
-  filename: string
+  filename: string,
+  signal?: AbortSignal
 ): Promise<File | undefined> {
-  const res = await fetch(externalUrl)
+  const res = await fetch(externalUrl, { signal })
 
   if (!res.ok) {
     // eslint-disable-next-line no-console
@@ -58,7 +59,7 @@ export async function fetchFileFromUrl(
 
 interface PendingDownload {
   promise: Promise<void>
-  /** Stops the download from caching the file. */
+  /** Aborts the download, so that it does not cache the file. */
   cancel: () => void
 }
 
@@ -301,7 +302,7 @@ async function cachePresigned(
   urls: Record<string, string>,
   paths: string[],
   cache?: Cache,
-  isCancelled: (path: string) => boolean = () => false
+  signal?: AbortSignal
 ) {
   await Promise.all(
     paths.map(async (path) => {
@@ -311,9 +312,9 @@ async function cachePresigned(
         return
       }
 
-      const file = await fetchFileFromUrl(presignedUrl, path)
+      const file = await fetchFileFromUrl(presignedUrl, path, signal)
 
-      if (file && !isCancelled(path)) {
+      if (file && !signal?.aborted) {
         await cacheFile({ url: path, file }, cache)
       }
     })
@@ -361,7 +362,7 @@ function startDownload(paths: string[], owner: FileOwner, cache: Cache) {
 
   paths.forEach((path) => {
     const key = fileKey(path)
-    let cancelled = false
+    const controller = new AbortController()
 
     let finish!: () => void
 
@@ -369,20 +370,20 @@ function startDownload(paths: string[], owner: FileOwner, cache: Cache) {
       promise: new Promise<void>((resolve) => {
         finish = resolve
       }),
-      cancel: () => {
-        cancelled = true
-      }
+      cancel: () => controller.abort()
     }
 
     queuedDownloads.push({
       key,
       run: async () => {
         try {
-          if (!cancelled) {
-            await cachePresigned(await urls, [path], cache, () => cancelled)
+          if (!controller.signal.aborted) {
+            await cachePresigned(await urls, [path], cache, controller.signal)
           }
         } catch (error) {
-          warnUnlessExpected(error)
+          if (!controller.signal.aborted) {
+            warnUnlessExpected(error)
+          }
         } finally {
           // A removal can let a newer download take this path.
           if (pendingDownloads.get(key) === entry) {
