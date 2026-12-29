@@ -19,7 +19,12 @@ import {
 import { describe, it, expect } from 'vitest'
 import { importEvents, sortAdministrativeAreasByParentFirst } from './analytics'
 import { informantNotificationTestData } from '../api/notification/testData'
-import { AdministrativeArea } from '@opencrvs/toolkit/events'
+import {
+  ActionDocument,
+  ActionType,
+  AdministrativeArea,
+  EventDocument
+} from '@opencrvs/toolkit/events'
 
 function area(id: string, parentId: string | null): AdministrativeArea {
   return {
@@ -112,9 +117,9 @@ describe('importEvents', () => {
     ).resolves.toBeUndefined()
   })
 
-  it('turns off sequential scans before it deletes the old actions, so the delete uses the index', async () => {
-    const [{ eventDocument }] = informantNotificationTestData
-    const queries: string[] = []
+  /** Runs `importEvents` with no database, and returns the queries that it makes. */
+  async function getImportQueries(event: EventDocument) {
+    const queries: Array<{ sql: string; parameters: readonly unknown[] }> = []
     const transaction = new Kysely<any>({
       dialect: {
         createAdapter: () => new PostgresAdapter(),
@@ -122,12 +127,54 @@ describe('importEvents', () => {
         createIntrospector: (db) => new PostgresIntrospector(db),
         createQueryCompiler: () => new PostgresQueryCompiler()
       },
-      log: ({ query }) => queries.push(query.sql)
+      log: ({ query }) => queries.push(query)
     })
 
-    await importEvents([eventDocument], transaction)
+    await importEvents([event], transaction)
 
-    expect(queries[0]).toBe('SET LOCAL enable_seqscan = off')
-    expect(queries[1]).toMatch(/^delete from "analytics"."event_actions"/)
+    return queries
+  }
+
+  it('turns off sequential scans before it deletes the old actions, so the delete uses the index', async () => {
+    const [{ eventDocument }] = informantNotificationTestData
+
+    const queries = await getImportQueries(eventDocument)
+
+    expect(queries[0].sql).toBe('SET LOCAL enable_seqscan = off')
+    expect(queries[1].sql).toMatch(/^delete from "analytics"."event_actions"/)
+  })
+
+  it('does not write read, assign and unassign actions', async () => {
+    const [{ eventDocument }] = informantNotificationTestData
+    const createAction = eventDocument.actions.find(
+      ({ type }) => type === ActionType.CREATE
+    )
+    if (!createAction) {
+      throw new Error('The test record has no create action.')
+    }
+    const skippedActions = [
+      ActionType.READ,
+      ActionType.ASSIGN,
+      ActionType.UNASSIGN
+    ].map(
+      (type) =>
+        ({
+          ...createAction,
+          id: `id-of-${type}`,
+          type,
+          assignedTo: 'user-id'
+        }) as unknown as ActionDocument
+    )
+
+    const queries = await getImportQueries({
+      ...eventDocument,
+      actions: [createAction, ...skippedActions]
+    })
+
+    const insert = queries.find(({ sql }) => sql.startsWith('insert'))
+    expect(insert?.parameters).toContain(createAction.id)
+    for (const { id } of skippedActions) {
+      expect(insert?.parameters).not.toContain(id)
+    }
   })
 })

@@ -148,6 +148,17 @@ function convertDotKeysToUnderscore(
   return newObj
 }
 
+/**
+ * No dashboard uses these actions, and a record can have many of them. Without
+ * them, the table is smaller and a reindex is faster. To get them in your
+ * dashboards, remove them from this list and run a reindex.
+ */
+const ACTION_TYPES_NOT_IN_ANALYTICS: ActionType[] = [
+  ActionType.READ,
+  ActionType.ASSIGN,
+  ActionType.UNASSIGN
+]
+
 type ActionDocWithId = Record<string, unknown>
 async function upsertAnalyticsEventActions(
   events: EventDocument[],
@@ -188,6 +199,10 @@ async function upsertAnalyticsEventActions(
         action.status === ActionStatus.Requested ||
         action.status === ActionStatus.Rejected
       ) {
+        continue
+      }
+
+      if (ACTION_TYPES_NOT_IN_ANALYTICS.includes(action.type)) {
         continue
       }
 

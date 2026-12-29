@@ -54,7 +54,7 @@ OpenCRVS collects analytics data from multiple sources:
 - **Death registrations**: Cause of death, demographics, locations
 - **Custom events**: Additional event types (e.g., tennis club memberships in the example)
 - **Registration status**: Draft, registered, certified states
-- **Action history**: Workflow actions and state transitions
+- **Action history**: Workflow actions and state transitions. The `READ`, `ASSIGN` and `UNASSIGN` actions are not included. See `ACTION_TYPES_NOT_IN_ANALYTICS` in `src/analytics/analytics.ts`
 
 Country config receives full event documents and can decide which fields should be written into the analytics database and which are PII.
 

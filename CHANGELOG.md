@@ -195,6 +195,14 @@ The reindex now runs in its own process with the same environment and secrets as
 - **Country config:** country config also writes the locations to the analytics database after an action, at most once each hour. The sync runs in the background, so the action does not wait for it. Before, only `POST /reindex` wrote them, so a new environment had an empty Location filter on the dashboards. If your country config is a copy of the template, copy `startLocationSync()`, `syncLocations()` and their state from `src/index.ts`, and call `startLocationSync()` from the action confirmation hook.
 - **Kubernetes:** the `elasticsearch-reindex` Helm hook and the `on-db-restore-cronjob` run `pnpm reindex:prod` in the `ocrvs-events` image. They do not use the `ocrvs-utilities` image or `assets/elasticsearch/reindex.sh` any more. The hook runs when `elasticsearch.reindex_enabled` is `true`. If the reindex fails, the hook fails.
 - **Local development:** `pnpm reindex` runs the reindex in-process.
+
+#### The analytics table has fewer rows and fewer indexes
+
+A reindex replaces each row of `analytics.event_actions`, so a smaller table makes the reindex faster [#14760](https://github.com/opencrvs/opencrvs-core/issues/14760). If your country config is a copy of the template, make the same changes in your copy:
+
+- **Rows:** country config does not write the `READ`, `ASSIGN` and `UNASSIGN` actions to analytics any more. Core still stores them in `app.event_actions`. The dashboards of the template do not use them. The next reindex removes the old rows of each record that it indexes. It does not index drafts, so the old rows of a draft stay until the next action on it. If your own dashboards use these actions, remove them from `ACTION_TYPES_NOT_IN_ANALYTICS` in `src/analytics/analytics.ts`.
+- **Indexes:** `assets/postgres/setup-analytics.sh` removes the constraint `event_actions_id_event_id_key` and the index `analytics_idx_event_actions_event_id`. The primary key and `idx_event_actions_event_id` do the same work.
+- **Locations:** `POST /reindex` starts the sync of locations in the background with `startLocationSync()`. Before, each batch waited for the sync, and a failed sync made the batch fail with a `500` status.
 - Only one reindex can run at a time. A second reindex exits with an error and does not change the indices.
 - If a record cannot be indexed, the reindex fails with a non-zero exit code. Before, it skipped the record.
 - If country config does not accept a batch of records after 5 tries, the reindex fails.
@@ -525,7 +533,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - Upgrade Node.js to 22.23.4, a Node.js security release. This applies to every core image and to CI.
 - Sync locations and administrative areas incrementally. When the client has the lists cached, it asks the server only for the rows written since its last sync, instead of downloading the full lists again. The lists refresh every minute instead of once a day. The `Location` and `AdministrativeArea` responses of `GET /locations` and `GET /administrative-areas` now include `updatedAt`. [#14098](https://github.com/opencrvs/opencrvs-core/issues/14098)
 - Add e2e tests setup: `environment:init` asks whether to enable e2e tests for the environment, and `opencrvs upgrade` adds the sample Playwright tests of the country config template to country configs that have no `e2e/` directory [#13345](https://github.com/opencrvs/opencrvs-core/issues/13345)
-- The Elasticsearch reindex is faster. On the performance test environment, a reindex of 929,689 birth and death records took 12 minutes 49 seconds, which is about 14 minutes for 1 million records. [#14760](https://github.com/opencrvs/opencrvs-core/issues/14760)
+- The Elasticsearch reindex is faster. On the performance test environment, a reindex of 929,689 birth and death records into an empty analytics database took 12 minutes 49 seconds, which is about 14 minutes for 1 million records. It takes longer when the analytics database already has the records. [#14760](https://github.com/opencrvs/opencrvs-core/issues/14760)
 
 ### Bug fixes
 
