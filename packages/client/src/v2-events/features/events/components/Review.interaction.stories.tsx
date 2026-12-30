@@ -351,12 +351,18 @@ export const AcceptModalHiddenDeclarationValueDoesNotShowField: Story = {
   }
 }
 
+const reviewCommentTextAreaField: FieldConfig = {
+  id: 'review.comment',
+  type: FieldType.TEXTAREA,
+  label: generateTranslationConfig('Comment')
+}
+
 let previousValueReads = 0
 
 export const TypingAnAnnotationDoesNotRenderTheDeclarationAgain: Story = {
   args: {
     form: { 'applicant.name': { firstname: 'John', surname: 'Smith' } },
-    reviewFields: [{ ...reviewCommentField, type: FieldType.TEXTAREA }]
+    reviewFields: [reviewCommentTextAreaField]
   },
   render: function Component(args) {
     const [annotation, setAnnotation] = React.useState({})
@@ -384,7 +390,7 @@ export const TypingAnAnnotationDoesNotRenderTheDeclarationAgain: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const comment = await canvas.findByLabelText('Comment')
+    const comment = await canvas.findByRole('textbox')
     const readsAfterFirstRender = previousValueReads
     await expect(readsAfterFirstRender).toBeGreaterThan(0)
 
