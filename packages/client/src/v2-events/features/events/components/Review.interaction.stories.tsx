@@ -356,7 +356,7 @@ let previousValueReads = 0
 export const TypingAnAnnotationDoesNotRenderTheDeclarationAgain: Story = {
   args: {
     form: { 'applicant.name': { firstname: 'John', surname: 'Smith' } },
-    reviewFields: [reviewCommentField]
+    reviewFields: [{ ...reviewCommentField, type: FieldType.TEXTAREA }]
   },
   render: function Component(args) {
     const [annotation, setAnnotation] = React.useState({})
@@ -384,7 +384,7 @@ export const TypingAnAnnotationDoesNotRenderTheDeclarationAgain: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const comment = await canvas.findByTestId('text__review____comment')
+    const comment = await canvas.findByLabelText('Comment')
     const readsAfterFirstRender = previousValueReads
     await expect(readsAfterFirstRender).toBeGreaterThan(0)
 
