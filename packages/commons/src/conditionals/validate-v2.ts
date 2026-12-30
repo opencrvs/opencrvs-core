@@ -105,6 +105,25 @@ function getCachedEventIndex(
   return eventIndex
 }
 
+const eventWithCompleteAcceptedActionsCache = new WeakMap<
+  EventDocument,
+  EventDocument
+>()
+
+function getCachedEventWithCompleteAcceptedActions(
+  eventDocument: EventDocument
+): EventDocument {
+  const cached = eventWithCompleteAcceptedActionsCache.get(eventDocument)
+  if (cached) {
+    return cached
+  }
+
+  const event = getEventWithCompleteAcceptedActions(eventDocument)
+  eventWithCompleteAcceptedActionsCache.set(eventDocument, event)
+
+  return event
+}
+
 /**
  * The flags, the status and the stored declaration of the event.
  * All cases read them through this function, so they always come from the same source.
@@ -178,7 +197,7 @@ export function buildActionFormConditionalParameters(
   return {
     ...buildEventIndexConditionalParameters(form, context),
     // TODO: this should not affect all $events. https://github.com/opencrvs/opencrvs-core/issues/14485
-    $event: getEventWithCompleteAcceptedActions(context.eventDocument),
+    $event: getCachedEventWithCompleteAcceptedActions(context.eventDocument),
     $user: context.user,
     $leafAdminStructureLocationIds: context.leafAdminStructureLocationIds
   }
@@ -257,7 +276,7 @@ export function buildActionConditionalParameters(
     ...buildEventIndexConditionalParameters(form, context),
     // TODO: this should not affect all $events. https://github.com/opencrvs/opencrvs-core/issues/14485
     $event: context.eventDocument
-      ? getEventWithCompleteAcceptedActions(context.eventDocument)
+      ? getCachedEventWithCompleteAcceptedActions(context.eventDocument)
       : undefined,
     $user: context.user
   }
@@ -281,7 +300,7 @@ export function buildCertificateTemplateConditionalParameters(
   return {
     ...buildEventIndexConditionalParameters(form, context),
     // TODO: this should not affect all $events. https://github.com/opencrvs/opencrvs-core/issues/14485
-    $event: getEventWithCompleteAcceptedActions(context.eventDocument)
+    $event: getCachedEventWithCompleteAcceptedActions(context.eventDocument)
   }
 }
 
