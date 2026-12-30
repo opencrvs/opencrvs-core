@@ -9,10 +9,18 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
+import {
+  DummyDriver,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler
+} from 'kysely'
 import { describe, it, expect } from 'vitest'
 import { importEvents, sortAdministrativeAreasByParentFirst } from './analytics'
 import { informantNotificationTestData } from '../api/notification/testData'
 import {
+  ActionDocument,
   ActionStatus,
   ActionType,
   AdministrativeArea,
@@ -111,6 +119,67 @@ describe('importEvents', () => {
     ).resolves.toBeUndefined()
   })
 
+  /** Runs `importEvents` with no database, and returns the queries that it makes. */
+  async function getImportQueries(event: EventDocument) {
+    const queries: Array<{ sql: string; parameters: readonly unknown[] }> = []
+    const transaction = new Kysely<any>({
+      dialect: {
+        createAdapter: () => new PostgresAdapter(),
+        createDriver: () => new DummyDriver(),
+        createIntrospector: (db) => new PostgresIntrospector(db),
+        createQueryCompiler: () => new PostgresQueryCompiler()
+      },
+      log: ({ query }) => queries.push(query)
+    })
+
+    await importEvents([event], transaction)
+
+    return queries
+  }
+
+  it('turns off sequential scans before it deletes the old actions, so the delete uses the index', async () => {
+    const [{ eventDocument }] = informantNotificationTestData
+
+    const queries = await getImportQueries(eventDocument)
+
+    expect(queries[0].sql).toBe('SET LOCAL enable_seqscan = off')
+    expect(queries[1].sql).toMatch(/^delete from "analytics"."event_actions"/)
+  })
+
+  it('does not write read, assign and unassign actions', async () => {
+    const [{ eventDocument }] = informantNotificationTestData
+    const createAction = eventDocument.actions.find(
+      ({ type }) => type === ActionType.CREATE
+    )
+    if (!createAction) {
+      throw new Error('The test record has no create action.')
+    }
+    const skippedActions = [
+      ActionType.READ,
+      ActionType.ASSIGN,
+      ActionType.UNASSIGN
+    ].map(
+      (type) =>
+        ({
+          ...createAction,
+          id: `id-of-${type}`,
+          type,
+          assignedTo: 'user-id'
+        }) as unknown as ActionDocument
+    )
+
+    const queries = await getImportQueries({
+      ...eventDocument,
+      actions: [createAction, ...skippedActions]
+    })
+
+    const insert = queries.find(({ sql }) => sql.startsWith('insert'))
+    expect(insert?.parameters).toContain(createAction.id)
+    for (const { id } of skippedActions) {
+      expect(insert?.parameters).not.toContain(id)
+    }
+  })
+
   it('writes the office of the registrar when a system user accepts the registration', async () => {
     const { eventDocument } = informantNotificationTestData.find(
       ({ actionType }) => actionType === ActionType.REGISTER
@@ -148,7 +217,13 @@ describe('importEvents', () => {
 
     await importEvents([event], {
       deleteFrom: () => query,
-      insertInto: () => query
+      insertInto: () => query,
+      // Runs the raw SQL query that comes before the delete.
+      getExecutor: () => ({
+        transformQuery: (node: unknown) => node,
+        compileQuery: () => ({}),
+        executeQuery: async () => ({ rows: [] })
+      })
     } as never)
 
     expect(

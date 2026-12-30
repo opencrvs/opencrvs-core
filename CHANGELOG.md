@@ -205,6 +205,14 @@ These items are removed:
 - The `record.reindex` scope. If a role holds it, the events service does not start. `opencrvs upgrade` removes it for you: the `remove-reindex-scope` codemod removes `record.reindex` from the roles in `src/api/roles/roles.ts`.
 - If you changed `assets/elasticsearch/reindex.sh` or `.github/workflows/reindex.yml`, move your changes to the new job.
 
+#### The analytics table has fewer rows and fewer indexes
+
+A reindex replaces each row of `analytics.event_actions`, so a smaller table makes the reindex faster [#14760](https://github.com/opencrvs/opencrvs-core/issues/14760). If your country config is a copy of the template, make the same changes in your copy:
+
+- **Rows:** country config does not write the `READ`, `ASSIGN` and `UNASSIGN` actions to analytics any more. Core still stores them in `app.event_actions`. The dashboards of the template do not use them. The next reindex removes the old rows of each record that it indexes. It does not index drafts, so the old rows of a draft stay until the next action on it. If your own dashboards use these actions, remove them from `ACTION_TYPES_NOT_IN_ANALYTICS` in `src/analytics/analytics.ts`.
+- **Indexes:** `assets/postgres/setup-analytics.sh` removes the constraint `event_actions_id_event_id_key` and the index `analytics_idx_event_actions_event_id`. The primary key and `idx_event_actions_event_id` do the same work.
+- **Locations:** `POST /reindex` starts the sync of locations in the background with `startLocationSync()`. Before, each batch waited for the sync, and a failed sync made the batch fail with a `500` status.
+
 #### `POST /auth/token` no longer accepts parameters in the query string
 
 The query-string fallback deprecated in [#13626](https://github.com/opencrvs/opencrvs-core/pull/13626) has been removed. Sending `client_secret` in the URL leaks it into access logs and Sentry breadcrumbs (CWE-598). Parameters are now read only from the request body (form-encoded or JSON), and the gateway no longer forwards the query string. Requests that still use the URL fail with `unsupported_grant_type`.
@@ -525,6 +533,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - Upgrade Node.js to 22.23.4, a Node.js security release. This applies to every core image and to CI.
 - Sync locations and administrative areas incrementally. When the client has the lists cached, it asks the server only for the rows written since its last sync, instead of downloading the full lists again. The lists refresh every minute instead of once a day. The `Location` and `AdministrativeArea` responses of `GET /locations` and `GET /administrative-areas` now include `updatedAt`. [#14098](https://github.com/opencrvs/opencrvs-core/issues/14098)
 - Add e2e tests setup: `environment:init` asks whether to enable e2e tests for the environment, and `opencrvs upgrade` adds the sample Playwright tests of the country config template to country configs that have no `e2e/` directory [#13345](https://github.com/opencrvs/opencrvs-core/issues/13345)
+- The Elasticsearch reindex is faster. On the performance test environment, a reindex of 1 million records took 13 minutes. [#14760](https://github.com/opencrvs/opencrvs-core/issues/14760)
 
 ### Bug fixes
 
