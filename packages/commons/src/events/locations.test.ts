@@ -9,7 +9,6 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-/* eslint-disable max-lines */
 import { createPrng, generateUuid, TestUserRole } from './test.utils'
 import { INITIAL_EVENT_CONFIG_VERSION_ID } from './EventConfig'
 import { SystemContext, UserContext } from '../users/User'
