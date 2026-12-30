@@ -551,10 +551,11 @@ export function deepMerge<
   K extends Record<string, unknown>
 >(currentDocument: T, actionDocument: K): T & K {
   /**
-   * Cloning is essential since mergeWith mutates the first argument.
+   * mergeWith mutates its first argument, so it gets a copy. A shallow copy is
+   * enough, because nested objects are merged into copies of their own.
    */
   return mergeWith(
-    cloneDeep(currentDocument),
+    { ...currentDocument },
     actionDocument,
     (previousValue, incomingValue) => {
       if (incomingValue === undefined) {
@@ -564,7 +565,10 @@ export function deepMerge<
         return incomingValue // Replace arrays instead of merging
       }
       if (isObject(previousValue) && isObject(incomingValue)) {
-        return undefined // Continue deep merging objects
+        return deepMerge(
+          previousValue as Record<string, unknown>,
+          incomingValue as Record<string, unknown>
+        )
       }
 
       return incomingValue // Override with latest value

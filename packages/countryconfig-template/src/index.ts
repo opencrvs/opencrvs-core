@@ -484,7 +484,8 @@ export async function createServer() {
           await importEvents(batch, trx)
         })
 
-        await syncLocations()
+        // The batch does not wait for the sync, and a failed sync does not fail the batch.
+        startLocationSync()
 
         logger.info(`Reindexed batch of ${batch.length} events into analytics.`)
 
