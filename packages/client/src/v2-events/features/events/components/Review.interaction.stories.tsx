@@ -350,3 +350,47 @@ export const AcceptModalHiddenDeclarationValueDoesNotShowField: Story = {
     await expect(canvas.queryByText('Evidence of age')).not.toBeInTheDocument()
   }
 }
+
+let previousValueReads = 0
+
+export const TypingAnAnnotationDoesNotRenderTheDeclarationAgain: Story = {
+  args: {
+    form: { 'applicant.name': { firstname: 'John', surname: 'Smith' } },
+    reviewFields: [reviewCommentField]
+  },
+  render: function Component(args) {
+    const [annotation, setAnnotation] = React.useState({})
+    // The declaration part reads the previous values only when it renders.
+    const [previousFormValues] = React.useState(
+      () =>
+        new Proxy(
+          {},
+          {
+            get: (target, key) => {
+              previousValueReads++
+              return Reflect.get(target, key)
+            }
+          }
+        )
+    )
+    return (
+      <Review.Body
+        {...args}
+        annotation={annotation}
+        previousFormValues={previousFormValues}
+        onAnnotationChange={setAnnotation}
+      />
+    )
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const comment = await canvas.findByTestId('text__review____comment')
+    const readsAfterFirstRender = previousValueReads
+    await expect(readsAfterFirstRender).toBeGreaterThan(0)
+
+    await userEvent.type(comment, 'A comment')
+
+    await expect(comment).toHaveValue('A comment')
+    await expect(previousValueReads).toBe(readsAfterFirstRender)
+  }
+}
