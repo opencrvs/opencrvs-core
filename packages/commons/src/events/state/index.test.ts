@@ -31,8 +31,6 @@ import { TENNIS_CLUB_MEMBERSHIP } from '../Constants'
 import { TokenUserType } from '../../users/authentication'
 import { EventDocument } from '../EventDocument'
 
-/* eslint-disable max-lines */
-
 describe('getCurrentEventState()', () => {
   test('Sets legalStatuses when event has been declared and registered', () => {
     const event = generateEventDocument({

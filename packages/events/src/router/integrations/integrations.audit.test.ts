@@ -8,7 +8,6 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-/* eslint-disable max-lines */
 import { UUID, encodeScope, getUUID, TokenUserType } from '@opencrvs/commons'
 import { writeAuditLog } from '@events/storage/postgres/events/auditLog'
 import {
