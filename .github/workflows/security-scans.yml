@@ -20,7 +20,7 @@ on:
     - cron: '0 0 * * *'
 jobs:
   security-scan-scheduled:
-    if: github.event_name == 'schedule'
+    if: github.repository == 'opencrvs/opencrvs-core' && github.event_name == 'schedule'
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout code
@@ -38,7 +38,7 @@ jobs:
           exit-code: 0
 
   security-scan-development:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.repository == 'opencrvs/opencrvs-core' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout code

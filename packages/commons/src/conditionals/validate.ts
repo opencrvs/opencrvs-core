@@ -695,6 +695,12 @@ export const errorMessages = {
     defaultMessage: 'Correction not allowed for field',
     description: 'Error message when correction is not allowed for field',
     id: 'error.correctionNotAllowed'
+  },
+  correctionWithoutChanges: {
+    defaultMessage: 'Correction request must change at least one field',
+    description:
+      'Error message when a correction request does not change any field',
+    id: 'error.correctionWithoutChanges'
   }
 }
 

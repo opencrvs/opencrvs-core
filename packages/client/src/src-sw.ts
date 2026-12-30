@@ -95,8 +95,14 @@ const documentsOnly: WorkboxPlugin = {
   }
 }
 
-// This caches the document urls served by the object store
-registerRoute(S3_URL_REGEX, new CacheFirst({ plugins: [documentsOnly] }))
+// This caches the document urls served by the object store. A presigned URL is left out:
+// cache.ts stores the file under its own path, and a copy made here can neither be
+// cancelled nor removed with the record.
+registerRoute(
+  ({ url }) =>
+    S3_URL_REGEX.test(url.href) && !url.searchParams.has('X-Amz-Signature'),
+  new CacheFirst({ plugins: [documentsOnly] })
+)
 
 /*
  *   Alternate for navigateFallback & navigateFallbackBlacklist

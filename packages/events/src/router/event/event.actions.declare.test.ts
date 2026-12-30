@@ -64,7 +64,6 @@ function getRequestedRegisterAction(response: EventDocument) {
   return savedAction
 }
 
-/* eslint-disable max-lines */
 describe('Declare action', () => {
   let user: CreatedUser
   let generator: ReturnType<typeof payloadGenerator>

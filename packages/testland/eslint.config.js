@@ -35,7 +35,6 @@ module.exports = defineConfig([
         ...globals.commonjs,
         ...globals.node,
         ...globals.jest,
-        fhir: 'readonly',
         NodeJS: 'readonly',
         // Define Vitest globals explicitly
         it: 'readonly',

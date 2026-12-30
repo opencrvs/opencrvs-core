@@ -15,6 +15,7 @@ import {
   TRPCError
 } from '@trpc/server/unstable-core-do-not-import'
 import { OpenApiMeta } from 'trpc-to-openapi'
+import { isEqual } from 'lodash'
 import {
   ActionInputWithType,
   ActionType,
@@ -29,6 +30,7 @@ import {
   FieldConfig,
   annotationActions,
   deepDropNulls,
+  isDeeplyEmpty,
   deepMerge,
   errorMessages,
   findRecordActionPages,
@@ -556,6 +558,54 @@ function validateCorrectableFields({
   return errors
 }
 
+/**
+ * Whether any field in `declarationUpdate` differs from `currentDeclaration`.
+ *
+ * Uses the same notion of "no change" as the client: `undefined`, `null` and
+ * `''` (also nested inside NAME/ADDRESS values) are all treated as empty, so
+ * sending an empty value for a field that is empty in the record is not a change.
+ */
+export function hasDeclarationChanges(
+  declarationUpdate: ActionUpdate,
+  currentDeclaration: EventState
+) {
+  return Object.entries(declarationUpdate).some(([key, value]) => {
+    const current = currentDeclaration[key]
+    const bothEmpty = isDeeplyEmpty(value) && isDeeplyEmpty(current)
+
+    return (
+      !bothEmpty &&
+      !isEqual(deepDropNulls(value ?? undefined), deepDropNulls(current))
+    )
+  })
+}
+
+/** Returns an error when no field in `declarationUpdate` changes the current declaration. */
+function validateCorrectionHasChanges({
+  declarationUpdate,
+  context,
+  eventConfig
+}: {
+  declarationUpdate: ActionUpdate
+  context: ActionFormConditionalContext
+  eventConfig: EventConfig
+}) {
+  const { declaration } = getCurrentEventState(
+    context.eventDocument,
+    eventConfig
+  )
+
+  return hasDeclarationChanges(declarationUpdate, declaration)
+    ? []
+    : [
+        {
+          message: errorMessages.correctionWithoutChanges.defaultMessage,
+          id: 'declaration',
+          value: declarationUpdate
+        }
+      ]
+}
+
 /** Throws when an action that is not in `DeclarationUpdateActions` sends a declaration. */
 function throwWhenUnexpectedDeclaration(input: ActionInputWithType) {
   if (DeclarationUpdateActions.validate(input.type)) {
@@ -602,6 +652,13 @@ function validateAction({
       validateCorrectableFields({
         eventConfig,
         declarationUpdate: input.declaration
+      })
+    )
+    throwWhenNotEmpty(
+      validateCorrectionHasChanges({
+        declarationUpdate: input.declaration,
+        context,
+        eventConfig
       })
     )
   }

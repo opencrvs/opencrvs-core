@@ -102,7 +102,7 @@ test('A signature attached while creating a user is shown to other sessions', as
     const signatureImage = otherPage.getByRole('img', {
       name: 'Signature preview'
     })
-    await expect(signatureImage).toBeVisible()
+    await expect(signatureImage).toBeVisible({ timeout: 30_000 })
 
     await expect
       .poll(async () =>

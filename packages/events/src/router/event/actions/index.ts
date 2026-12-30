@@ -150,6 +150,8 @@ const ACTION_PROCEDURE_CONFIG = {
     meta: {
       openapi: {
         summary: 'Request correction for an event',
+        description:
+          'Requests a correction to the declaration of a registered event. The request is rejected with BAD_REQUEST when `declaration` changes no field of the current declaration. Empty values (`undefined`, `null`, `""`) are treated as equal.',
         method: 'POST',
         path: '/events/{eventId}/correction/request',
         tags: ['Events'],

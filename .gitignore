@@ -26,10 +26,6 @@ CLAUDE.md
 .wireit
 .nx
 
-# gitignore graphql schema due to it often being accidentally edited
-packages/gateway/src/graphql/schema.d.ts
-packages/gateway/src/graphql/schema.graphql
-
 # But, keep the .gitignore so the folder is created
 .idea
 .idea/*

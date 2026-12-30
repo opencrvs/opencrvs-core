@@ -163,6 +163,29 @@ export function deepDropNulls<T>(obj: T): NonNullableDeep<T> {
   return obj as NonNullableDeep<T>
 }
 
+/**
+ * Structurally empty: `undefined`/`null`/`''`, or an array/object whose every
+ * leaf is empty. Complex fields (NAME, ADDRESS) clear to nested objects of empty
+ * strings (e.g. `{ firstname: '', surname: '' }`), which a shallow truthiness
+ * check would wrongly treat as filled. `0` and `false` are real values and are
+ * not considered empty.
+ */
+export function isDeeplyEmpty(value: unknown): boolean {
+  if (value === undefined || value === null || value === '') {
+    return true
+  }
+
+  if (Array.isArray(value)) {
+    return value.every(isDeeplyEmpty)
+  }
+
+  if (typeof value === 'object') {
+    return Object.values(value).every(isDeeplyEmpty)
+  }
+
+  return false
+}
+
 export function isUndeclaredDraft(status: EventStatus): boolean {
   return status === EventStatus.enum.CREATED
 }

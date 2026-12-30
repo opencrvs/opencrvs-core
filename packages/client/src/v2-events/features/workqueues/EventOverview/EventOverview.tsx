@@ -33,7 +33,8 @@ import { DuplicateWarning } from '../../events/actions/dedup/DuplicateWarning'
 import { DuplicateReviewUnavailable } from '../../events/actions/dedup/DuplicateReviewUnavailable'
 import {
   DuplicatesAvailability,
-  useDuplicatesAvailable
+  useDuplicatesAvailable,
+  usePotentialDuplicates
 } from '../../events/actions/dedup/useDuplicatesAvailable'
 import { useUserAllowedActions } from '../Actions/useUserAllowedActions'
 import { EventSummary } from './components/EventSummary'
@@ -187,6 +188,7 @@ function EventOverviewContainer() {
     eventIndex,
     hasDuplicateReviewScope
   )
+  const potentialDuplicates = usePotentialDuplicates(eventIndex)
 
   /*
    * Mid-check neither banner would be honest, so show none. Without an answer
@@ -194,7 +196,7 @@ function EventOverviewContainer() {
    */
   const duplicateWarning = (
     <DuplicateWarning
-      duplicateTrackingIds={eventIndex.potentialDuplicates.map(
+      duplicateTrackingIds={potentialDuplicates.map(
         ({ trackingId }) => trackingId
       )}
     />
@@ -209,7 +211,7 @@ function EventOverviewContainer() {
 
   return (
     <>
-      {eventIndex.potentialDuplicates.length > 0 && duplicateBanner}
+      {potentialDuplicates.length > 0 && duplicateBanner}
       {shouldShowFullOverview ? (
         <EventOverviewFull event={fullEvent} />
       ) : (

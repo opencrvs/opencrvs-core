@@ -34,7 +34,6 @@ import { UUID } from '../uuid'
 import { EventStatus, InherentFlags } from '../client'
 import { getEventWithCompleteAcceptedActions } from '../events/utils'
 
-/* eslint-disable max-lines */
 const DEFAULT_FORM = {
   'applicant.name': 'John Doe',
   'applicant.dob': '1990-01-02',

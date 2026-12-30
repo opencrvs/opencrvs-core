@@ -65,5 +65,6 @@ module.exports = defineConfig([
         }
       ]
     }
-  }
+  },
+  eventsConfig.testFileOverrides
 ])

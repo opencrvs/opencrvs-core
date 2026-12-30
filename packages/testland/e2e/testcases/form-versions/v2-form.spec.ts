@@ -76,6 +76,14 @@ test.describe("Birth form version 'v2'", () => {
       await expect(page.locator('#mother____dob_error')).toHaveText(
         "Birth date must be 18 years before child's birth date"
       )
+
+      // 1 day short of 18 years before the child's date of birth
+      await page.locator('#mother____dob-dd').fill('11')
+      await page.locator('#mother____dob-yyyy').fill('2008')
+      await page.locator('#mother____dob-yyyy').blur()
+      await expect(page.locator('#mother____dob_error')).toHaveText(
+        "Birth date must be 18 years before child's birth date"
+      )
     })
 
     await test.step('Father page has no marital status and validates the date of birth', async () => {

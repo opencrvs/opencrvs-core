@@ -165,15 +165,16 @@ export const informant = defineFormPage({
       parent: field('informant.relation')
     },
     // fields:
-    // informant.verified, informant.query-params, informant.verify-nid-http-fetch,
-    // informant.fetch-loader, informant.id-reader
+    // informant.query-params, informant.verify-nid-http-fetch,
+    // informant.fetch-loader, informant.id-reader, informant.verified
     ...getMOSIPIntegrationFields('informant', {
       existingConditionals: [
         {
           type: ConditionalType.SHOW,
           conditional: informantOtherThanSpouse
         }
-      ]
+      ],
+      parent: field('informant.relation')
     }),
     connectToMOSIPIdReader(
       {

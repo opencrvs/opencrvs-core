@@ -450,6 +450,14 @@ A request no longer sends object keys that have the value `undefined`. Before, `
 
 [#14228](https://github.com/opencrvs/opencrvs-core/issues/14228)
 
+#### A correction request must change at least one field
+
+`POST /events/{eventId}/correction/request` (and `event.actions.correction.request` in the tRPC API) now rejects a request with `400 BAD_REQUEST` and the message "Correction request must change at least one field" when its `declaration` changes no field of the current declaration. This includes an empty `declaration: {}`, and fields sent with the value they already have. Empty values (`undefined`, `null` and `""`, also inside name and address values) count as equal, so sending an empty value for a field that is empty in the record is not a change. Integrations that request a correction with an empty or unchanged `declaration` must send at least one changed field.
+
+In the client, the submit button on the correction summary page is disabled until the correction changes a field.
+
+[#14802](https://github.com/opencrvs/opencrvs-core/issues/14802)
+
 ### New features
 
 #### Create records under a past configuration version (experimental)
@@ -534,8 +542,11 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - `npx @opencrvs/toolkit upgrade` now also sets `version` in your `package.json` to the toolkit version it runs from, so it matches `@opencrvs/toolkit` [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - `opencrvs environment` messages and the files it generates now say `pnpm environment:init` and `pnpm environment:users` instead of `yarn`, which fails in the infrastructure repository because it is set up for pnpm [#14382](https://github.com/opencrvs/opencrvs-core/issues/14382)
 - The edit flow now prefills only review fields from earlier actions, not the values of their dialog fields. Before, when a user used "Declare with edits" on a notified record and left "Additional comments" empty, the declare action stored the comment of the notify action, and the record audit showed it on both actions. [#13675](https://github.com/opencrvs/opencrvs-core/issues/13675)
+- The identity status of the informant now resets when the user changes the informant type, and a correction lists the change. If your country config copied `getMOSIPIntegrationFields` from Farajaland, add `field('informant.relation')` to the `parent` of the `<page>.verified`, `<page>.verify-nid-http-fetch` and `<page>.id-reader` fields in the informant page. Move `<page>.verified` after the other two so a failed E-Signet status does not come back. Revoke on a `VERIFICATION_STATUS` field now clears only the `parent` fields that are also in its `value`, so it keeps the informant type. [#14740](https://github.com/opencrvs/opencrvs-core/issues/14740)
 - The certificate of a record that a system user accepted, for example a birth registration that MOSIP confirmed, now shows the signature of the registrar. Before, `($action 'REGISTER')` gave the system user, which has no signature. Now an Accepted action takes the user, location and signature from its Requested action. [#14729](https://github.com/opencrvs/opencrvs-core/issues/14729)
+- The v2 birth and death certificates and certified copies of the example country configs (`packages/countryconfig-template` and `packages/testland`) now register the font Noto Sans, which their templates use. Before, the configs of the birth certified copy, the death certificate and the death certified copy registered only Libre Baskerville. The client printed the text in that wider font, so the title, the caution text and the place of registration were cut off. The French text on these certificates is also correct now. If your country config copied these certificate configs, add `Noto Sans` to `fonts` and put it first. [#14801](https://github.com/opencrvs/opencrvs-core/issues/14801)
 - The restore of `dump` backups of PostgreSQL now restores the roles of a database, and `postgres-on-deploy` lets the restored roles log in. [#14757](https://github.com/opencrvs/opencrvs-core/pull/14757)
+- **The E-Signet button is disabled until a new record is saved.** Before, a user on a slow connection could open E-Signet too early, and the authentication failed. [#14836](https://github.com/opencrvs/opencrvs-core/pull/14836)
 
 ### Security
 

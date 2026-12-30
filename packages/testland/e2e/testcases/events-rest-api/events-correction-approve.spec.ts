@@ -9,6 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import { expect, test } from '@playwright/test'
+import { faker } from '@faker-js/faker'
 import { v4 as uuidv4 } from 'uuid'
 import {
   createIntegrationContext,
@@ -37,7 +38,12 @@ test.describe('POST /api/events/events/{eventId}/correction/approve', () => {
         eventId,
         transactionId: uuidv4(),
         type: 'REQUEST_CORRECTION',
-        declaration: {},
+        declaration: {
+          'child.name': {
+            firstname: faker.person.firstName(),
+            surname: faker.person.lastName()
+          }
+        },
         annotation: {},
         createdAtLocation: healthFacilityId
       }

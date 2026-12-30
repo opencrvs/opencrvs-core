@@ -18,7 +18,6 @@ import {
 } from './migrations/persistent/check-upgrade-path'
 import {
   runEnvironmentInit,
-  runEnvironmentSwarmToK8s,
   runEnvironmentUpdateWorkflows,
   runEnvironmentUpgrade,
   runEnvironmentUsers
@@ -118,7 +117,6 @@ Subcommands:
   upgrade           Upgrade existing environment configuration
   update-workflows  Update workflow environment options
   users             Manage environment users
-  swarm-to-k8s      Migrate Docker Swarm configuration to Kubernetes
     `.trim()
     )
     process.exit(0)
@@ -136,11 +134,6 @@ Subcommands:
       )
     case 'users':
       return runEnvironmentCommand('user management', runEnvironmentUsers)
-    case 'swarm-to-k8s':
-      return runEnvironmentCommand(
-        'Swarm to Kubernetes migration',
-        runEnvironmentSwarmToK8s
-      )
     default:
       console.error(`Unknown subcommand: environment ${subcommand}`)
       process.exit(1)
