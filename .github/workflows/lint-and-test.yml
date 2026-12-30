@@ -480,7 +480,7 @@ jobs:
 
       - name: Find the Slack mention of the merge author
         id: author
-        if: always() && steps.detect.outputs.affects == 'true' && (failure() || steps.chromatic.outputs.changes != '0')
+        if: steps.chromatic.outcome == 'success' && steps.chromatic.outputs.changes != '0'
         env:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           GH_TOKEN: ${{ github.token }}
@@ -495,92 +495,19 @@ jobs:
 
       - name: Write the Slack message
         id: message
-        if: ${{ !cancelled() }}
+        if: steps.chromatic.outcome == 'success' && steps.chromatic.outputs.changes != '0'
         env:
-          AFFECTS: ${{ steps.detect.outputs.affects }}
-          JOB_STATUS: ${{ job.status }}
           CHANGES: ${{ steps.chromatic.outputs.changes }}
           BUILD_URL: ${{ steps.chromatic.outputs.url }}
           MENTION: ${{ steps.author.outputs.mention }}
           COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          COMMIT="<$COMMIT_URL|${GITHUB_SHA::10}>"
-          if [ "$AFFECTS" = "false" ]; then
-            TEXT="🎨 Chromatic was not run after commit $COMMIT, since no affecting changes were found"
-          elif [ "$JOB_STATUS" != "success" ] || [ -z "$CHANGES" ]; then
-            TEXT="🎨 Chromatic failed on develop after commit $COMMIT${MENTION:+ by $MENTION}
-          ❌ Please check the logs <${BUILD_URL:-$RUN_URL}|here>."
-          elif [ "$CHANGES" = "0" ]; then
-            TEXT="🎨 Chromatic found zero visual changes on develop after commit $COMMIT
-          ✅ Check the build <$BUILD_URL|here>."
-          else
-            TEXT="🎨 Chromatic found $CHANGES visual change(s) on develop after commit $COMMIT${MENTION:+ by $MENTION}
+          TEXT="🎨 Chromatic found $CHANGES visual change(s) on develop after commit <$COMMIT_URL|${GITHUB_SHA::10}>${MENTION:+ by $MENTION}
           👀 Please review the changes <$BUILD_URL|here>."
-          fi
           { echo "text<<EOF"; echo "$TEXT"; echo "EOF"; } >> "$GITHUB_OUTPUT"
 
       - name: Notify Slack
-        if: ${{ !cancelled() && steps.message.outcome == 'success' }}
-        uses: slackapi/slack-github-action@v1.26.0
-        with:
-          channel-id: ${{ env.SLACK_CHANNEL }}
-          payload: |
-            {
-              "text": ${{ toJSON(steps.message.outputs.text) }},
-              "unfurl_links": false,
-              "unfurl_media": false
-            }
-        env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-
-  # The chromatic job is skipped when prepare-client-tests is skipped (the merge does not touch the client)
-  # or fails, so it cannot post a message itself
-  chromatic-skipped:
-    name: Notify Slack when the chromatic job cannot run
-    needs: [setup, prepare-client-tests]
-    if: ${{ !cancelled() && github.repository == 'opencrvs/opencrvs-core' && github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.setup.result == 'success' && (needs.prepare-client-tests.result == 'skipped' || needs.prepare-client-tests.result == 'failure') }}
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout code
-        if: needs.prepare-client-tests.result == 'failure'
-        uses: actions/checkout@v6
-
-      - name: Find the Slack mention of the merge author
-        id: author
-        if: needs.prepare-client-tests.result == 'failure'
-        env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          MENTION="$(bash .github/scripts/slack-mention.sh "$GITHUB_SHA")"
-          # Without a Slack user, show the GitHub login like the E2E messages do
-          if [[ "$MENTION" != "<@"* ]]; then
-            MENTION="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.author.login // empty' || true)"
-            MENTION="${MENTION:-$(git log -1 --format=%an "$GITHUB_SHA")}"
-          fi
-          echo "mention=$MENTION" >> "$GITHUB_OUTPUT"
-
-      - name: Write the Slack message
-        id: message
-        env:
-          PREPARE_RESULT: ${{ needs.prepare-client-tests.result }}
-          MENTION: ${{ steps.author.outputs.mention }}
-          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          COMMIT="<$COMMIT_URL|${GITHUB_SHA::10}>"
-          if [ "$PREPARE_RESULT" = "failure" ]; then
-            TEXT="🎨 Chromatic failed on develop after commit $COMMIT${MENTION:+ by $MENTION}
-          ❌ Please check the logs <$RUN_URL|here>."
-          else
-            TEXT="🎨 Chromatic was not run after commit $COMMIT, since no affecting changes were found"
-          fi
-          { echo "text<<EOF"; echo "$TEXT"; echo "EOF"; } >> "$GITHUB_OUTPUT"
-
-      - name: Notify Slack that Chromatic did not run or the client build failed
+        if: steps.chromatic.outcome == 'success' && steps.chromatic.outputs.changes != '0'
         uses: slackapi/slack-github-action@v1.26.0
         with:
           channel-id: ${{ env.SLACK_CHANNEL }}
