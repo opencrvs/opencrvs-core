@@ -21,3 +21,5 @@ Load these lazily when a task needs them:
 ## Release lines and forward merges
 
 Read `FORWARD-MERGE.md` before you choose the base branch of a bug fix, and before you work on a `release/X.Y.x` or `forward-merge/*` branch.
+
+Do not push a fix for an undisclosed vulnerability to a public branch or PR.
