@@ -113,7 +113,7 @@ export const usePrintableCertificate = ({
   const modifiedMetadata = {
     ...metadata,
     // Temporarily add `modifiedAt` to the last action's data to display
-    // the current certification date in the certificate preview on the review page.
+    // the current certification date in the certificate preview and in the PDF.
     modifiedAt: new Date().toISOString(),
     // Since 'modifiedDate' represents the last action's 'createdAt' date, and when
     // we actually print certificate, in this particular case, last action is PRINT_CERTIFICATE
@@ -147,25 +147,18 @@ export const usePrintableCertificate = ({
    * 1. Prepare 2. Trigger print action 3. Open the PDF in a new window 4. Redirect user to workqueue.
    *
    * Prepares the PDF certificate by resolving image urls to base64 and compiles them into SVG template.
+   * It uses the same event as the preview, so that both show the same print details.
    * @returns function that opens a new window with the PDF certificate
    */
-  const preparePdfCertificate = async (updatedEvent: EventDocument) => {
-    const { declaration: updatedDeclaration, ...updatedMetadata } =
-      getCurrentEventState(updatedEvent, eventConfiguration)
+  const preparePdfCertificate = async () => {
     const declarationWithResolvedImages = await replaceS3UrlWithBase64(
-      updatedDeclaration,
+      declaration,
       config
     )
 
     const compiledSvg = compileSvg({
       templateString: certificateConfig.svg,
-      $metadata: {
-        ...updatedMetadata,
-        // Temporarily add `modifiedAt` to the last action's data to display
-        // the current certification date in the certificate preview on the review page.
-        modifiedAt: new Date().toISOString(),
-        copiesPrintedForTemplate
-      },
+      $metadata: modifiedMetadata,
       $declaration: declarationWithResolvedImages,
       $actions: getAcceptedActions(event),
       locations,
