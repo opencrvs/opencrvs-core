@@ -8,7 +8,6 @@ Prefer the existing docs for key concepts instead of re-deriving:
 
 - **`ACTIONS.md`** — actions performed on an event record (core vs custom actions, event statuses, flag configurations, and action conditionals).
 - **`ADMINISTRATIVE-HIERARCHY.md`** — administrative areas (jurisdictional hierarchy) vs locations (offices/health facilities)
-- **`FORWARD-MERGE.md`** — how changes move from older release lines to newer lines and `develop`, and how to handle security fixes
 
 ## Running tasks
 
@@ -68,9 +67,6 @@ Load these lazily when a task needs them:
 
 ## Release lines and forward merges
 
-Read `FORWARD-MERGE.md` before you work on a `release/X.Y.x` or `forward-merge/*` branch. The rules:
+Read `FORWARD-MERGE.md` before you choose the base branch of a bug fix, and before you work on a `release/X.Y.x` or `forward-merge/*` branch.
 
-- Make a fix on the oldest supported release line that has the bug, not on `develop`. The forward-merge workflow carries it to the newer lines.
-- Never merge `develop` or a newer line into an older line.
-- On a `forward-merge/*` branch, keep the target line's code, behaviour and versions (`package.json`, Helm charts). Apply each change from the source line to the target line's code, and leave out a change that does not apply.
-- Do not push a security fix under embargo to a public branch or PR. Use the advisory's private fork.
+Do not push a fix for an undisclosed vulnerability to a public branch or PR.
