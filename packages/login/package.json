@@ -83,7 +83,7 @@
     "csv-stringify": "^6.4.6",
     "csv2json": "^2.0.2",
     "enzyme": "^3.4.4",
-    "glob": "^7.1.2",
+    "glob": "^14.0.0",
     "google-libphonenumber": "^3.2.32",
     "jwt-decode": "^3.0.0",
     "msw": "0.22.0",
