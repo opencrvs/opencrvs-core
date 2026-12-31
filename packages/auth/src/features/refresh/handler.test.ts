@@ -12,13 +12,11 @@ import { readFileSync } from 'fs'
 import * as jwt from 'jsonwebtoken'
 import { AuthServer } from '@auth/server'
 import { createProductionEnvironmentServer } from '@auth/tests/util'
-import {
-  DEFAULT_ROLES_DEFINITION,
-  SCOPES
-} from '@opencrvs/commons/authentication'
+import { encodeScope } from '@opencrvs/commons'
 import * as fetchAny from 'jest-fetch-mock'
-const fetch = fetchAny as fetchAny.FetchMock
 import { AuthenticateResponse } from '@auth/features/authenticate/handler'
+import { DEFAULT_ROLES_DEFINITION } from '@auth/features/authenticate/handler.test'
+const fetch = fetchAny as fetchAny.FetchMock
 
 jest.mock('@auth/features/verifyCode/service', () => {
   const actual = jest.requireActual('@auth/features/verifyCode/service')
@@ -28,11 +26,32 @@ jest.mock('@auth/features/verifyCode/service', () => {
   }
 })
 
+jest.mock('@auth/features/authenticate/service', () => {
+  const actual = jest.requireActual('@auth/features/authenticate/service')
+  return {
+    ...actual,
+    recordUserAuditEvent: jest.fn().mockResolvedValue(undefined),
+    internalClient: { user: { getById: { query: jest.fn() } } }
+  }
+})
+
+/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires */
+let getUserById: jest.Mock
+
 describe('authenticate handler receives a request', () => {
   let server: AuthServer
 
   beforeEach(async () => {
     server = await createProductionEnvironmentServer()
+    // The server resets the modules, so read the mock after it starts.
+    getUserById = require('@auth/features/authenticate/service').internalClient
+      .user.getById.query
+    getUserById.mockResolvedValue({
+      id: '1',
+      role: 'NATIONAL_SYSTEM_ADMIN',
+      status: 'active',
+      credentialsUpdatedAt: null
+    })
   })
 
   describe('refresh expiring token', () => {
@@ -98,13 +117,13 @@ describe('authenticate handler receives a request', () => {
       const [, payload] = token.split('.')
       const body = JSON.parse(Buffer.from(payload, 'base64').toString())
       expect(body.scope).toEqual([
-        SCOPES.USER_CREATE,
-        SCOPES.USER_READ,
-        SCOPES.USER_UPDATE,
-        SCOPES.ORGANISATION_READ_LOCATIONS,
-        SCOPES.PERFORMANCE_READ,
-        SCOPES.PERFORMANCE_READ_DASHBOARDS,
-        SCOPES.PERFORMANCE_EXPORT_VITAL_STATISTICS
+        encodeScope({ type: 'user.create' }),
+        encodeScope({ type: 'user.read' }),
+        encodeScope({ type: 'user.edit' }),
+        encodeScope({ type: 'organisation.read-locations' }),
+        encodeScope({ type: 'performance.read' }),
+        encodeScope({ type: 'performance.read-dashboards' }),
+        encodeScope({ type: 'performance.vital-statistics-export' })
       ])
       expect(body.sub).toBe('1')
     })
@@ -166,9 +185,12 @@ describe('authenticate handler receives a request', () => {
     const issuedAt = Math.floor(Date.now() / 1000) - 60
 
     function refreshWithPasswordChangedAt(changedAtInSeconds: number) {
-      fetch.mockResponseOnce(
-        JSON.stringify({ passwordChangedAt: changedAtInSeconds * 1000 })
-      )
+      getUserById.mockResolvedValue({
+        id: '1',
+        role: 'NATIONAL_SYSTEM_ADMIN',
+        status: 'active',
+        credentialsUpdatedAt: new Date(changedAtInSeconds * 1000).toISOString()
+      })
       const token = jwt.sign(
         { scope: [], userType: 'user', iat: issuedAt },
         readFileSync(process.env.CERT_PRIVATE_KEY_PATH!),
