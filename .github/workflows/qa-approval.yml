@@ -1,0 +1,117 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# OpenCRVS is also distributed under the terms of the Civil Registration
+# & Healthcare Disclaimer located at http://opencrvs.org/license.
+#
+# Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
+
+# Keeps every release line (release/X.Y.x) in a tested state, so a security fix
+# can be released from it at any time. A PR into a release line passes the
+# "QA approval" check only when one of these is true:
+#
+#   - a member of the opencrvs/qa team has approved it, and no QA member's
+#     latest review asks for changes
+#   - it has the "❌🧪 No QA testing required" label, for technical changes QA can't test
+#     (CI, tooling, docs, version bumps)
+#   - it is a forward-merge PR (forward-merge/* from this repository): its
+#     commits were approved on the older line
+#
+# Make "QA approval" a required status check on release/*.x to enforce it.
+#
+# GITHUB_TOKEN can't read team membership, so the check uses the secret
+# QA_TEAM_READ_TOKEN: a fine-grained token for the opencrvs organization with
+# read-only "Members" permission.
+#
+# The check reads the PR's labels and reviews when it runs, not from the event,
+# so re-running any of its runs gives the current answer. Reviews on PRs from
+# forks get no secrets: re-run the PR's latest "QA approval" run after the review.
+#
+# No code from the PR is checked out or run, so pull_request_target is safe here.
+name: QA approval
+
+on:
+  pull_request_target:
+    branches:
+      - 'release/[0-9]+.[0-9]+.x'
+    types: [opened, reopened, synchronize, edited, ready_for_review, labeled, unlabeled]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+concurrency:
+  group: qa-approval-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  qa-approval:
+    name: QA approval
+    # pull_request_review has no branch filter.
+    if: startsWith(github.event.pull_request.base.ref, 'release/') && endsWith(github.event.pull_request.base.ref, '.x')
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check QA approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_TEAM_READ_TOKEN: ${{ secrets.QA_TEAM_READ_TOKEN }}
+          REPO: ${{ github.repository }}
+          ORG: ${{ github.repository_owner }}
+          PR: ${{ github.event.pull_request.number }}
+          QA_TEAM: qa
+          BYPASS_LABEL: '❌🧪 No QA testing required'
+        run: |
+          set -euo pipefail
+
+          pass() { echo "$1"; echo "✅ $1" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          fail() { echo "::error::$1"; echo "❌ $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+
+          pr_json=$(gh api "repos/$REPO/pulls/$PR")
+          base=$(jq -r '.base.ref' <<< "$pr_json")
+          head=$(jq -r '.head.ref' <<< "$pr_json")
+          head_repo=$(jq -r '.head.repo.full_name // ""' <<< "$pr_json")
+
+          if ! [[ "$base" =~ ^release/[0-9]+\.[0-9]+\.x$ ]]; then
+            pass "Base $base is not a release line; no QA approval needed."
+          fi
+
+          if jq -e --arg l "$BYPASS_LABEL" 'any(.labels[]; .name == $l)' <<< "$pr_json" > /dev/null; then
+            pass "Label \"$BYPASS_LABEL\" is set; QA approval bypassed."
+          fi
+
+          if [[ "$head_repo" == "$REPO" && "$head" == forward-merge/* ]]; then
+            pass "Forward-merge PR; its changes were QA-approved on the older line."
+          fi
+
+          # Latest approving or blocking review per reviewer. A dismissed review
+          # no longer counts; a comment-only review doesn't change the state.
+          latest=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" --jq '.[] | {user: .user.login, state}' \
+            | jq -rs 'reduce (.[] | select(.state != "COMMENTED" and .state != "PENDING")) as $r ({}; .[$r.user] = $r.state)
+                      | to_entries[] | select(.value == "APPROVED" or .value == "CHANGES_REQUESTED") | "\(.key) \(.value)"')
+
+          if [[ -z "$latest" ]]; then
+            fail "Needs an approving review from @$ORG/$QA_TEAM, or the \"$BYPASS_LABEL\" label."
+          fi
+
+          if [[ -z "$QA_TEAM_READ_TOKEN" ]]; then
+            fail "Secret QA_TEAM_READ_TOKEN is not available (a review on a fork PR gets no secrets). Re-run the PR's latest \"QA approval\" run."
+          fi
+
+          approvers=()
+          blockers=()
+          while read -r user state; do
+            membership=$(GH_TOKEN="$QA_TEAM_READ_TOKEN" gh api "orgs/$ORG/teams/$QA_TEAM/memberships/$user" --jq '.state' 2> /dev/null || true)
+            [[ "$membership" == "active" ]] || continue
+            if [[ "$state" == "APPROVED" ]]; then approvers+=("@$user"); else blockers+=("@$user"); fi
+          done <<< "$latest"
+
+          if (( ${#blockers[@]} > 0 )); then
+            fail "QA requested changes: ${blockers[*]}."
+          fi
+          if (( ${#approvers[@]} > 0 )); then
+            pass "Approved by QA: ${approvers[*]}."
+          fi
+          fail "Needs an approving review from @$ORG/$QA_TEAM, or the \"$BYPASS_LABEL\" label. Current approvals are not from QA."

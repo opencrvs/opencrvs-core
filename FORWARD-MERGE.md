@@ -30,6 +30,15 @@ The workflow asks the authors of the original PRs to review. For a manual run, i
 - **Check that CI passes.** A change can merge without conflicts and still break the newer line, for example when a type or an API changed between the lines.
 - **Keep the target line's versions.** The `package.json` and Helm chart versions of the target line must not change. The source line's CHANGELOG entries go under the target line's topmost section.
 
+## QA approval on release lines
+
+A release line must stay ready to release, so that a security fix can ship at any time. The **QA approval** check (`.github/workflows/qa-approval.yml`) passes a PR into a `release/X.Y.x` line only when:
+
+- a member of the `qa` team approved it, and no QA member's latest review asks for changes, or
+- it has the `❌🧪 No QA testing required` label. Use it for changes QA can't test: CI, tooling, docs, version bumps.
+
+Forward-merge PRs pass without QA approval, because QA approved their changes on the older line. Review a conflict resolution with care: QA has not seen it.
+
 ## Conflicts
 
 When git cannot merge alone, the PR lists the files that conflict. Then:
