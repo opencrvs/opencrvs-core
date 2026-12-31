@@ -149,27 +149,29 @@ export const countryConfigApi: ZodOpenApiPathsObject = {
         },
         '202': {
           description:
-            'Country config confirms or rejects the action later through the events API.'
+            'Country config confirms or rejects the action later through the events API. Core accepts 202 only when the request does not keep the assignment for a next action (`keepAssignment`, `keepAssignmentIfAccepted` or `keepAssignmentIfRejected`), for example a `DECLARE` that a registrar sends before a `REGISTER`. Otherwise, core treats 202 as a failure.'
         },
         '400': { description: 'Country config rejects the action.' }
       }
     }
   },
 
-  '/trigger/user/{event}': {
-    post: {
-      tags: ['Notifications'],
-      description:
-        'Send a notification to a user. Core also uses this route for announcements to all users (`all-user-notification`). The body depends on the `event` parameter in the path.',
-      requestParams: {
-        path: z.object({
-          event: z.enum(Object.values(TriggerEvent))
-        })
-      },
-      requestBody: jsonBody(z.union(Object.values(TriggerPayload))),
-      responses: ok
-    }
-  },
+  ...Object.fromEntries(
+    Object.entries(TriggerPayload).map(([event, payload]) => [
+      `/trigger/user/${event}`,
+      {
+        post: {
+          tags: ['Notifications'],
+          description:
+            event === TriggerEvent.ALL_USER_NOTIFICATION
+              ? 'Send an announcement by email. Core sends one request for each chunk of users. `recipient.email` is the user who made the announcement, and `recipient.bcc` has the email addresses of the users in the chunk.'
+              : `Send the \`${event}\` notification to a user.`,
+          requestBody: jsonBody(payload),
+          responses: ok
+        }
+      }
+    ])
+  ),
 
   '/trigger/telemetry': {
     post: {

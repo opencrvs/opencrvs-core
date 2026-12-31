@@ -10,7 +10,14 @@
  */
 
 import * as yaml from 'yaml'
-import { createDocument } from 'zod-openapi'
+import * as z from 'zod/v4'
+import {
+  createDocument,
+  createSchema,
+  oas31,
+  ZodOpenApiPathsObject,
+  ZodOpenApiResponsesObject
+} from 'zod-openapi'
 import { countryConfigApi } from '.'
 import {
   SIGNED_COMPONENTS,
@@ -33,6 +40,54 @@ Country config gets the public keys from \`{AUTH_URL}/.well-known/jwks.json\` an
 
 The \`coreRequestAuth\` Hapi plugin from \`@opencrvs/toolkit/request-signing\` does all of these checks. It registers the \`core\` auth strategy. A route with \`auth: 'core'\` returns 403 for a request that core did not sign.`
 
+/**
+ * Country config sends each response and core parses it, so a response schema
+ * must show what core accepts: the input of the zod schema. zod-openapi
+ * renders a response in output mode, where a field with a default is required.
+ * This function renders each response schema in input mode, and collects the
+ * schemas that the responses refer to.
+ */
+function withResponsesAsInput(paths: ZodOpenApiPathsObject) {
+  const components: Record<string, oas31.SchemaObject> = {}
+
+  function toInput(responses: ZodOpenApiResponsesObject) {
+    return Object.fromEntries(
+      Object.entries(responses).map(([status, response]) => {
+        const schema = response.content?.['application/json']?.schema
+        if (!(schema instanceof z.ZodType)) {
+          return [status, response]
+        }
+        const rendered = createSchema(schema, { io: 'input' })
+        Object.assign(components, rendered.components)
+        return [
+          status,
+          {
+            ...response,
+            content: { 'application/json': { schema: rendered.schema } }
+          }
+        ]
+      })
+    )
+  }
+
+  const inputPaths = Object.fromEntries(
+    Object.entries(paths).map(([path, item]) => [
+      path,
+      Object.fromEntries(
+        Object.entries(item).map(([method, operation]) => [
+          method,
+          { ...operation, responses: toInput(operation.responses) }
+        ])
+      )
+    ])
+  )
+
+  return { paths: inputPaths, components }
+}
+
+const { paths, components: responseSchemas } =
+  withResponsesAsInput(countryConfigApi)
+
 const document = createDocument({
   openapi: '3.1.0',
   info: {
@@ -43,6 +98,7 @@ const document = createDocument({
 Core signs its requests to country config, and country config must check the signature before it accepts a request. Each route requires the signature, except a route that has an empty \`security\` list, such as \`GET /ping\`. Use \`coreRequestAuth\` from \`@opencrvs/toolkit/request-signing\` and set \`auth: 'core'\` on each route that requires the signature. The security scheme describes the signature.`
   },
   components: {
+    schemas: responseSchemas,
     securitySchemes: {
       [CORE_SIGNATURE_SCHEME]: {
         type: 'apiKey',
@@ -53,7 +109,7 @@ Core signs its requests to country config, and country config must check the sig
     }
   },
   security: [{ [CORE_SIGNATURE_SCHEME]: [] }],
-  paths: countryConfigApi
+  paths
 })
 
 // eslint-disable-next-line no-console
