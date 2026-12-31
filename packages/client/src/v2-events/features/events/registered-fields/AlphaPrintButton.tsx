@@ -152,9 +152,7 @@ function AlphaPrintButtonInput({
     onChange?.(new Date().toISOString())
 
     // Follow the new print flow: prepare first, then mutate, then print in the prepared window
-    const openPreparedPdf = await preparePdfCertificate(
-      eventWithActionInProgress
-    )
+    const openPreparedPdf = await preparePdfCertificate()
     // Defer recording print action to the dedicated review flow; button just opens prepared PDF
     openPreparedPdf()
   }

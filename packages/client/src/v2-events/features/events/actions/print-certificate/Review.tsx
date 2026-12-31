@@ -317,7 +317,7 @@ export function Review() {
       setIsPrinting(true)
       let printed = false
       try {
-        const printCertificate = await preparePdfCertificate(fullEvent)
+        const printCertificate = await preparePdfCertificate()
 
         await onlineActions.printCertificate.mutateAsync({
           keepAssignment: true,
