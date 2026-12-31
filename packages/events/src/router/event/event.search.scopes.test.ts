@@ -8,7 +8,6 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-/* eslint-disable max-lines */
 import { http, HttpResponse } from 'msw'
 import fc from 'fast-check'
 import {

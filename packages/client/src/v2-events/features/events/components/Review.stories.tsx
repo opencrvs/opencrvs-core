@@ -48,7 +48,6 @@ import {
   RejectActionModalResult
 } from './Review'
 
-/* eslint-disable max-lines */
 const mockDeclaration = {
   'applicant.name': {
     firstname: 'John',

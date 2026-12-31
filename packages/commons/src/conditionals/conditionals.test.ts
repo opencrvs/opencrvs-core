@@ -51,7 +51,6 @@ function stubBrowserWindow() {
   })
 }
 
-/* eslint-disable max-lines */
 const DEFAULT_FORM = {
   'applicant.name': 'John Doe',
   'applicant.dob': '1990-01-02',
@@ -355,6 +354,23 @@ describe('date comparisons', () => {
       )
     ).toBe(false)
   })
+
+  it.each([
+    ['isBefore', '1989-12-31', true],
+    ['isBefore', '1990-01-01', false],
+    ['isAfter', '1990-01-02', true],
+    ['isAfter', '1990-01-01', false]
+  ] as const)(
+    '%s().days(0).fromDate() rejects the same day: %s is %s',
+    (clause, dob, expected) => {
+      expect(
+        validate(
+          field('mother.dob')[clause]().days(0).fromDate(field('child.dob')),
+          getFieldParams({ 'child.dob': '1990-01-01', 'mother.dob': dob })
+        )
+      ).toBe(expected)
+    }
+  )
 })
 
 describe('age asDob comparisons', () => {

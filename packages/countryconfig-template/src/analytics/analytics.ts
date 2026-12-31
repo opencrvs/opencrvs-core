@@ -27,7 +27,7 @@ import {
   resolveEventConfig
 } from '@opencrvs/toolkit/events'
 
-import { ExpressionBuilder, Kysely } from 'kysely'
+import { ExpressionBuilder, Kysely, sql } from 'kysely'
 import { chunk, pickBy } from 'lodash'
 import { getClient } from './postgres'
 import { getStatistics } from '@countryconfig/utils'
@@ -56,6 +56,22 @@ function getEventConfig(eventType: string) {
   return config
 }
 
+/** The ids of the analytics fields of each config, collected once per config. */
+const analyticsFieldIdsByEventConfig = new WeakMap<EventConfig, Set<string>>()
+
+function getAnalyticsFieldIds(eventConfig: EventConfig) {
+  let fieldIds = analyticsFieldIdsByEventConfig.get(eventConfig)
+  if (!fieldIds) {
+    fieldIds = new Set(
+      getDeclarationFields(eventConfig)
+        .filter((field) => field.analytics === true)
+        .map((field) => field.id)
+    )
+    analyticsFieldIdsByEventConfig.set(eventConfig, fieldIds)
+  }
+  return fieldIds
+}
+
 /**
  * Only analytics fields (`analytics: true`) must be included in `declaration`
  */
@@ -63,13 +79,9 @@ function pickDeclarationAnalyticsFields(
   declaration: EventState,
   eventConfig: EventConfig
 ) {
-  const analyticsFields = getDeclarationFields(eventConfig).filter(
-    (field) => field.analytics === true
-  )
+  const fieldIds = getAnalyticsFieldIds(eventConfig)
 
-  return pickBy(declaration, (_, key) =>
-    analyticsFields.some((field) => field.id === key)
-  )
+  return pickBy(declaration, (_, key) => fieldIds.has(key))
 }
 
 function pickAnnotationAnalyticsFields(
@@ -129,11 +141,26 @@ function convertDotKeysToUnderscore(
   return newObj
 }
 
+/**
+ * No dashboard uses these actions, and a record can have many of them. Without
+ * them, the table is smaller and a reindex is faster. To get them in your
+ * dashboards, remove them from this list and run a reindex.
+ */
+const ACTION_TYPES_NOT_IN_ANALYTICS: ActionType[] = [
+  ActionType.READ,
+  ActionType.ASSIGN,
+  ActionType.UNASSIGN
+]
+
 type ActionDocWithId = Record<string, unknown>
 async function upsertAnalyticsEventActions(
   events: EventDocument[],
   trx: Kysely<any>
 ) {
+  // Makes the delete below use the index on event_id. Without this, Postgres can
+  // choose to read the whole table for each batch. Applies to this transaction only.
+  // Why Postgres can choose wrong: https://www.postgresql.org/docs/17/populate.html#POPULATE-ANALYZE
+  await sql`SET LOCAL enable_seqscan = off`.execute(trx)
   await trx
     .deleteFrom('analytics.event_actions')
     .where(
@@ -165,6 +192,10 @@ async function upsertAnalyticsEventActions(
         action.status === ActionStatus.Requested ||
         action.status === ActionStatus.Rejected
       ) {
+        continue
+      }
+
+      if (ACTION_TYPES_NOT_IN_ANALYTICS.includes(action.type)) {
         continue
       }
 

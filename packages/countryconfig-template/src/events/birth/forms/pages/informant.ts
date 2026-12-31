@@ -187,7 +187,10 @@ export const informant = defineFormPage({
               "This is the error message for a birth date after child's birth date",
             id: 'event.birth.action.declare.form.section.person.dob.afterChild'
           },
-          validator: field('informant.dob').isBefore().date(field('child.dob'))
+          validator: field('informant.dob')
+            .isBefore()
+            .days(0)
+            .fromDate(field('child.dob'))
         }
       ],
       label: {

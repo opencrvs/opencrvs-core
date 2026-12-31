@@ -61,6 +61,7 @@ vi.mock('./postgres', () => ({
 vi.mock('./analytics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./analytics')>()),
   importEvent: vi.fn(),
+  importEvents: vi.fn(),
   importLocations: vi.fn(),
   importAdministrativeAreas: vi.fn()
 }))
@@ -104,6 +105,12 @@ describe('Sync of locations into the analytics database', () => {
   function confirmAction() {
     return server.server.inject(
       coreKey.request('POST', confirmationUrl, eventDocument)
+    )
+  }
+
+  function reindex() {
+    return server.server.inject(
+      coreKey.request('POST', '/reindex', [eventDocument])
     )
   }
 
@@ -189,5 +196,39 @@ describe('Sync of locations into the analytics database', () => {
     await vi.waitFor(() =>
       expect(importLocations).toHaveBeenCalledWith(locations)
     )
+  })
+
+  it('accepts a reindex batch when the sync fails, and tries again on the next one', async () => {
+    listLocations.mockRejectedValueOnce(new Error('events is not ready'))
+
+    const first = await reindex()
+    await backgroundSyncCompleted()
+    expect(first.statusCode).toBe(200)
+    expect(importLocations).not.toHaveBeenCalled()
+
+    const second = await reindex()
+    expect(second.statusCode).toBe(200)
+    await vi.waitFor(() =>
+      expect(importLocations).toHaveBeenCalledWith(locations)
+    )
+  })
+
+  it('starts one sync for reindex batches that arrive during a sync', async () => {
+    let releaseLocations = () => {}
+    listLocations.mockReturnValue(
+      new Promise((resolve) => {
+        releaseLocations = () => resolve(locations)
+      })
+    )
+
+    const responses = await Promise.all([reindex(), reindex(), reindex()])
+    expect(responses.map(({ statusCode }) => statusCode)).toEqual([
+      200, 200, 200
+    ])
+    releaseLocations()
+    await backgroundSyncCompleted()
+
+    expect(listLocations).toHaveBeenCalledTimes(1)
+    expect(importLocations).toHaveBeenCalledTimes(1)
   })
 })

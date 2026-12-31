@@ -9,7 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import React from 'react'
+import React, { useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   useTypedParams,
@@ -46,32 +46,34 @@ export function Review() {
     reviewConfig
   } = useEditForm(event)
   const conditionalContext = useActionFormConditionalContext(event, config)
-  const currentEventState = getCurrentEventState(event, config)
+  const currentEventState = useMemo(
+    () => getCurrentEventState(event, config),
+    [event, config]
+  )
+  const anchor = useMemo(
+    () => recordAnchorDate(currentEventState),
+    [currentEventState]
+  )
   const previousFormValues = currentEventState.declaration
   const form = useEventFormData((state) => state.getFormValues())
   const { setAnnotation, getAnnotation } = useActionAnnotation()
   const annotation = getAnnotation()
 
-  function handleEdit({
-    pageId,
-    fieldId
-  }: {
-    pageId: string
-    fieldId?: string
-  }) {
-    navigate(
-      ROUTES.V2.EVENTS.EDIT.PAGES.buildPath(
-        { pageId, eventId },
-        {
-          from: 'review',
-          backTo
-        },
-        fieldId ? makeFormFieldIdFormikCompatible(fieldId) : undefined
+  const handleEdit = useCallback(
+    ({ pageId, fieldId }: { pageId: string; fieldId?: string }) => {
+      navigate(
+        ROUTES.V2.EVENTS.EDIT.PAGES.buildPath(
+          { pageId, eventId },
+          {
+            from: 'review',
+            backTo
+          },
+          fieldId ? makeFormFieldIdFormikCompatible(fieldId) : undefined
+        )
       )
-    )
-
-    return
-  }
+    },
+    [navigate, eventId, backTo]
+  )
 
   return (
     <>
@@ -81,7 +83,7 @@ export function Review() {
         route={ROUTES.V2.EVENTS.EDIT}
       >
         <ReviewComponent.Body
-          anchor={recordAnchorDate(currentEventState)}
+          anchor={anchor}
           annotation={annotation}
           attachmentPath={eventAttachmentPath(eventId)}
           conditionalContext={conditionalContext}
