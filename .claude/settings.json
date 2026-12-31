@@ -21,18 +21,33 @@
       "Read(**/vnc/**)",
       "Bash(sudo:*)",
       "Bash(ssh:*)",
-      "Bash(git push:*)",
-      "Bash(git push --force:*)",
-      "Bash(docker push:*)",
       "Bash(kubectl:*)",
-      "Bash(rm -rf /:*)"
+      "Bash(rm -rf /:*)",
+      "Bash(* .env*)",
+      "Bash(*/.env*)",
+      "Bash(*.secrets/*)",
+      "Bash(*.pem*)",
+      "Bash(*id_rsa*)",
+      "Bash(*id_ed25519*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)",
+      "Bash(docker push*)",
+      "Bash(docker image push*)",
+      "Bash(docker compose push*)",
+      "Bash(docker * --push*)"
     ],
     "ask": [
       "Bash(curl:*)",
       "Bash(wget:*)",
       "WebFetch",
       "Bash(docker:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)"
     ],
     "allow": [
       "Bash(yarn test:*)",
