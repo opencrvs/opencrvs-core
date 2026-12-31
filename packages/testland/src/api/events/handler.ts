@@ -21,6 +21,7 @@ import {
   ActionType,
   DeclarationUpdateActions,
   EventDocument,
+  EventState,
   getDeclarationWithPendingAction,
   getPendingAction,
   RegisterAction,
@@ -67,6 +68,27 @@ function canChangeDeclaration(event: EventDocument) {
   ).success
 }
 
+/**
+ * Returns `undefined` when the person is already authenticated, or when the
+ * declaration does not have enough data for MOSIP to check the National ID.
+ */
+function getIdentityToVerify(declaration: EventState, person: string) {
+  const nid = declaration[`${person}.nid`]
+  const name = declaration[`${person}.name`]
+  const dob = declaration[`${person}.dob`]
+  const age = declaration[`${person}.age`]
+
+  if (declaration[`${person}.verified`] === 'authenticated') {
+    return undefined
+  }
+
+  if (!nid || !name || !(dob || age)) {
+    return undefined
+  }
+
+  return dob ? { nid, name, dob } : { nid, name, age }
+}
+
 export async function onBirthActionHandler(
   request: ActionConfirmationRequest,
   h: Hapi.ResponseToolkit<ActionConfirmationRefs>
@@ -88,49 +110,32 @@ export async function onBirthActionHandler(
 
   const updatedFields: Record<string, 'verified' | 'failed'> = {}
 
-  const isMotherAvailable =
-    declaration['mother.dob'] &&
-    declaration['mother.nid'] &&
-    declaration['mother.name']
-
-  if (isMotherAvailable && declaration['mother.verified'] !== 'authenticated') {
+  const mother = getIdentityToVerify(declaration, 'mother')
+  if (mother) {
     updatedFields['mother.verified'] = await mosipInteropClient.verifyNid({
-      dob: declaration['mother.dob'],
-      nid: declaration['mother.nid'],
-      name: declaration['mother.name'],
+      ...mother,
       gender: 'female',
       transactionId: `mother-${event.id}`
     })
   }
 
-  const isFatherAvailable =
-    declaration['father.dob'] &&
-    declaration['father.nid'] &&
-    declaration['father.name']
-
-  if (isFatherAvailable && declaration['father.verified'] !== 'authenticated')
+  const father = getIdentityToVerify(declaration, 'father')
+  if (father) {
     updatedFields['father.verified'] = await mosipInteropClient.verifyNid({
-      dob: declaration['father.dob'],
-      nid: declaration['father.nid'],
-      name: declaration['father.name'],
+      ...father,
       gender: 'male',
       transactionId: `father-${event.id}`
     })
+  }
 
-  const isInformantAvailable =
-    declaration['informant.dob'] &&
-    declaration['informant.nid'] &&
-    declaration['informant.name']
-  if (
-    isInformantAvailable &&
-    declaration['informant.verified'] !== 'authenticated'
-  )
+  const informant = getIdentityToVerify(declaration, 'informant')
+  if (informant) {
     updatedFields['informant.verified'] = await mosipInteropClient.verifyNid({
-      dob: declaration['informant.dob'],
-      nid: declaration['informant.nid'],
-      name: declaration['informant.name'],
+      ...informant,
       transactionId: `informant-${event.id}`
     })
+  }
+
   return h.response({ declaration: updatedFields }).code(200)
 }
 
@@ -285,48 +290,25 @@ export async function onDeathActionHandler(
 
   const updatedFields: Record<string, 'verified' | 'failed'> = {}
 
-  const isDeceasedAvailable =
-    declaration['deceased.dob'] &&
-    declaration['deceased.nid'] &&
-    declaration['deceased.name']
-
-  if (
-    isDeceasedAvailable &&
-    declaration['deceased.verified'] !== 'authenticated'
-  )
+  const deceased = getIdentityToVerify(declaration, 'deceased')
+  if (deceased) {
     updatedFields['deceased.verified'] = await mosipInteropClient.verifyNid({
-      dob: declaration['deceased.dob'],
-      nid: declaration['deceased.nid'],
-      name: declaration['deceased.name'],
+      ...deceased,
       gender: declaration['deceased.gender']
     })
+  }
 
-  const isInformantAvailable =
-    declaration['informant.dob'] &&
-    declaration['informant.nid'] &&
-    declaration['informant.name']
+  const informant = getIdentityToVerify(declaration, 'informant')
+  if (informant) {
+    updatedFields['informant.verified'] =
+      await mosipInteropClient.verifyNid(informant)
+  }
 
-  if (
-    isInformantAvailable &&
-    declaration['informant.verified'] !== 'authenticated'
-  )
-    updatedFields['informant.verified'] = await mosipInteropClient.verifyNid({
-      dob: declaration['informant.dob'],
-      nid: declaration['informant.nid'],
-      name: declaration['informant.name']
-    })
-
-  const isSpouseAvailable =
-    declaration['spouse.dob'] &&
-    declaration['spouse.nid'] &&
-    declaration['spouse.name']
-
-  if (isSpouseAvailable && declaration['spouse.verified'] !== 'authenticated')
-    updatedFields['spouse.verified'] = await mosipInteropClient.verifyNid({
-      dob: declaration['spouse.dob'],
-      nid: declaration['spouse.nid'],
-      name: declaration['spouse.name']
-    })
+  const spouse = getIdentityToVerify(declaration, 'spouse')
+  if (spouse) {
+    updatedFields['spouse.verified'] =
+      await mosipInteropClient.verifyNid(spouse)
+  }
 
   return h.response({ declaration: updatedFields }).code(200)
 }

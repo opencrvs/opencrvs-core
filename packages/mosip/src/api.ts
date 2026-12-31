@@ -74,13 +74,18 @@ export const MosipCorrectionPayloadSchema = z.object({
 
 const FieldValueSchema = z.custom<FieldValue>(() => true)
 
-export const VerifyNidPayloadSchema = z.object({
-  nid: FieldValueSchema,
-  gender: FieldValueSchema.optional(),
-  dob: FieldValueSchema,
-  name: FieldValueSchema,
-  transactionId: z.string().optional()
-})
+export const VerifyNidPayloadSchema = z
+  .object({
+    nid: FieldValueSchema,
+    gender: FieldValueSchema.optional(),
+    dob: FieldValueSchema.optional(),
+    age: FieldValueSchema.optional(),
+    name: FieldValueSchema,
+    transactionId: z.string().optional()
+  })
+  .refine(({ dob, age }) => Boolean(dob || age), {
+    message: 'Either dob or age is required'
+  })
 
 export const VerifyNidResponseSchema = z.union([
   z.literal('verified'),

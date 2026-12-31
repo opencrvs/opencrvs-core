@@ -447,11 +447,14 @@ export const verifyNid = async ({
   nid,
   name,
   gender,
-  dob
+  dob,
+  age
 }: {
   nid: string
   /** date of birth as YYYY/MM/DD */
   dob: string | undefined
+  /** MOSIP accepts an age that is equal to or lower than the current age of the person */
+  age: string | undefined
   name: { language: string; value: string }[] | undefined
   gender: { language: string; value: string }[] | undefined
 }) => {
@@ -473,6 +476,7 @@ export const verifyNid = async ({
     individualIdType: 'UIN',
     demographicData: {
       dob,
+      age,
       name,
       gender
     },
