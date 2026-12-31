@@ -11,19 +11,21 @@
 
 import { createHash, KeyObject, sign, verify } from 'node:crypto'
 
-const LABEL = 'core'
-const COMPONENTS = '("@method" "@path" "@query" "content-digest")'
-const TAG = 'opencrvs-core-request'
+export const SIGNATURE_LABEL = 'core'
+export const SIGNED_COMPONENTS = '("@method" "@path" "@query" "content-digest")'
+export const SIGNATURE_TAG = 'opencrvs-core-request'
 
 /**
- * A signed request can be sent again unchanged until it is this old. The
- * verifier does not record the signatures that it has seen.
+ * The verifier accepts a `created` time up to this many seconds in the past or
+ * in the future, because the clocks of core and country config can differ. A
+ * signed request can be sent again unchanged within this time. The verifier
+ * does not record the signatures that it has seen.
  */
-const MAX_SIGNATURE_AGE_SECONDS = 300
+export const SIGNATURE_WINDOW_SECONDS = 300
 
 /** Only `created` and `keyid` vary; the rest must equal `signatureParams`. */
 const SIGNATURE_PARAMS_VALUES = /;created=(\d+);keyid="([^"]+)";/
-const SIGNATURE = new RegExp(`^${LABEL}=:([A-Za-z0-9+/]+={0,2}):$`)
+const SIGNATURE = new RegExp(`^${SIGNATURE_LABEL}=:([A-Za-z0-9+/]+={0,2}):$`)
 
 export const REJECTION = {
   UNSUPPORTED_SIGNATURE: 'Missing or unsupported core request signature',
@@ -39,7 +41,7 @@ export function contentDigest(body: Buffer | string) {
 }
 
 function signatureParams(created: number, keyid: string) {
-  return `${COMPONENTS};created=${created};keyid="${keyid}";alg="ed25519";tag="${TAG}"`
+  return `${SIGNED_COMPONENTS};created=${created};keyid="${keyid}";alg="ed25519";tag="${SIGNATURE_TAG}"`
 }
 
 function signatureBase(
@@ -109,8 +111,8 @@ export function signCoreRequest({
 
   return {
     'Content-Digest': digest,
-    'Signature-Input': `${LABEL}=${params}`,
-    Signature: `${LABEL}=:${signature.toString('base64')}:`
+    'Signature-Input': `${SIGNATURE_LABEL}=${params}`,
+    Signature: `${SIGNATURE_LABEL}=:${signature.toString('base64')}:`
   }
 }
 
@@ -155,7 +157,7 @@ export async function verifyCoreSignature(
   const params = values && signatureParams(Number(values[1]), values[2])
   if (
     !params ||
-    signatureInput !== `${LABEL}=${params}` ||
+    signatureInput !== `${SIGNATURE_LABEL}=${params}` ||
     !signature ||
     !digest
   ) {
@@ -163,7 +165,7 @@ export async function verifyCoreSignature(
   }
 
   const [, created, keyid] = values
-  if (Math.abs(now / 1000 - Number(created)) > MAX_SIGNATURE_AGE_SECONDS) {
+  if (Math.abs(now / 1000 - Number(created)) > SIGNATURE_WINDOW_SECONDS) {
     return { valid: false, reason: REJECTION.OUTSIDE_TIME_WINDOW }
   }
 

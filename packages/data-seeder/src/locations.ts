@@ -10,40 +10,17 @@
  */
 import { fetchCountryConfig } from './country-config'
 import { env } from './environment'
-import { z } from 'zod'
 import { raise } from './utils'
 import { fromZodError } from 'zod-validation-error'
-import { getUUID, LocationVersion } from '@opencrvs/commons'
+import {
+  getUUID,
+  LocationVersion,
+  SeedLocations,
+  SeedLocationVersion
+} from '@opencrvs/commons'
 import { createInitialisationClient } from './initialisation-client'
 import { formatUnwrittenFailure } from './seed-failure'
 import { Read, validatedContents } from './read'
-
-/** Strict, here and below: every optional field is one a typo can silently
- * drop — an unrecognised `verisons` would cost a location its whole history
- * without a word. */
-const RawLocationVersionSchema = z.strictObject({
-  effectiveFrom: z.iso.date().optional(),
-  name: z.string(),
-  externalId: z.string().optional(),
-  status: z.enum(['active', 'inactive'])
-})
-
-const RawLocationSchema = z.strictObject({
-  id: z.string(),
-  name: z.string(),
-  partOf: z.string(),
-  locationType: z.string(),
-  versions: z.array(RawLocationVersionSchema).optional()
-})
-
-const RawAdministrativeAreaSchema = RawLocationSchema.omit({
-  locationType: true
-})
-
-const CountryConfigLocationResponse = z.object({
-  locations: z.array(RawLocationSchema),
-  administrativeAreas: z.array(RawAdministrativeAreaSchema)
-})
 
 /** One node of the hierarchy that parsed: an administrative area or a
  * location. The ids here are the country config's own, which is what an office
@@ -111,7 +88,7 @@ export type LocationRead = Read<
  * wire format.
  */
 function buildSeededVersions(
-  rawVersions: z.output<typeof RawLocationVersionSchema>[] | undefined
+  rawVersions: SeedLocationVersion[] | undefined
 ): LocationVersion[] | undefined {
   if (!rawVersions) {
     return undefined
@@ -129,7 +106,7 @@ function buildSeededVersions(
 function buildPayload({
   administrativeAreas,
   locations
-}: z.output<typeof CountryConfigLocationResponse>): LocationPayload {
+}: SeedLocations): LocationPayload {
   const administrativeHierarchyIdMap = new Map(
     administrativeAreas.map(({ id }) => [id, getUUID()])
   )
@@ -197,7 +174,7 @@ function brokenHierarchy(
 }
 
 export function parseLocations(document: unknown): LocationRead {
-  const parsed = CountryConfigLocationResponse.safeParse(document)
+  const parsed = SeedLocations.safeParse(document)
 
   if (!parsed.success) {
     return {
