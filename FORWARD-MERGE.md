@@ -35,12 +35,12 @@ The workflow asks the authors of the original PRs to review. For a manual run, i
 When git cannot merge alone, the PR lists the files that conflict. Then:
 
 1. A member of the `developers` team approves the **Resolve conflicts** job in the `forward-merge-claude` environment. The PR has a link to the run.
-2. Claude Code resolves the conflicts. It keeps the target line's code and behaviour, and it applies each change from the source line to the target line's code. It leaves out a change that does not apply.
+2. Claude Code resolves the conflicts. It keeps the target line's code, behaviour and versions, and it applies each change from the source line to the target line's code. It leaves out a change that does not apply.
 3. The workflow pushes the result and adds Claude's notes to the PR as a comment.
 
 Claude edits only the files that conflict. Read its notes, and fix by hand what CI finds.
 
-If the target line must not get the changes, reject the job and close the PR. Claude then spends no tokens. If Claude cannot resolve the conflicts, the PR comment gives the commands to resolve them by hand.
+If the target line must not get the changes, reject the job and close the PR. Claude then spends no tokens. If Claude cannot resolve the conflicts, the PR comment gives the commands to resolve them by hand. When you resolve conflicts by hand, follow the same rules as Claude in step 2.
 
 ## Where to make a fix
 
@@ -50,17 +50,7 @@ Never merge `develop` or a newer line into an older line.
 
 ## Security fixes
 
-Forward-merge PRs are public. If a security fix lands on one line, anyone can read it while the newer lines are still vulnerable. Do not use the chain to deliver a security fix during an embargo.
-
-Do the work in the private fork of the GitHub security advisory:
-
-1. **Bring the chain up to date first.** Merge or close the open forward-merge PRs. If you skip this step, the fix branches also carry unrelated commits.
-2. **Fix the oldest affected line.** Make the fix on a branch from that line.
-3. **Merge the fix forward.** For each newer line, make a branch from that line and merge the previous fix branch into it. Do not cherry-pick. A merge keeps the same commits on every line.
-4. **Run the tests locally.** CI does not run in advisory private forks.
-5. **When the embargo ends, merge all the advisory PRs at the same time.**
-
-After the release, the chain runs as usual. Every line already has the fix commits, so the forward-merge PRs have nothing to resolve for the fix.
+Forward-merge PRs are public. Do not send a fix for an undisclosed vulnerability through the chain or through another public branch or PR. To report a vulnerability, follow `SECURITY.md`.
 
 ## Running the workflow by hand
 

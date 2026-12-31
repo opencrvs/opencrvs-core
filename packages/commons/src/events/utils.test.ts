@@ -33,6 +33,7 @@ import {
   getCompleteActionAnnotation,
   getCompleteActionContent,
   getDeclaration,
+  deepMerge,
   getDeclarationAfterEachAction,
   getDeclarationFields,
   getMixedPath,
@@ -384,6 +385,34 @@ describe('deepMerge', () => {
     // Make sure the method is not mutating the payload.
     expect(obj1).toEqual(cloneObj1)
     expect(obj2).toEqual(cloneObj2)
+  })
+
+  it('merges nested objects and replaces arrays, without changing the inputs', () => {
+    const current = {
+      name: { firstname: 'Jane', surname: 'Doe' },
+      address: { country: 'FAR', street: { town: 'Ibombo', number: '1' } },
+      files: ['a', 'b'],
+      email: 'jane@example.com'
+    }
+    const incoming = {
+      name: { surname: 'Smith' },
+      address: { street: { number: '2' } },
+      files: ['c'],
+      email: undefined,
+      phone: null
+    }
+    const currentBefore = cloneDeep(current)
+    const incomingBefore = cloneDeep(incoming)
+
+    expect(deepMerge(current, incoming)).toEqual({
+      name: { firstname: 'Jane', surname: 'Smith' },
+      address: { country: 'FAR', street: { town: 'Ibombo', number: '2' } },
+      files: ['c'],
+      email: 'jane@example.com',
+      phone: null
+    })
+    expect(current).toEqual(currentBefore)
+    expect(incoming).toEqual(incomingBefore)
   })
 })
 

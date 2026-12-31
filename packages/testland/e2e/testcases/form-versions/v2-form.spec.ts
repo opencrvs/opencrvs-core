@@ -98,6 +98,18 @@ test.describe("Birth form version 'v2'", () => {
       await expect(page.locator('#father____dob_error')).toHaveText(
         "Birth date must be before child's birth date"
       )
+
+      // 1 day before the child's date of birth
+      await page.locator('#father____dob-dd').fill('09')
+      await page.locator('#father____dob-dd').blur()
+      await expect(page.locator('#father____dob_error')).toHaveCount(0)
+
+      // Same day as the child's date of birth
+      await page.locator('#father____dob-dd').fill('10')
+      await page.locator('#father____dob-dd').blur()
+      await expect(page.locator('#father____dob_error')).toHaveText(
+        "Birth date must be before child's birth date"
+      )
     })
 
     await test.step('Review page asks for the signature of the informant', async () => {

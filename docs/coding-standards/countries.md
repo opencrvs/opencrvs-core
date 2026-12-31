@@ -58,6 +58,7 @@ The people who use an external API cannot read the code of core. They learn abou
 - For a breaking change, say what to use instead, why, and the exact steps. A diff or a config example helps.
 - Put a breaking change, or a change that needs manual steps, at the top of its section.
 - When the PR changes behaviour, check that the existing entries are still correct.
+- A change only to the example configs, `packages/countryconfig-template` and `packages/testland`, does not need an entry.
 
 ## Update `countryconfig-template` and `testland` in the same PR
 

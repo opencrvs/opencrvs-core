@@ -97,16 +97,17 @@ CREATE TABLE IF NOT EXISTS analytics.event_actions (
   request_id text,
   status TEXT NOT NULL,
   transaction_id text NOT NULL,
-  content jsonb,
-  UNIQUE (id, event_id)
+  content jsonb
 );
-
-CREATE INDEX CONCURRENTLY IF NOT EXISTS analytics_idx_event_actions_event_id
-ON analytics.event_actions (event_id);
 
 ALTER TABLE analytics.event_actions ADD COLUMN IF NOT EXISTS custom_action_type TEXT;
 ALTER TABLE analytics.event_actions ALTER COLUMN created_by_role DROP NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_event_actions_event_id ON analytics.event_actions (event_id);
+
+-- Earlier versions created these two indexes. The primary key and
+-- idx_event_actions_event_id do the same work, and each index makes writes slower.
+ALTER TABLE analytics.event_actions DROP CONSTRAINT IF EXISTS event_actions_id_event_id_key;
+DROP INDEX CONCURRENTLY IF EXISTS analytics.analytics_idx_event_actions_event_id;
 
 ALTER TABLE analytics.locations ALTER COLUMN location_type DROP NOT NULL;
 

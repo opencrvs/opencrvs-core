@@ -20,9 +20,8 @@ import {
   EventState,
   FieldType,
   FieldValue,
-  getDeclarationFieldById,
+  getAllUniqueFields,
   FieldConfig,
-  getDeclarationFields,
   isAgeFieldType,
   isNameFieldType,
   NameFieldValue,
@@ -34,6 +33,7 @@ import {
   RecordScopeV2,
   UserFilter,
   ResolvedRecordScopeV2,
+  getOrThrow,
   isPlainDate,
   isUUID,
   isDomesticAddressFieldValue,
@@ -61,7 +61,7 @@ function getDeclarationFieldConfigs(
   }
 
   const fieldConfigs = Object.fromEntries(
-    getDeclarationFields(eventConfig).map((f) => [f.id, f])
+    getAllUniqueFields(eventConfig).map((f) => [f.id, f])
   )
   declarationFieldConfigsByEventConfig.set(eventConfig, fieldConfigs)
   return fieldConfigs
@@ -94,7 +94,11 @@ function addIndexFieldsToValue(
   value: FieldValue,
   declaration: EventState
 ) {
-  const field = { config: getDeclarationFieldById(eventConfig, fieldId), value }
+  const config = getOrThrow(
+    getDeclarationFieldConfigs(eventConfig)[fieldId],
+    `Field with id ${fieldId} not found in event config`
+  )
+  const field = { config, value }
 
   if (field.value && isNameFieldType(field)) {
     return {
@@ -121,17 +125,11 @@ export function encodeEventIndex(
 ): EncodedEventIndex {
   return {
     ...event,
-    declaration: Object.entries(event.declaration).reduce(
-      (acc, [key, value]) => ({
-        ...acc,
-        [encodeFieldId(key)]: addIndexFieldsToValue(
-          eventConfig,
-          key,
-          value,
-          event.declaration
-        )
-      }),
-      {}
+    declaration: Object.fromEntries(
+      Object.entries(event.declaration).map(([key, value]) => [
+        encodeFieldId(key),
+        addIndexFieldsToValue(eventConfig, key, value, event.declaration)
+      ])
     )
   }
 }
@@ -414,12 +412,11 @@ export function collectLocationIds(
 export function decodeEventIndex(event: EncodedEventIndex): EventIndex {
   return {
     ...event,
-    declaration: Object.entries(event.declaration).reduce(
-      (acc, [key, value]) => ({
-        ...acc,
-        [decodeFieldId(key)]: stripIndexFieldsFromValue(value)
-      }),
-      {}
+    declaration: Object.fromEntries(
+      Object.entries(event.declaration).map(([key, value]) => [
+        decodeFieldId(key),
+        stripIndexFieldsFromValue(value)
+      ])
     )
   }
 }

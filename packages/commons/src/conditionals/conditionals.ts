@@ -577,6 +577,10 @@ export function createFieldConditionals(fieldId: string) {
           afterAction: (action: ActionDateReference) =>
             defineFormConditional(getDayRange(this, days, 'after', action))
         }),
+        /**
+         * Also accepts the same day.
+         * To reject the same day, use `isAfter().days(0).fromDate(date)`.
+         */
         date: (date: string | FieldReference) => {
           if (isFieldReference(date)) {
             const comparedField = date
@@ -630,6 +634,10 @@ export function createFieldConditionals(fieldId: string) {
           afterAction: (action: ActionDateReference) =>
             defineFormConditional(getDayRange(this, days, 'before', action))
         }),
+        /**
+         * Also accepts the same day.
+         * To reject the same day, use `isBefore().days(0).fromDate(date)`.
+         */
         date: (date: `${string}-${string}-${string}` | FieldReference) => {
           if (isFieldReference(date)) {
             const comparedField = date

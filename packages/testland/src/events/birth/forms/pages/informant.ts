@@ -227,7 +227,8 @@ export function informantPage(version: BirthVersion) {
               },
               validator: field('informant.dob')
                 .isBefore()
-                .date(field('child.dob'))
+                .days(0)
+                .fromDate(field('child.dob'))
             }
           ],
           label: {
