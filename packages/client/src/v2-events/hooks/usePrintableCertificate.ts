@@ -113,7 +113,7 @@ export const usePrintableCertificate = ({
   const modifiedMetadata = {
     ...metadata,
     // Temporarily add `modifiedAt` to the last action's data to display
-    // the current certification date in the certificate preview on the review page.
+    // the current certification date in the certificate preview and in the PDF.
     modifiedAt: new Date().toISOString(),
     // Since 'modifiedDate' represents the last action's 'createdAt' date, and when
     // we actually print certificate, in this particular case, last action is PRINT_CERTIFICATE
@@ -158,13 +158,7 @@ export const usePrintableCertificate = ({
 
     const compiledSvg = compileSvg({
       templateString: certificateConfig.svg,
-      $metadata: {
-        ...metadata,
-        // Temporarily add `modifiedAt` to the last action's data to display
-        // the current certification date in the certificate preview on the review page.
-        modifiedAt: new Date().toISOString(),
-        copiesPrintedForTemplate
-      },
+      $metadata: modifiedMetadata,
       $declaration: declarationWithResolvedImages,
       $actions: getAcceptedActions(event),
       locations,
