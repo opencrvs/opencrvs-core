@@ -12,19 +12,27 @@ import { http, HttpResponse } from 'msw'
 import {
   ActionStatus,
   ActionType,
-  ConfirmableActions,
+  AddressType,
   DeclarationUpdateActionType,
   EventDocument,
-  getUUID
+  getOrThrow,
+  getUUID,
+  TENNIS_CLUB_MEMBERSHIP
 } from '@opencrvs/commons'
+import { ConfirmableActionType } from '@events/router/event/actions'
 import {
-  createCountryConfigClient,
+  CONFIRMATION_SCOPES,
   createEvent,
+  createSystemTestClient,
   createTestClient,
-  setupTestCase
+  setupTestCase,
+  TEST_SYSTEM_ID,
+  TEST_USER_DEFAULT_SCOPES
 } from '@events/tests/utils'
 import { mswServer } from '@events/tests/msw'
 import { env } from '@events/environment'
+
+const CUSTOM_ACTION_TYPE = 'CONFIRM_SENIOR_MEMBERSHIP'
 
 // The input types of these actions only allow an empty declaration. The cast lets the tests send one.
 const declaration = {
@@ -44,17 +52,22 @@ const UNEXPECTED_DECLARATION_ERROR = {
   }
 }
 
+const confirmer = createSystemTestClient(TEST_SYSTEM_ID, CONFIRMATION_SCOPES)
+
 async function setup(
   actions: Parameters<typeof createEvent>[2] = [ActionType.DECLARE]
 ) {
   const { user, generator } = await setupTestCase()
-  const client = createTestClient(user)
+  const client = createTestClient(user, [
+    ...TEST_USER_DEFAULT_SCOPES,
+    `type=record.custom-action&event=${TENNIS_CLUB_MEMBERSHIP}&customActionTypes=${CUSTOM_ACTION_TYPE}`
+  ])
   const event = await createEvent(client, generator, actions)
   await client.event.actions.assignment.assign(
     generator.event.actions.assign(event.id, { assignedTo: user.id })
   )
 
-  return { client, generator, event, eventId: event.id, user }
+  return { client, generator, event, eventId: event.id, userId: user.id }
 }
 
 type Context = Awaited<ReturnType<typeof setup>>
@@ -66,42 +79,34 @@ async function requestPendingAction(
 ) {
   mswServer.use(
     http.post(
-      `${env.COUNTRY_CONFIG_URL}/trigger/events/tennis-club-membership/actions/${type}`,
-      () =>
-        HttpResponse.json(
-          {},
-          // @ts-expect-error - msw types complain about numeric status
-          { status: 202 }
-        )
+      `${env.COUNTRY_CONFIG_URL}/trigger/events/${TENNIS_CLUB_MEMBERSHIP}/actions/${type}`,
+      () => HttpResponse.json({}, { status: 202 })
     )
   )
   const event = await request()
-  const actionId = event.actions.find(
-    (action) => action.type === type && action.status === ActionStatus.Requested
-  )?.id
 
-  if (!actionId) {
-    throw new Error(`Could not find a requested ${type} action`)
-  }
-
-  return actionId
+  return getOrThrow(
+    event.actions.find(
+      (action) =>
+        action.type === type && action.status === ActionStatus.Requested
+    )?.id,
+    `Could not find a requested ${type} action`
+  )
 }
 
 // CREATE, DELETE and READ take no declaration in their input.
-// CUSTOM actions are not covered here.
 type ActionWithoutDeclaration = Exclude<
   ActionType,
   | DeclarationUpdateActionType
-  | typeof ActionType.CUSTOM
   | typeof ActionType.CREATE
   | typeof ActionType.DELETE
   | typeof ActionType.READ
 >
 
 const REQUESTS = {
-  [ActionType.ASSIGN]: async ({ client, generator, eventId, user }) =>
+  [ActionType.ASSIGN]: async ({ client, generator, eventId, userId }) =>
     client.event.actions.assignment.assign({
-      ...generator.event.actions.assign(eventId, { assignedTo: user.id }),
+      ...generator.event.actions.assign(eventId, { assignedTo: userId }),
       declaration
     }),
   [ActionType.UNASSIGN]: async ({ client, generator, eventId }) =>
@@ -112,6 +117,11 @@ const REQUESTS = {
   [ActionType.ARCHIVE]: async ({ client, generator, eventId }) =>
     client.event.actions.archive.request({
       ...generator.event.actions.archive(eventId),
+      declaration
+    }),
+  [ActionType.UNARCHIVE]: async ({ client, generator, eventId }) =>
+    client.event.actions.unarchive.request({
+      ...generator.event.actions.unarchive(eventId),
       declaration
     }),
   [ActionType.REJECT]: async ({ client, generator, eventId }) =>
@@ -126,9 +136,7 @@ const REQUESTS = {
     }),
   [ActionType.REJECT_CORRECTION]: async ({ client, generator, eventId }) =>
     client.event.actions.correction.reject.request({
-      ...generator.event.actions.correction.reject(eventId, getUUID(), {
-        content: { reason: 'Incorrect details' }
-      }),
+      ...generator.event.actions.correction.reject(eventId, getUUID(), {}),
       declaration
     }),
   [ActionType.MARK_AS_DUPLICATE]: async ({ client, generator, eventId }) =>
@@ -139,6 +147,15 @@ const REQUESTS = {
   [ActionType.MARK_AS_NOT_DUPLICATE]: async ({ client, generator, eventId }) =>
     client.event.actions.duplicate.markNotDuplicate({
       ...generator.event.actions.duplicate.markNotDuplicate(eventId),
+      declaration
+    }),
+  [ActionType.CUSTOM]: async ({ client, eventId }) =>
+    client.event.actions.custom.request({
+      type: ActionType.CUSTOM,
+      eventId,
+      transactionId: getUUID(),
+      customActionType: CUSTOM_ACTION_TYPE,
+      annotation: {},
       declaration
     })
 } satisfies Record<
@@ -158,23 +175,19 @@ test.each(Object.entries(REQUESTS))(
 )
 
 type ConfirmableActionWithoutDeclaration = Exclude<
-  (typeof ConfirmableActions)[number],
-  DeclarationUpdateActionType | typeof ActionType.CUSTOM
+  ConfirmableActionType,
+  DeclarationUpdateActionType
 >
 
 const ACCEPTS = {
   [ActionType.REJECT]: {
     setup: [ActionType.DECLARE],
-    accept: async ({ client, generator, eventId, user }) => {
+    accept: async ({ client, generator, eventId }) => {
       const payload = generator.event.actions.reject(eventId)
       const actionId = await requestPendingAction(ActionType.REJECT, async () =>
         client.event.actions.reject.request(payload)
       )
-      return createCountryConfigClient(
-        user,
-        eventId,
-        actionId
-      ).event.actions.reject.accept({
+      return confirmer.event.actions.reject.accept({
         ...payload,
         transactionId: getUUID(),
         actionId,
@@ -184,17 +197,29 @@ const ACCEPTS = {
   },
   [ActionType.ARCHIVE]: {
     setup: [ActionType.DECLARE],
-    accept: async ({ client, generator, eventId, user }) => {
+    accept: async ({ client, generator, eventId }) => {
       const payload = generator.event.actions.archive(eventId)
       const actionId = await requestPendingAction(
         ActionType.ARCHIVE,
         async () => client.event.actions.archive.request(payload)
       )
-      return createCountryConfigClient(
-        user,
-        eventId,
-        actionId
-      ).event.actions.archive.accept({
+      return confirmer.event.actions.archive.accept({
+        ...payload,
+        transactionId: getUUID(),
+        actionId,
+        declaration
+      })
+    }
+  },
+  [ActionType.UNARCHIVE]: {
+    setup: [ActionType.DECLARE, ActionType.ARCHIVE],
+    accept: async ({ client, generator, eventId }) => {
+      const payload = generator.event.actions.unarchive(eventId)
+      const actionId = await requestPendingAction(
+        ActionType.UNARCHIVE,
+        async () => client.event.actions.unarchive.request(payload)
+      )
+      return confirmer.event.actions.unarchive.accept({
         ...payload,
         transactionId: getUUID(),
         actionId,
@@ -204,17 +229,13 @@ const ACCEPTS = {
   },
   [ActionType.PRINT_CERTIFICATE]: {
     setup: [ActionType.DECLARE, ActionType.REGISTER],
-    accept: async ({ client, generator, eventId, user }) => {
+    accept: async ({ client, generator, eventId }) => {
       const payload = generator.event.actions.printCertificate(eventId)
       const actionId = await requestPendingAction(
         ActionType.PRINT_CERTIFICATE,
         async () => client.event.actions.printCertificate.request(payload)
       )
-      return createCountryConfigClient(
-        user,
-        eventId,
-        actionId
-      ).event.actions.printCertificate.accept({
+      return confirmer.event.actions.printCertificate.accept({
         ...payload,
         transactionId: getUUID(),
         actionId,
@@ -228,31 +249,66 @@ const ACCEPTS = {
       ActionType.REGISTER,
       ActionType.REQUEST_CORRECTION
     ],
-    accept: async ({ client, generator, event, user }) => {
-      const requestId = event.actions.find(
-        (action) =>
-          action.type === ActionType.REQUEST_CORRECTION &&
-          action.status === ActionStatus.Accepted
-      )?.id
-
-      if (!requestId) {
-        throw new Error('Could not find an accepted REQUEST_CORRECTION action')
-      }
-
+    accept: async ({ client, generator, event }) => {
+      const requestId = getOrThrow(
+        event.actions.find(
+          (action) =>
+            action.type === ActionType.REQUEST_CORRECTION &&
+            action.status === ActionStatus.Accepted
+        )?.id,
+        'Could not find an accepted REQUEST_CORRECTION action'
+      )
       const payload = generator.event.actions.correction.reject(
         event.id,
         requestId,
-        { content: { reason: 'Incorrect details' } }
+        {}
       )
       const actionId = await requestPendingAction(
         ActionType.REJECT_CORRECTION,
         async () => client.event.actions.correction.reject.request(payload)
       )
-      return createCountryConfigClient(
-        user,
-        event.id,
-        actionId
-      ).event.actions.correction.reject.accept({
+      return confirmer.event.actions.correction.reject.accept({
+        ...payload,
+        transactionId: getUUID(),
+        actionId,
+        declaration
+      })
+    }
+  },
+  [ActionType.CUSTOM]: {
+    // The custom action shows only for an applicant born before 1950, so the test declares one.
+    setup: [],
+    accept: async ({ client, generator, eventId }) => {
+      await client.event.actions.declare.request(
+        generator.event.actions.declare(eventId, {
+          keepAssignment: true,
+          declaration: {
+            'applicant.dob': '1949-05-10',
+            'applicant.dobUnknown': false,
+            'applicant.name': { firstname: 'John', surname: 'Doe' },
+            'senior-pass.id': 'SP-123456',
+            'senior-pass.recommender': false,
+            'recommender.none': true,
+            'applicant.address': {
+              country: 'FAR',
+              addressType: AddressType.DOMESTIC,
+              administrativeArea: '27160bbd-32d1-4625-812f-860226bfb92a',
+              streetLevelDetails: { state: 'state', district2: 'district2' }
+            }
+          }
+        })
+      )
+      const payload = {
+        type: ActionType.CUSTOM,
+        eventId,
+        transactionId: getUUID(),
+        customActionType: CUSTOM_ACTION_TYPE,
+        annotation: { notes: 'Confirmed membership' }
+      }
+      const actionId = await requestPendingAction(ActionType.CUSTOM, async () =>
+        client.event.actions.custom.request(payload)
+      )
+      return confirmer.event.actions.custom.accept({
         ...payload,
         transactionId: getUUID(),
         actionId,

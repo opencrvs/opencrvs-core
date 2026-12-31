@@ -18,6 +18,7 @@ import { omitKeyDeep } from '../utils'
 import { UUID } from '../uuid'
 import { todayDateTimeValueSerializer } from '../events/serializers/date/serializer'
 import { EventStatus } from '../events/EventMetadata'
+import type { ActionType } from '../events/ActionType'
 import { CodeToEvaluate, FieldReference } from '../events/FieldConfig'
 import { userReferenceFunctions } from '../users/userReferences'
 import type { ClientFunctionContext } from './validate'
@@ -269,6 +270,30 @@ export function isEventFieldReference(
 }
 
 /**
+ * Matches an action by type. A custom action must always name its
+ * `customActionType`, so that it does not match every custom action.
+ */
+export type ActionMatcher =
+  | { type: typeof ActionType.CUSTOM; customActionType: string }
+  | {
+      type: Exclude<ActionType, typeof ActionType.CUSTOM>
+      customActionType?: never
+    }
+
+export type ActionDateReference = {
+  $action: {
+    match: ActionMatcher[]
+    occurrence: 'first' | 'last'
+  }
+}
+
+export function isActionDateReference(
+  value: unknown
+): value is ActionDateReference {
+  return typeof value === 'object' && value !== null && '$action' in value
+}
+
+/**
  * This function will output JSONSchema which looks for example like this:
  * @example
  * {
@@ -459,7 +484,7 @@ export function createFieldConditionals(fieldId: string) {
     field: FieldReference,
     days: number,
     clause: 'before' | 'after',
-    referenceDate?: string
+    referenceDate?: string | ActionDateReference
   ) => ({
     type: 'object',
     properties: {
@@ -546,7 +571,11 @@ export function createFieldConditionals(fieldId: string) {
           },
           fromNow: () => {
             return defineFormConditional(getDayRange(this, days, 'after'))
-          }
+          },
+          beforeAction: (action: ActionDateReference) =>
+            defineFormConditional(getDayRange(this, -days, 'after', action)),
+          afterAction: (action: ActionDateReference) =>
+            defineFormConditional(getDayRange(this, days, 'after', action))
         }),
         date: (date: string | FieldReference) => {
           if (isFieldReference(date)) {
@@ -595,7 +624,11 @@ export function createFieldConditionals(fieldId: string) {
           },
           fromNow: () => {
             return defineFormConditional(getDayRange(this, -days, 'before'))
-          }
+          },
+          beforeAction: (action: ActionDateReference) =>
+            defineFormConditional(getDayRange(this, -days, 'before', action)),
+          afterAction: (action: ActionDateReference) =>
+            defineFormConditional(getDayRange(this, days, 'before', action))
         }),
         date: (date: `${string}-${string}-${string}` | FieldReference) => {
           if (isFieldReference(date)) {
@@ -850,6 +883,21 @@ export function createFieldConditionals(fieldId: string) {
      * Custom client-side validator. The provided function is serialised and executed
      * just-in-time on the client only. External references (e.g. lodash) are not
      * available inside the function body — all logic must be self-contained.
+     *
+     * Only the browser runs the function. On the server the check counts as passed,
+     * so the server does not enforce it:
+     * - In a field validation, the server accepts the value.
+     * - In an action conditional, only the UI changes. The server allows the action.
+     * - Inside `not(...)`, the server result is `false`.
+     *
+     * Do not use it in a SHOW or ENABLE conditional of a field or a page. The server
+     * and the browser then disagree about the field. If the browser hides a required
+     * field, the server shows it and rejects the empty value as required. If
+     * `not(...)` makes the browser show a field, the server hides it and rejects
+     * its value.
+     *
+     * For a check that the server must enforce, use an action confirmation endpoint
+     * in the country configuration.
      *
      * @example
      * field('nid').customClientValidator((value) => {

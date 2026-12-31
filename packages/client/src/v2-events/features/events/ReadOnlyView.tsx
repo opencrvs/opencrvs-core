@@ -9,7 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import React, { useEffect, useMemo } from 'react'
+import React, { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   useTypedParams,
@@ -20,18 +20,17 @@ import { defineMessages, useIntl } from 'react-intl'
 import styled from 'styled-components'
 import {
   ActionType,
+  aggregateActionAnnotations,
   applyDraftToEventIndex,
+  deepDropNulls,
+  deepMerge,
   EventState,
-  getActionAnnotationFields,
   getDeclaration,
-  getOrThrow,
   getCurrentEventState,
   UUID,
-  getAssignmentStatus,
-  AssignmentStatus
+  eventAttachmentPath
 } from '@opencrvs/commons/client'
 import { Content, ContentSize } from '@opencrvs/components/lib/Content'
-import { getAnnotationForActionType } from '@client/v2-events/features/events/components/Action/utils'
 import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { ROUTES } from '@client/v2-events/routes'
@@ -40,12 +39,11 @@ import { useIntlFormatMessageWithFlattenedParams } from '@client/v2-events/messa
 import { withSuspense } from '@client/v2-events/components/withSuspense'
 import { useDrafts } from '@client/v2-events/features/drafts/useDrafts'
 import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
-import { useAuthentication } from '@client/utils/userUtils'
+import { recordAnchorDate } from '@client/v2-events/utils'
 import { useOnlineStatus } from '@client/utils'
 import { queryClient, useTRPC } from '@client/v2-events/trpc'
 
 import { useCanAccessEventWithScopes } from '@client/v2-events/hooks/useCanAccessEventWithScopes'
-import { removeCachedFiles } from '../files/cache'
 
 const messages = defineMessages({
   offlineTitle: {
@@ -71,12 +69,6 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
   const event = events.getEvent.useGetOrDownloadEvent(eventId)
   const validatorContext = useValidatorContext(event)
 
-  const maybeAuth = useAuthentication()
-  const authentication = getOrThrow(
-    maybeAuth,
-    'Authentication is not available but is required'
-  )
-
   const { getRemoteDraftByEventId } = useDrafts()
   const draft = getRemoteDraftByEventId(event.id)
   const { eventConfiguration: configuration } = useEventConfiguration(
@@ -91,48 +83,20 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
       : eventState
   }, [draft, event, configuration])
 
-  const assignmentStatus = getAssignmentStatus(
-    eventStateWithDraft,
-    authentication.sub
-  )
-
   const { formatMessage } = useIntlFormatMessageWithFlattenedParams()
 
   const formConfig = getDeclaration(configuration)
 
   const annotation = useMemo((): EventState | undefined => {
-    // Collect annotations from all past non-READ actions that have annotation fields
-    const pastActionsWithAnnotation = configuration.actions
-      .filter((a) => a.type !== ActionType.READ)
-      .filter((a) => getActionAnnotationFields(a).length > 0)
-      .reduce<EventState>(
-        (acc, actionConfig) => ({
-          ...acc,
-          ...getAnnotationForActionType({
-            event,
+    const merged = aggregateActionAnnotations(event)
+    const withDraft =
+      draft?.action.annotation != null
+        ? deepMerge(merged, draft.action.annotation)
+        : merged
+    const cleaned = deepDropNulls(withDraft)
 
-            actionType: actionConfig.type,
-            draft
-          })
-        }),
-        {}
-      )
-
-    return Object.keys(pastActionsWithAnnotation).length > 0
-      ? pastActionsWithAnnotation
-      : undefined
-  }, [configuration.actions, event, draft])
-
-  useEffect(() => {
-    return () => {
-      if (assignmentStatus === AssignmentStatus.ASSIGNED_TO_SELF) {
-        return
-      }
-      void (async () => {
-        await removeCachedFiles(event)
-      })()
-    }
-  }, [event, assignmentStatus])
+    return Object.keys(cleaned).length > 0 ? cleaned : undefined
+  }, [event, draft])
 
   const actionConfiguration = configuration.actions.find(
     (a) => a.type === ActionType.READ
@@ -146,8 +110,9 @@ function ReadonlyViewContent({ eventId }: { eventId: UUID }) {
   return (
     <ReviewComponent.Body
       readonlyMode
+      anchor={recordAnchorDate(eventStateWithDraft)}
       annotation={annotation}
-      attachmentPath={`events/${eventId}/`}
+      attachmentPath={eventAttachmentPath(eventId)}
       form={eventStateWithDraft.declaration}
       formConfig={formConfig}
       reviewFields={fields}
@@ -183,13 +148,14 @@ function ReadonlyView() {
   const trpc = useTRPC()
 
   if (!canAccessEventWithScopes()) {
-    navigate(ROUTES.V2.EVENTS.EVENT.buildPath({ eventId }, { backTo }))
+    navigate(ROUTES.V2.EVENTS.EVENT.buildPath({ eventId }, { backTo }), {
+      replace: true
+    })
     return null
   }
 
-  const isCachedAsView = queryClient.getQueryData([['view-event', eventId]])
   const isCachedAsAssigned = queryClient.getQueryData(
-    trpc.event.get.queryKey({ eventId, waitFor: false })
+    trpc.event.get.queryKey({ eventId })
   )
 
   // React Query pauses queries when the browser is offline, so the suspense
@@ -197,7 +163,7 @@ function ReadonlyView() {
   // the user opens a record they have not previously downloaded.
   // Render a clear message instead — useOnlineStatus re-renders this when
   // the connection returns, so the content loads automatically.
-  if (!isOnline && !isCachedAsView && !isCachedAsAssigned) {
+  if (!isOnline && !isCachedAsAssigned) {
     return <OfflineRecordMessage />
   }
 
