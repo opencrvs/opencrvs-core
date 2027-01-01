@@ -41,21 +41,25 @@ const REINDEX_CONCURRENCY = 4
 
 const PROGRESS_WRITE_INTERVAL_MS = 2000
 
-/** Sends a batch of records to country config, which writes them to its analytics database. */
+/**
+ * Sends a batch of records to country config, which writes them to its analytics database.
+ * A full reindex sends large batches, so the request has no time limit unless the caller passes a `signal`.
+ */
 export async function reindexBatchToCountryConfig(
-  batch: EventDocument[]
+  batch: EventDocument[],
+  signal?: AbortSignal
 ): Promise<void> {
   const start = new Date()
 
   const url = new URL('/reindex', env.COUNTRY_CONFIG_URL)
-  const response = await fetch(
-    url,
-    withCoreSignature(getCoreSigningKey(), url, {
+  const response = await fetch(url, {
+    ...withCoreSignature(getCoreSigningKey(), url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(batch)
-    })
-  )
+    }),
+    signal
+  })
   const batchId = batch[0]?.id ?? 'unknown'
   logger.info(
     `Batch ${batchId}: Reindex batch to country config took ${new Date().valueOf() - start.valueOf()} ms`

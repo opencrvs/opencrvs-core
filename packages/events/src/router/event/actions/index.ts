@@ -422,6 +422,9 @@ const SYSTEM_USER_ALLOWED_ACTIONS = [
   ActionType.REQUEST_CORRECTION
 ] as const
 
+/** `accept` waits for the analytics of country config, so a slow analytics database must not hold it open. */
+const ANALYTICS_REQUEST_TIMEOUT_MS = 10_000
+
 /**
  * Most actions share a similar model, where the action is first requested, and then either synchronously or asynchronously
  * accepted or rejected, via the notify API. The notify APIs are HTTP APIs served by the countryconfig.
@@ -576,7 +579,12 @@ export function getDefaultActionProcedures(
         // When another system, such as mosip-api, calls `accept`, country config does not know
         // that the action was accepted. Core sends the event, so that country config can write it
         // to analytics. The action is already stored, so a failure here must not fail `accept`.
-        await reindexBatchToCountryConfig([updatedEvent]).catch((error) => {
+        // An error would also not cause a retry: mosip-api calls `accept` only once. The next
+        // confirmed action on the event, or a reindex, adds the missing row.
+        await reindexBatchToCountryConfig(
+          [updatedEvent],
+          AbortSignal.timeout(ANALYTICS_REQUEST_TIMEOUT_MS)
+        ).catch((error) => {
           logger.error(
             { err: error, eventId: event.id, actionType },
             'Accepted action was not written to the analytics of country config'
