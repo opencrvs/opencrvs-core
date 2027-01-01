@@ -8,18 +8,28 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { DateValue, NameFieldValue, TextValue } from '@opencrvs/toolkit/events'
+import {
+  AgeValue,
+  DateValue,
+  NameFieldValue,
+  TextValue
+} from '@opencrvs/toolkit/events'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { verifyNid } from '../mosip-api'
 import { z } from 'zod'
 
-export const VerifySchema = z.object({
-  nid: TextValue,
-  dob: DateValue,
-  name: NameFieldValue,
-  gender: TextValue.optional(),
-  transactionId: z.string().optional()
-})
+export const VerifySchema = z
+  .object({
+    nid: TextValue,
+    dob: DateValue.optional(),
+    age: AgeValue.optional(),
+    name: NameFieldValue,
+    gender: TextValue.optional(),
+    transactionId: z.string().optional()
+  })
+  .refine(({ dob, age }) => dob !== undefined || age !== undefined, {
+    message: 'Either dob or age is required'
+  })
 
 /** Handles the calls coming from OpenCRVS countryconfig */
 export const verifyHandler = async (
@@ -32,7 +42,8 @@ export const verifyHandler = async (
     response: { authStatus }
   } = await verifyNid({
     nid: body.nid,
-    dob: body.dob.replaceAll('-', '/'),
+    dob: body.dob?.replaceAll('-', '/'),
+    age: body.age?.age.toString(),
     name: [
       {
         language: 'eng',

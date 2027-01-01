@@ -37,6 +37,7 @@ interface AuthParams {
   individualIdType: string
   demographicData: {
     dob?: string
+    age?: string
     name?: IdentityInfo[]
     gender?: IdentityInfo[]
   }

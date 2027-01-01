@@ -8,10 +8,21 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
+import { differenceInYears } from 'date-fns'
 import { RouteHandlerMethod } from 'fastify'
 import identities from '../mock-identities.json' with { type: 'json' }
 import { decryptAuthData } from './crypto'
 import { PRIVATE_KEY } from '../constants'
+
+/**
+ * MOSIP checks that the person is at least the given age, not exactly that age.
+ * It rejects age 0.
+ */
+function isAtLeastAge(minAge: number, birthDate: string) {
+  return (
+    minAge > 0 && differenceInYears(new Date(), new Date(birthDate)) >= minAge
+  )
+}
 
 export const idAuthenticationHandler: RouteHandlerMethod = async (
   request,
@@ -82,7 +93,34 @@ export const idAuthenticationHandler: RouteHandlerMethod = async (
     }
   }
 
-  if (authParams.demographics.dob !== identity.birthDate.replaceAll('-', '/')) {
+  const { dob, age } = authParams.demographics
+  const isDobSent = dob !== undefined
+  const isAgeSent = age !== undefined
+
+  if (isAgeSent && !isAtLeastAge(Number(age), identity.birthDate)) {
+    return {
+      transactionID,
+      version: '1.0',
+      id: 'mosip.identity.auth',
+      errors: [
+        {
+          errorCode: 'IDA-DEA-001',
+          errorMessage: 'Demographic data age did not match',
+          actionMessage: 'Please re-enter your age'
+        }
+      ],
+      responseTime: new Date().toISOString(),
+      response: {
+        authStatus: false,
+        authToken
+      }
+    }
+  }
+
+  if (
+    (isDobSent || !isAgeSent) &&
+    dob !== identity.birthDate.replaceAll('-', '/')
+  ) {
     return {
       transactionID,
       version: '1.0',
