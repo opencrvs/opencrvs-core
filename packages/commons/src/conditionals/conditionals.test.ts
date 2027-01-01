@@ -34,6 +34,23 @@ import { UUID } from '../uuid'
 import { EventStatus, InherentFlags } from '../client'
 import { getEventWithCompleteAcceptedActions } from '../events/utils'
 
+/**
+ * Jest runs commons tests in Node, where client functions do not run.
+ * Tests that check the browser behaviour of client functions call this
+ * inside their describe block.
+ */
+function stubBrowserWindow() {
+  beforeAll(() => {
+    Object.defineProperty(globalThis, 'window', {
+      value: globalThis,
+      configurable: true
+    })
+  })
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, 'window')
+  })
+}
+
 const DEFAULT_FORM = {
   'applicant.name': 'John Doe',
   'applicant.dob': '1990-01-02',
@@ -2514,6 +2531,8 @@ describe('isGreaterThan and isLessThan conditionals', () => {
 })
 
 describe('customClientValidator', () => {
+  stubBrowserWindow()
+
   function params(form: EventState): FormConditionalParameters {
     return {
       $form: form,
@@ -2583,6 +2602,8 @@ describe('customClientValidator', () => {
 })
 
 describe('customClientEvaluation', () => {
+  stubBrowserWindow()
+
   it('serialises the function into a FieldReference descriptor with $$code', () => {
     const computation = (value: unknown) => Number(value) * 2
     const descriptor = field('amount').customClientEvaluation(computation)
