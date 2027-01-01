@@ -8,7 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import type { FieldValue } from '@opencrvs/toolkit/events'
+import type { AgeValue, FieldValue } from '@opencrvs/toolkit/events'
 import { z } from 'zod'
 
 export const BirthRequestFieldsSchema = z.looseObject({
@@ -73,13 +73,14 @@ export const MosipCorrectionPayloadSchema = z.object({
 })
 
 const FieldValueSchema = z.custom<FieldValue>(() => true)
+const AgeValueSchema = z.custom<AgeValue>(() => true)
 
 export const VerifyNidPayloadSchema = z
   .object({
     nid: FieldValueSchema,
     gender: FieldValueSchema.optional(),
     dob: FieldValueSchema.optional(),
-    age: FieldValueSchema.optional(),
+    age: AgeValueSchema.optional(),
     name: FieldValueSchema,
     transactionId: z.string().optional()
   })

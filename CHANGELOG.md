@@ -5,7 +5,7 @@
 ### Bug fixes
 
 - **A death record sent to MOSIP is registered again.** Before, the record stayed declared with "No actions available", because `mosip-api` sent the `child.nid` field when it confirmed the registration, and death records do not have that field. [#14748](https://github.com/opencrvs/opencrvs-core/issues/14748)
-- **The National ID of a person with an age and no date of birth is checked with MOSIP.** Before, `packages/testland` skipped the check, and the identity status stayed "Pending verification". `verifyNid` from `@opencrvs/mosip` now accepts `dob`, `age` or both. **Action:** if your country configuration calls `verifyNid` only when there is a date of birth, send `age` when the date of birth is unknown. This needs `mosip-api` 2.1.6 or later. [#14863](https://github.com/opencrvs/opencrvs-core/issues/14863)
+- **The National ID of a person with an age and no date of birth is checked with MOSIP.** Before, `packages/testland` skipped the check, and the identity status stayed "Pending verification". `verifyNid` from `@opencrvs/mosip` now accepts `dob`, `age` or both. **Action:** if your country configuration calls `verifyNid` only when there is a date of birth, send `age` (the value of an `AGE` field, `{ age, asOfDateRef }`) when the date of birth is unknown. This needs `mosip-api` 2.1.6 or later. [#14863](https://github.com/opencrvs/opencrvs-core/issues/14863)
 
 ## 2.1.5
 

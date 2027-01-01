@@ -19,6 +19,7 @@ import { createMosipInteropClient } from '@opencrvs/mosip/api'
 import {
   Action,
   ActionType,
+  AgeValue,
   DeclarationUpdateActions,
   EventDocument,
   EventState,
@@ -71,12 +72,15 @@ function canChangeDeclaration(event: EventDocument) {
 /**
  * Returns `undefined` when the person is already authenticated, or when the
  * declaration does not have enough data for MOSIP to check the National ID.
+ *
+ * Age 0 is sent too, although MOSIP 1.2.1.3 and later reject it. The status is
+ * then "Unverified ID". Without a check it would stay "Pending verification".
  */
 function getIdentityToVerify(declaration: EventState, person: string) {
   const nid = declaration[`${person}.nid`]
   const name = declaration[`${person}.name`]
   const dob = declaration[`${person}.dob`]
-  const age = declaration[`${person}.age`]
+  const age = declaration[`${person}.age`] as AgeValue | undefined
 
   if (declaration[`${person}.verified`] === 'authenticated') {
     return undefined

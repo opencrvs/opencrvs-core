@@ -127,3 +127,19 @@ describe.each([
     })
   }
 )
+
+it('marks the ID of a deceased infant with age 0 as failed', async () => {
+  verifyNid.mockReset()
+  verifyNid.mockResolvedValue('failed')
+  const age = { age: 0, asOfDateRef: 'eventDetails.date' }
+
+  const body = await confirmDeclaration(onDeathActionHandler, {
+    'deceased.name': NAME,
+    'deceased.nid': NID,
+    'deceased.age': age
+  })
+
+  expect(verifyNid).toHaveBeenCalledTimes(1)
+  expect(verifyNid.mock.calls[0][0].age).toEqual(age)
+  expect(body).toEqual({ declaration: { 'deceased.verified': 'failed' } })
+})
