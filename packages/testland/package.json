@@ -105,7 +105,7 @@
     "envalid": "^8.0.0",
     "esbuild": "^0.18.9",
     "google-libphonenumber": "^3.2.32",
-    "handlebars": "^4.7.9",
+    "handlebars": "^4.7.10",
     "hapi-auth-jwt2": "10.4.0",
     "hapi-pino": "^9.0.0",
     "joi": "^17.4.0",
