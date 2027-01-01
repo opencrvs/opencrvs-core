@@ -581,6 +581,8 @@ export function getDefaultActionProcedures(
         // to analytics. The action is already stored, so a failure here must not fail `accept`.
         // An error would also not cause a retry: mosip-api calls `accept` only once. The next
         // confirmed action on the event, or a reindex, adds the missing row.
+        // TODO: Replace this with a trigger that tells country config the status of the action.
+        // See https://github.com/opencrvs/opencrvs-core/issues/14879
         await reindexBatchToCountryConfig(
           [updatedEvent],
           AbortSignal.timeout(ANALYTICS_REQUEST_TIMEOUT_MS)
