@@ -42,7 +42,7 @@ const REINDEX_CONCURRENCY = 4
 const PROGRESS_WRITE_INTERVAL_MS = 2000
 
 /** Sends a batch of records to country config, which writes them to its analytics database. */
-async function reindexBatchToCountryConfig(
+export async function reindexBatchToCountryConfig(
   batch: EventDocument[]
 ): Promise<void> {
   const start = new Date()

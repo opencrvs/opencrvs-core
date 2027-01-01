@@ -556,6 +556,7 @@ If the secret `countryconfig-integration-client` does not exist, the `opencrvs-s
 - The v2 birth and death certificates and certified copies of the example country configs (`packages/countryconfig-template` and `packages/testland`) now register the font Noto Sans, which their templates use. Before, the configs of the birth certified copy, the death certificate and the death certified copy registered only Libre Baskerville. The client printed the text in that wider font, so the title, the caution text and the place of registration were cut off. The French text on these certificates is also correct now. If your country config copied these certificate configs, add `Noto Sans` to `fonts` and put it first. [#14801](https://github.com/opencrvs/opencrvs-core/issues/14801)
 - The restore of `dump` backups of PostgreSQL now restores the roles of a database, and `postgres-on-deploy` lets the restored roles log in. [#14757](https://github.com/opencrvs/opencrvs-core/pull/14757)
 - **The E-Signet button is disabled until a new record is saved.** Before, a user on a slow connection could open E-Signet too early, and the authentication failed. [#14836](https://github.com/opencrvs/opencrvs-core/pull/14836)
+- An action that an external system accepts later, for example a birth registration that MOSIP accepts, now shows on the dashboards immediately. Before, it was missing from analytics until the next action on the record. To add the records that are already missing, run a reindex. [#14844](https://github.com/opencrvs/opencrvs-core/issues/14844)
 
 ### Security
 

@@ -63,6 +63,7 @@ import {
   getVersionedEventConfigurationById
 } from '@events/service/config/config'
 import { TrpcUserContext } from '@events/context'
+import { reindexBatchToCountryConfig } from '@events/service/reindex'
 import { writeAuditLog } from '@events/storage/postgres/events/auditLog'
 import { validateActionPayloadStructure } from '@events/router/middleware/validate/utils'
 import {
@@ -558,7 +559,7 @@ export function getDefaultActionProcedures(
           return getEventById(input.eventId)
         }
 
-        return processAction(
+        const updatedEvent = await processAction(
           {
             ...input,
             originalActionId: actionId
@@ -571,6 +572,18 @@ export function getDefaultActionProcedures(
             configuration
           }
         )
+
+        // When another system, such as mosip-api, calls `accept`, country config does not know
+        // that the action was accepted. Core sends the event, so that country config can write it
+        // to analytics. The action is already stored, so a failure here must not fail `accept`.
+        await reindexBatchToCountryConfig([updatedEvent]).catch((error) => {
+          logger.error(
+            { err: error, eventId: event.id, actionType },
+            'Accepted action was not written to the analytics of country config'
+          )
+        })
+
+        return updatedEvent
       }),
 
     reject: systemOnlyProcedure
