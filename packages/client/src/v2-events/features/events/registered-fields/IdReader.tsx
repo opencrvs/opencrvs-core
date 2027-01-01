@@ -11,14 +11,15 @@
 import React from 'react'
 import styled from 'styled-components'
 import {
+  FormConditionalContext,
   EventState,
   IdReaderField,
   IdReaderFieldValue,
   QrReaderFieldValue,
   isQrReaderFieldType
 } from '@opencrvs/commons/client'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
 import { FormFieldGenerator } from '@client/v2-events/components/forms/FormFieldGenerator'
+import { FormContextValues } from '@client/v2-events/components/forms/formValues'
 
 const SubComponentStack = styled.div`
   & > section {
@@ -44,21 +45,25 @@ function getQrFieldValue(fields: IdReaderField['methods'], values: EventState) {
 function IdReaderInput({
   id,
   methods,
+  annotates,
+  siblingValues,
+  conditionalContext,
   onChange
 }: {
   id: string
   methods: IdReaderField['methods']
+  conditionalContext: FormConditionalContext
   onChange: (data: IdReaderFieldValue) => void
-}) {
-  const validatorContext = useValidatorContext()
-
+} & FormContextValues) {
   return (
     <SubComponentStack>
       <FormFieldGenerator
+        annotates={annotates}
         attachmentPath={null}
+        conditionalContext={conditionalContext}
         fields={methods}
         id={id}
-        validatorContext={validatorContext}
+        siblingValues={siblingValues}
         onFormChange={(values) => {
           /**
            * Extracts the actual value from nested field definitions (passed as `methods`)

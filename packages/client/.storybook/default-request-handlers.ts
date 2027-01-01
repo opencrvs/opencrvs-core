@@ -9,9 +9,8 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { http, graphql, HttpResponse } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { mockOfflineData } from '../src/tests/mock-offline-data'
 import forms from '../src/tests/forms.json'
 import { AppRouter } from '../src/v2-events/trpc'
@@ -24,13 +23,14 @@ import {
   generateWorkqueues,
   TENNIS_CLUB_MEMBERSHIP,
   UUID,
-  tennisClubMembershipEvent,
-  footballClubMembershipEvent,
-  libraryMembershipEvent,
-  TestUserRole,
   AuditLogEntry,
+  AdministrativeArea,
+  Location,
   V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS,
-  V2_DEFAULT_MOCK_LOCATIONS
+  V2_DEFAULT_MOCK_LOCATIONS,
+  versionedTennisClubMembershipEvent,
+  versionedFootballClubMembershipEvent,
+  versionedLibraryMembershipEvent
 } from '@opencrvs/commons/client'
 import { testDataGenerator } from '@client/tests/test-data-generators'
 
@@ -53,9 +53,38 @@ export const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
+
+/**
+ * Mocks of the location and administrative area lists for a story.
+ *
+ * The client fetches the lists with `sync`. When the client has no cache, it
+ * sends no `since`, and the mock returns the whole list. When the client
+ * already has a cache, it sends `since`, and the mock returns no rows, because
+ * the mock lists never change. `list` returns the whole list, for code that
+ * calls it directly.
+ */
+export function locationListHandlers({
+  locations,
+  administrativeAreas
+}: {
+  locations: Location[]
+  administrativeAreas: AdministrativeArea[]
+}) {
+  return [
+    tRPCMsw.locations.list.query(() => locations),
+    tRPCMsw.administrativeAreas.list.query(() => administrativeAreas),
+    tRPCMsw.locations.sync.query(({ since }) => ({
+      syncedAt: new Date().toISOString(),
+      locations: since ? [] : locations
+    })),
+    tRPCMsw.administrativeAreas.sync.query(({ since }) => ({
+      syncedAt: new Date().toISOString(),
+      administrativeAreas: since ? [] : administrativeAreas
+    }))
+  ]
+}
 
 export const handlers = {
   ping: [
@@ -87,279 +116,17 @@ export const handlers = {
   events: [
     tRPCMsw.event.config.get.query(() => {
       return [
-        tennisClubMembershipEvent,
-        footballClubMembershipEvent,
-        libraryMembershipEvent
+        versionedTennisClubMembershipEvent,
+        versionedFootballClubMembershipEvent,
+        versionedLibraryMembershipEvent
       ]
     })
   ],
-  eventLocations: [
-    tRPCMsw.locations.list.query(() => {
-      return V2_DEFAULT_MOCK_LOCATIONS
-    }),
-    tRPCMsw.administrativeAreas.list.query(() => {
-      return V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS
-    })
-  ],
-  getUserRoles: [
-    graphql.query('getUserRoles', () => {
-      return HttpResponse.json({
-        data: {
-          getUserRoles: [
-            {
-              id: 'FIELD_AGENT',
-              label: {
-                id: 'userRole.fieldAgent',
-                defaultMessage: 'Field Agent',
-                description: 'Name for user role Field Agent',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'POLICE_OFFICER',
-              label: {
-                id: 'userRole.policeOfficer',
-                defaultMessage: 'Police Officer',
-                description: 'Name for user role Police Officer',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'HOSPITAL_CLERK',
-              label: {
-                id: 'userRole.hospitalClerk',
-                defaultMessage: 'Hospital Clerk',
-                description: 'Name for user role Hospital Clerk',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'HEALTHCARE_WORKER',
-              label: {
-                id: 'userRole.healthcareWorker',
-                defaultMessage: 'Healthcare Worker',
-                description: 'Name for user role Healthcare Worker',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'COMMUNITY_LEADER',
-              label: {
-                id: 'userRole.communityLeader',
-                defaultMessage: 'Community Leader',
-                description: 'Name for user role Community Leader',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'REGISTRATION_AGENT',
-              label: {
-                id: 'userRole.registrationAgent',
-                defaultMessage: 'Registration Agent',
-                description: 'Name for user role Registration Agent',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-edit',
-                'record.declaration-submit-for-approval',
-                'record.declaration-submit-for-updates',
-                'record.declaration-archive',
-                'record.declaration-reinstate',
-                'record.registration-request-correction',
-                'performance.read',
-                'performance.read-dashboards',
-                'organisation.read-locations:my-office',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'LOCAL_REGISTRAR',
-              label: {
-                id: 'userRole.localRegistrar',
-                defaultMessage: 'Local Registrar',
-                description: 'Name for user role Local Registrar',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.read',
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-edit',
-                'record.declaration-submit-for-updates',
-                'record.review-duplicates',
-                'record.declaration-archive',
-                'record.declaration-reinstate',
-                'record.register',
-                'record.registration-correct',
-                'record.unassign-others',
-                'performance.read',
-                'performance.read-dashboards',
-                'profile.electronic-signature',
-                'organisation.read-locations:my-office',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'LOCAL_SYSTEM_ADMIN',
-              label: {
-                id: 'userRole.localSystemAdmin',
-                defaultMessage: 'Local System Admin',
-                description: 'Name for user role Local System Admin',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'user.read:my-office',
-                'user.create:my-jurisdiction',
-                'organisation.read-locations:my-jurisdiction',
-                'performance.read',
-                'performance.read-dashboards',
-                'performance.vital-statistics-export'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'NATIONAL_SYSTEM_ADMIN',
-              label: {
-                id: 'userRole.nationalSystemAdmin',
-                defaultMessage: 'National System Admin',
-                description: 'Name for user role National System Admin',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'user.create:all',
-                'user.read:all',
-                'user.edit',
-                'organisation.read-locations:all',
-                'performance.read',
-                'performance.read-dashboards',
-                'performance.vital-statistics-export',
-                'config.update:all'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'PERFORMANCE_MANAGER',
-              label: {
-                id: 'userRole.performanceManager',
-                defaultMessage: 'Performance Manager',
-                description: 'Name for user role Performance Manager',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'performance.read',
-                'performance.read-dashboards',
-                'performance.vital-statistics-export'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'NATIONAL_REGISTRAR',
-              label: {
-                id: 'userRole.nationalRegistrar',
-                defaultMessage: 'National Registrar',
-                description: 'Name for user role National Registrar',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-edit',
-                'record.declaration-submit-for-updates',
-                'record.review-duplicates',
-                'record.declaration-archive',
-                'record.declaration-reinstate',
-                'record.register',
-                'record.registration-correct',
-                'record.unassign-others',
-                'performance.read',
-                'performance.read-dashboards',
-                'performance.vital-statistics-export',
-                'profile.electronic-signature',
-                'organisation.read-locations:my-office',
-                'user.read:my-office',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            }
-          ]
-        }
-      })
-    })
-  ],
+  eventLocations: locationListHandlers({
+    locations: V2_DEFAULT_MOCK_LOCATIONS,
+    administrativeAreas: V2_DEFAULT_MOCK_ADMINISTRATIVE_AREAS
+  }),
   files: [
-    http.get('/api/presigned-url/:filePath*', async (req) => {
-      return HttpResponse.json({
-        presignedURL: `http://localhost:3535/ocrvs/tree.svg`
-      })
-    }),
     http.post('/api/upload', async (req) => {
       const formData = await req.request.formData()
 
@@ -500,591 +267,6 @@ export const handlers = {
         headers: {
           'Content-Type': 'image/svg+xml',
           'Cache-Control': 'no-cache'
-        }
-      })
-    })
-  ],
-  registrationHome: [
-    graphql.query('registrationHome', () => {
-      return HttpResponse.json({
-        data: {
-          inProgressTab: {
-            totalItems: 0,
-            results: [],
-            __typename: 'EventSearchResultSet'
-          },
-          notificationTab: {
-            totalItems: 0,
-            results: [],
-            __typename: 'EventSearchResultSet'
-          },
-          reviewTab: {
-            totalItems: 0,
-            results: [],
-            __typename: 'EventSearchResultSet'
-          },
-          rejectTab: {
-            totalItems: 0,
-            results: [],
-            __typename: 'EventSearchResultSet'
-          },
-          approvalTab: {
-            totalItems: 0,
-            results: [],
-            __typename: 'EventSearchResultSet'
-          },
-          externalValidationTab: {
-            totalItems: 0,
-            results: [],
-            __typename: 'EventSearchResultSet'
-          },
-          printTab: {
-            totalItems: 0,
-            results: [],
-            __typename: 'EventSearchResultSet'
-          },
-          issueTab: {
-            totalItems: 0,
-            results: [],
-            __typename: 'EventSearchResultSet'
-          }
-        }
-      })
-    })
-  ],
-  corrections: [
-    graphql.query('getTotalCorrections', () => {
-      return HttpResponse.json({
-        data: {
-          getTotalCorrections: []
-        }
-      })
-    })
-  ],
-  metrics: [
-    graphql.query('getTotalMetrics', () => {
-      return HttpResponse.json({
-        data: {
-          getTotalMetrics: {
-            estimated: {
-              totalEstimation: 0,
-              maleEstimation: 0,
-              femaleEstimation: 0,
-              locationId: null,
-              locationLevel: null,
-              __typename: 'EstimatedMetrics'
-            },
-            results: [],
-            __typename: 'TotalMetrics'
-          }
-        }
-      })
-    })
-  ],
-  roles: [
-    graphql.query('getUserRoles', () => {
-      return HttpResponse.json({
-        data: {
-          getUserRoles: [
-            {
-              id: 'FIELD_AGENT',
-              label: {
-                id: 'userRole.fieldAgent',
-                defaultMessage: 'Field Agent',
-                description: 'Name for user role Field Agent',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'POLICE_OFFICER',
-              label: {
-                id: 'userRole.policeOfficer',
-                defaultMessage: 'Police Officer',
-                description: 'Name for user role Police Officer',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'HOSPITAL_CLERK',
-              label: {
-                id: 'userRole.hospitalClerk',
-                defaultMessage: 'Hospital Clerk',
-                description: 'Name for user role Hospital Clerk',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'HEALTHCARE_WORKER',
-              label: {
-                id: 'userRole.healthcareWorker',
-                defaultMessage: 'Healthcare Worker',
-                description: 'Name for user role Healthcare Worker',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'COMMUNITY_LEADER',
-              label: {
-                id: 'userRole.communityLeader',
-                defaultMessage: 'Community Leader',
-                description: 'Name for user role Community Leader',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-submit-incomplete',
-                'record.declaration-submit-for-review',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'REGISTRATION_AGENT',
-              label: {
-                id: 'userRole.registrationAgent',
-                defaultMessage: 'Registration Agent',
-                description: 'Name for user role Registration Agent',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-edit',
-                'record.declaration-submit-for-approval',
-                'record.declaration-submit-for-updates',
-                'record.declaration-archive',
-                'record.declaration-reinstate',
-                'record.registration-request-correction',
-                'performance.read',
-                'performance.read-dashboards',
-                'organisation.read-locations:my-office',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'LOCAL_REGISTRAR',
-              label: {
-                id: 'userRole.localRegistrar',
-                defaultMessage: 'Local Registrar',
-                description: 'Name for user role Local Registrar',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.read',
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-edit',
-                'record.declaration-submit-for-updates',
-                'record.review-duplicates',
-                'record.declaration-archive',
-                'record.declaration-reinstate',
-                'record.register',
-                'record.registration-correct',
-                'record.unassign-others',
-                'performance.read',
-                'performance.read-dashboards',
-                'profile.electronic-signature',
-                'organisation.read-locations:my-office',
-                'user.read:my-office',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'LOCAL_SYSTEM_ADMIN',
-              label: {
-                id: 'userRole.localSystemAdmin',
-                defaultMessage: 'Local System Admin',
-                description: 'Name for user role Local System Admin',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'user.read:my-office',
-                'user.create:my-jurisdiction',
-                'organisation.read-locations:my-jurisdiction',
-                'performance.read',
-                'performance.read-dashboards',
-                'performance.vital-statistics-export'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'NATIONAL_SYSTEM_ADMIN',
-              label: {
-                id: 'userRole.nationalSystemAdmin',
-                defaultMessage: 'National System Admin',
-                description: 'Name for user role National System Admin',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'user.create:all',
-                'user.read:all',
-                'user.edit',
-                'organisation.read-locations:all',
-                'performance.read',
-                'performance.read-dashboards',
-                'performance.vital-statistics-export',
-                'config.update:all'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'PERFORMANCE_MANAGER',
-              label: {
-                id: 'userRole.performanceManager',
-                defaultMessage: 'Performance Manager',
-                description: 'Name for user role Performance Manager',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'performance.read',
-                'performance.read-dashboards',
-                'performance.vital-statistics-export'
-              ],
-              __typename: 'UserRole'
-            },
-            {
-              id: 'NATIONAL_REGISTRAR',
-              label: {
-                id: 'userRole.nationalRegistrar',
-                defaultMessage: 'National Registrar',
-                description: 'Name for user role National Registrar',
-                __typename: 'I18nMessage'
-              },
-              scopes: [
-                'record.declare-birth',
-                'record.declare-death',
-                'record.declare-marriage',
-                'record.declaration-edit',
-                'record.declaration-submit-for-updates',
-                'record.review-duplicates',
-                'record.declaration-archive',
-                'record.declaration-reinstate',
-                'record.register',
-                'record.registration-correct',
-                'record.unassign-others',
-                'performance.read',
-                'performance.read-dashboards',
-                'performance.vital-statistics-export',
-                'profile.electronic-signature',
-                'organisation.read-locations:my-office',
-                'user.read:my-office',
-                'search.birth',
-                'search.death',
-                'search.marriage'
-              ],
-              __typename: 'UserRole'
-            }
-          ]
-        }
-      })
-    })
-  ],
-  systemRoles: [
-    graphql.query('getSystemRoles', () => {
-      return HttpResponse.json({
-        data: {
-          getSystemRoles: [
-            {
-              id: '677e3de85315af4a26542652',
-              value: 'FIELD_AGENT',
-              roles: [
-                {
-                  _id: '677e3eb03a423676c3af1b55',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'Field Agent',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: 'Agent de terrain',
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                },
-                {
-                  _id: '677e3eb03a423676c3af1b56',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'Police Officer',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: 'Officier de police',
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                },
-                {
-                  _id: '677e3eb03a423676c3af1b57',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'Hospital Clerk',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: "Commis d'hôpital",
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                },
-                {
-                  _id: '677e3eb03a423676c3af1b58',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'Healthcare Worker',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: 'Personnel de santé',
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                },
-                {
-                  _id: '677e3eb03a423676c3af1b59',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'Community Leader',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: 'Leader communautaire',
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                }
-              ],
-              __typename: 'SystemRole'
-            },
-            {
-              id: '677e3de85315af4a26542653',
-              value: 'REGISTRATION_AGENT',
-              roles: [
-                {
-                  _id: '677e3eb03a423676c3af1b5f',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'Registration Agent',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: "Agent d'enregistrement",
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                }
-              ],
-              __typename: 'SystemRole'
-            },
-            {
-              id: '677e3de85315af4a26542655',
-              value: 'LOCAL_SYSTEM_ADMIN',
-              roles: [
-                {
-                  _id: '677e3eb03a423676c3af1b68',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'Local System Admin',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: 'Administrateur système local',
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                }
-              ],
-              __typename: 'SystemRole'
-            },
-            {
-              id: '677e3de85315af4a26542656',
-              value: 'NATIONAL_SYSTEM_ADMIN',
-              roles: [
-                {
-                  _id: '677e3eb03a423676c3af1b6f',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'National System Admin',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: 'Administrateur système national',
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                }
-              ],
-              __typename: 'SystemRole'
-            },
-            {
-              id: '677e3de85315af4a26542657',
-              value: 'PERFORMANCE_MANAGEMENT',
-              roles: [
-                {
-                  _id: '677e3eb03a423676c3af1b71',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'Performance Manager',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: 'Gestion des performances',
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                }
-              ],
-              __typename: 'SystemRole'
-            },
-            {
-              id: '677e3de85315af4a26542654',
-              value: 'LOCAL_REGISTRAR',
-              roles: [
-                {
-                  _id: '677e3eb03a423676c3af1b73',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'Local Registrar',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: 'Registraire local',
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                }
-              ],
-              __typename: 'SystemRole'
-            },
-            {
-              id: '677e3de85315af4a26542658',
-              value: 'NATIONAL_REGISTRAR',
-              roles: [
-                {
-                  _id: '677e3eb03a423676c3af1b79',
-                  labels: [
-                    {
-                      lang: 'en',
-                      label: 'National Registrar',
-                      __typename: 'RoleLabel'
-                    },
-                    {
-                      lang: 'fr',
-                      label: 'Registraire national',
-                      __typename: 'RoleLabel'
-                    }
-                  ],
-                  __typename: 'Role'
-                }
-              ],
-              __typename: 'SystemRole'
-            }
-          ]
-        }
-      })
-    })
-  ],
-  locationsStatistics: [
-    graphql.query('getLocationStatistics', () => {
-      return HttpResponse.json({
-        data: {
-          getLocationStatistics: {
-            population: 0,
-            offices: [],
-            registrars: [],
-            __typename: 'LocationStatistics'
-          },
-          fetchRegistrationCountByStatus: {
-            results: [],
-            total: 0,
-            __typename: 'RegistrationCountByStatus'
-          }
         }
       })
     })
@@ -2221,6 +1403,21 @@ export const handlers = {
       })
     })
   ],
+  countryLogo: [
+    http.get('/api/countryconfig/content/country-logo', () => {
+      // The country config serves the logo as an image, not as a data URL
+      const [header, base64] =
+        mockOfflineData.config.COUNTRY_LOGO.file.split(',')
+      const mimeType = header.match(/^data:(.+);base64$/)?.[1] ?? 'image/png'
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+
+      return new HttpResponse(bytes, {
+        headers: {
+          'Content-Type': mimeType
+        }
+      })
+    })
+  ],
   forms: [
     http.get('/api/forms', () => {
       return HttpResponse.json(forms.forms)
@@ -2270,38 +1467,6 @@ export const handlers = {
         generator.user.registrationAgent().v2,
         generator.user.fieldAgent().v2
       ]
-    })
-  ],
-  userSettings: [
-    graphql.query('getUserByMobile', () => {
-      return HttpResponse.json({
-        data: {
-          getUserByMobile: null
-        }
-      })
-    }),
-    graphql.query('getUserByEmail', () => {
-      return HttpResponse.json({
-        data: {
-          getUserByEmail: null
-        }
-      })
-    }),
-    graphql.mutation('changePhone', (input) => {
-      const isValidCode = input.variables.verifyCode === '000000'
-
-      return HttpResponse.json({
-        data: {
-          changePhone: isValidCode ? 'true' : null
-        }
-      })
-    }),
-    graphql.mutation('changeEmail', (input) => {
-      return HttpResponse.json({
-        data: {
-          changeEmail: 'true'
-        }
-      })
     })
   ],
   referenceData: [

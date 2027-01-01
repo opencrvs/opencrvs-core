@@ -15,7 +15,6 @@ import { setupServer } from 'msw/node'
 import { Provider } from 'react-redux'
 import { IntlProvider } from 'react-intl'
 import { createStore } from 'redux'
-import superjson from 'superjson'
 import {
   ActionConfig,
   ActionType,
@@ -23,12 +22,17 @@ import {
   defineConditional,
   event,
   EventConfig,
+  EventState,
+  field,
+  flag,
   generateEventConfig,
   generateEventDocument,
   generateTranslationConfig,
   ITokenPayload,
   not,
-  TENNIS_CLUB_MEMBERSHIP
+  TENNIS_CLUB_MEMBERSHIP,
+  toVersionedEventConfig,
+  jsonTransformer
 } from '@opencrvs/commons/client'
 import { AppRouter, queryClient, TRPCProvider } from '@client/v2-events/trpc'
 import { userDetails } from '@client/tests/util'
@@ -81,9 +85,59 @@ function withRegisterConditionals(
   })
 }
 
+/** DECLARE adds the 'late' flag when the declaration is late. EDIT removes it. The flag blocks REGISTER. */
+function withLateFlag(): EventConfig {
+  const config = withRegisterConditionals([
+    { type: ConditionalType.ENABLE, conditional: not(flag('late')) }
+  ])
+
+  // generateEventConfig does not accept custom flags, so they are added afterwards.
+  return {
+    ...config,
+    flags: [
+      {
+        id: 'late',
+        label: generateTranslationConfig('Late'),
+        requiresAction: true
+      }
+    ],
+    actions: [
+      ...config.actions.map((action) =>
+        action.type === ActionType.DECLARE
+          ? {
+              ...action,
+              flags: [
+                {
+                  id: 'late',
+                  operation: 'add' as const,
+                  conditional: field('late').isEqualTo('yes')
+                }
+              ]
+            }
+          : action
+      ),
+      {
+        type: ActionType.EDIT,
+        label: generateTranslationConfig('Edit'),
+        flags: [{ id: 'late', operation: 'remove' }],
+        dialogCopy: {
+          notify: generateTranslationConfig('Notify with edits'),
+          declare: generateTranslationConfig('Declare with edits'),
+          register: generateTranslationConfig('Register with edits')
+        }
+      }
+    ]
+  }
+}
+
+const lateRecord = [
+  { type: ActionType.CREATE },
+  { type: ActionType.DECLARE, declarationOverrides: { late: 'yes' } }
+]
+
 const tRPCMsw = createTRPCMsw<AppRouter>({
   links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  transformer: { input: jsonTransformer, output: jsonTransformer }
 })
 
 const server = setupServer()
@@ -116,20 +170,27 @@ function wrapper({ children }: PropsWithChildren) {
   )
 }
 
-async function canDirectlyRegister(config: EventConfig) {
+async function canDirectlyRegister(
+  config: EventConfig,
+  {
+    actions = [{ type: ActionType.CREATE }],
+    editDeclaration
+  }: {
+    actions?: Parameters<typeof generateEventDocument>[0]['actions']
+    editDeclaration?: EventState
+  } = {}
+) {
   server.use(
-    tRPCMsw.event.config.get.query(() => [config]),
+    tRPCMsw.event.config.get.query(() => [toVersionedEventConfig(config)]),
     tRPCMsw.administrativeAreas.list.query(() => [])
   )
 
-  const record = generateEventDocument({
-    configuration: config,
-    actions: [{ type: ActionType.CREATE }]
-  })
+  const record = generateEventDocument({ configuration: config, actions })
 
-  const { result } = renderHook(() => useCanDirectlyRegister(record), {
-    wrapper
-  })
+  const { result } = renderHook(
+    () => useCanDirectlyRegister(record, editDeclaration),
+    { wrapper }
+  )
   await waitFor(() => expect(result.current).not.toBeNull())
 
   return result.current
@@ -161,5 +222,45 @@ describe('useCanDirectlyRegister', () => {
 
     // The declare is not stored yet, so only the simulated one can satisfy the rule.
     expect(await canDirectlyRegister(config)).toBe(true)
+  })
+
+  test('allows register with edits when the edit removes the flag that blocks register', async () => {
+    // The edit clears the field, so the declare does not add the flag again.
+    expect(
+      await canDirectlyRegister(withLateFlag(), { actions: lateRecord })
+    ).toBe(false)
+    expect(
+      await canDirectlyRegister(withLateFlag(), {
+        actions: lateRecord,
+        editDeclaration: { late: null }
+      })
+    ).toBe(true)
+  })
+
+  test('checks the declare conditionals after the edit', async () => {
+    const config = withLateFlag()
+    const declareBlockedByLateFlag = {
+      ...config,
+      actions: config.actions.map((action) =>
+        action.type === ActionType.DECLARE
+          ? {
+              ...action,
+              conditionals: [
+                {
+                  type: ConditionalType.ENABLE,
+                  conditional: not(flag('late'))
+                }
+              ]
+            }
+          : action
+      )
+    }
+
+    expect(
+      await canDirectlyRegister(declareBlockedByLateFlag, {
+        actions: lateRecord,
+        editDeclaration: { late: null }
+      })
+    ).toBe(true)
   })
 })

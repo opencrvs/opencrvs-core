@@ -13,6 +13,7 @@ import {
   AdvancedSearchConfig,
   event,
   field,
+  FieldType,
   user,
   SelectOption
 } from '@opencrvs/toolkit/events'
@@ -126,7 +127,10 @@ export const advancedSearchBirth = [
       field('mother.name', {
         validations: [],
         conditionals: []
-      }).fuzzy()
+      }).fuzzy(),
+      field('mother.maritalStatus', {
+        searchCriteriaLabelPrefix: motherPrefix
+      }).exact()
     ]
   },
   {
@@ -139,10 +143,22 @@ export const advancedSearchBirth = [
       field('father.dob', {
         searchCriteriaLabelPrefix: fatherPrefix
       }).range(),
-      field('father.name', {
-        validations: [],
-        conditionals: []
-      }).fuzzy()
+      // The initial version keeps the father's name in 2 TEXT fields, and v2 keeps it in
+      // the NAME field. The input searches all 3, so it finds the records of both versions.
+      {
+        fieldId: 'father.name',
+        fieldType: 'field',
+        type: FieldType.NAME,
+        config: {
+          type: 'fuzzy',
+          searchFields: ['father.firstname', 'father.surname', 'father.name']
+        },
+        label: {
+          defaultMessage: '',
+          description: 'Label of the father name search input',
+          id: 'birth.search.field.father.name'
+        }
+      }
     ]
   },
   {

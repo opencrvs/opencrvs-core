@@ -14,47 +14,28 @@ import {
   ConditionalType,
   EventConfig,
   EventState,
-  eventQueryDataGenerator,
   flag,
   generateEventDocument,
   getDeclarationFields,
   tennisClubMembershipEvent,
-  ValidatorContext
+  withDeclaration,
+  getDeclaration,
+  getDeclarationPages
 } from '@opencrvs/commons/client'
+import type { ActionFormConditionalContext } from '@opencrvs/commons/client'
+import { generateTestEventlessConditionalContext } from '@client/tests/conditional-context'
 import {
   getChangedDeclarationDiff,
   getCleanedDeclarationDiff,
-  isDeeplyEmpty,
   nullifyClearedNestedFields
 } from './declarationDiff'
 
 const eventConfiguration = tennisClubMembershipEvent
 const fields = getDeclarationFields(tennisClubMembershipEvent)
-const validatorContext: ValidatorContext = {}
+const conditionalContext = generateTestEventlessConditionalContext()
 
 const filledName = { firstname: 'Jane', surname: 'Doe' }
 const emptyName = { firstname: '', surname: '' }
-
-describe('isDeeplyEmpty', () => {
-  it.each([
-    ['undefined', undefined, true],
-    ['null', null, true],
-    ['empty string', '', true],
-    ['empty array', [], true],
-    ['empty object', {}, true],
-    ['array of empties', ['', null, undefined], true],
-    ['nested empty object', { a: '', b: { c: null } }, true],
-    ['NAME-shaped empty value', emptyName, true],
-    ['non-empty string', 'Jane', false],
-    ['number zero', 0, false],
-    ['boolean false', false, false],
-    ['array with value', [0], false],
-    ['object with value', { a: 'x' }, false],
-    ['NAME-shaped value', filledName, false]
-  ] as const)('returns %s for %s', (_label, value, expected) => {
-    expect(isDeeplyEmpty(value)).toBe(expected)
-  })
-})
 
 describe('nullifyClearedNestedFields', () => {
   it('nulls nested address lines omitted from a partial correction payload', () => {
@@ -115,7 +96,7 @@ describe('getChangedDeclarationDiff', () => {
       form,
       previousFormValues,
       eventConfiguration,
-      validatorContext
+      conditionalContext
     )
 
     expect(result).toEqual({ 'applicant.email': null })
@@ -134,7 +115,19 @@ describe('getChangedDeclarationDiff', () => {
       form,
       previousFormValues,
       eventConfiguration,
-      validatorContext
+      conditionalContext
+    )
+
+    expect(result).toEqual({})
+  })
+
+  it('does not include an empty field that was filled and cleared', () => {
+    const result = getChangedDeclarationDiff(
+      fields,
+      { 'applicant.email': '' },
+      {},
+      eventConfiguration,
+      conditionalContext
     )
 
     expect(result).toEqual({})
@@ -158,7 +151,7 @@ describe('getChangedDeclarationDiff', () => {
       form,
       previousFormValues,
       eventConfiguration,
-      validatorContext
+      conditionalContext
     )
 
     expect(result).toEqual({
@@ -166,6 +159,27 @@ describe('getChangedDeclarationDiff', () => {
       'recommender.name': null,
       'recommender.id': null
     })
+  })
+
+  it('gives an empty diff when a toggle is set back and a hidden field keeps a value', () => {
+    const previousFormValues: EventState = {
+      'recommender.none': true
+    }
+    const form: EventState = {
+      'recommender.none': true,
+      'recommender.name': filledName,
+      'recommender.id': 'R-123'
+    }
+
+    const result = getChangedDeclarationDiff(
+      fields,
+      form,
+      previousFormValues,
+      eventConfiguration,
+      conditionalContext
+    )
+
+    expect(result).toEqual({})
   })
 
   it('does not null a now-hidden field that had no previous value', () => {
@@ -181,7 +195,7 @@ describe('getChangedDeclarationDiff', () => {
       form,
       previousFormValues,
       eventConfiguration,
-      validatorContext
+      conditionalContext
     )
 
     expect(result).toEqual({ 'recommender.none': true })
@@ -195,7 +209,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration: { 'applicant.email': 'a@b.c' },
         declarationDiff: undefined,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toBeUndefined()
@@ -206,7 +220,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration: { 'applicant.email': 'a@b.c' },
         declarationDiff: {},
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({})
@@ -226,7 +240,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration: undefined,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({ 'recommender.none': true })
@@ -242,7 +256,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration: {},
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual(declarationDiff)
@@ -270,7 +284,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({ 'recommender.none': true })
@@ -293,7 +307,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({ 'applicant.dobUnknown': true })
@@ -312,7 +326,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({ 'applicant.email': 'jane2@example.com' })
@@ -333,7 +347,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({ 'applicant.email': null })
@@ -351,7 +365,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({
@@ -375,7 +389,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({
@@ -396,7 +410,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({ 'applicant.name': null })
@@ -415,7 +429,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).not.toHaveProperty('applicant.email')
@@ -435,7 +449,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({ 'recommender.none': true })
@@ -455,7 +469,7 @@ describe('getCleanedDeclarationDiff', () => {
         eventConfiguration,
         originalDeclaration,
         declarationDiff,
-        validatorContext
+        conditionalContext
       })
 
       expect(result).toEqual({ 'recommender.none': false })
@@ -465,39 +479,56 @@ describe('getCleanedDeclarationDiff', () => {
   describe('flag() gated fields', () => {
     const flaggedFieldId = 'applicant.email'
 
-    const configWithFlaggedField = {
-      ...eventConfiguration,
-      declaration: {
-        ...eventConfiguration.declaration,
-        pages: eventConfiguration.declaration.pages.map((page) => ({
-          ...page,
-          fields: page.fields.map((pageField) =>
-            pageField.id === flaggedFieldId
-              ? {
-                  ...pageField,
-                  conditionals: [
-                    { type: ConditionalType.SHOW, conditional: flag('sealed') }
-                  ]
-                }
-              : pageField
-          )
-        }))
-      }
-    } as EventConfig
-
-    const document = generateEventDocument({
-      configuration: eventConfiguration,
-      actions: [{ type: ActionType.CREATE }, { type: ActionType.DECLARE }]
+    const configWithFlaggedField = withDeclaration(eventConfiguration, {
+      ...getDeclaration(eventConfiguration),
+      pages: getDeclarationPages(eventConfiguration).map((page) => ({
+        ...page,
+        fields: page.fields.map((pageField) =>
+          pageField.id === flaggedFieldId
+            ? {
+                ...pageField,
+                conditionals: [
+                  { type: ConditionalType.SHOW, conditional: flag('sealed') }
+                ]
+              }
+            : pageField
+        )
+      }))
     })
+
+    // The DECLARE action of this configuration adds the flag `sealed`.
+    const configWithSealingDeclare = {
+      ...configWithFlaggedField,
+      actions: configWithFlaggedField.actions.map((action) =>
+        action.type === ActionType.DECLARE
+          ? { ...action, flags: [{ id: 'sealed', operation: 'add' as const }] }
+          : action
+      )
+    }
+
+    /**
+     * The flags come from the actions of the event document.
+     * The event has the flag `sealed` only after the DECLARE action.
+     */
+    function contextWithFlags(flags: string[]): ActionFormConditionalContext {
+      return {
+        ...conditionalContext,
+        eventDocument: generateEventDocument({
+          configuration: configWithSealingDeclare,
+          actions: flags.includes('sealed')
+            ? [{ type: ActionType.CREATE }, { type: ActionType.DECLARE }]
+            : [{ type: ActionType.CREATE }]
+        }),
+        eventConfig: configWithSealingDeclare
+      }
+    }
 
     function cleanDiffForFlags(flags: string[]) {
       return getCleanedDeclarationDiff({
         eventConfiguration: configWithFlaggedField,
         originalDeclaration: {},
         declarationDiff: { [flaggedFieldId]: 'jane@example.com' },
-        validatorContext: {
-          event: { document, state: eventQueryDataGenerator({ flags }) }
-        }
+        conditionalContext: contextWithFlags(flags)
       })
     }
 
@@ -519,9 +550,22 @@ describe('getCleanedDeclarationDiff', () => {
           eventConfiguration: configWithFlaggedField,
           originalDeclaration: {},
           declarationDiff: { [flaggedFieldId]: 'jane@example.com' },
-          validatorContext: {}
+          conditionalContext
         })
       ).toEqual({})
+    })
+
+    it('uses the given form instead of the declaration form', () => {
+      // e.g. NOTIFY: a field hidden in the declaration form can be visible in the notification form
+      expect(
+        getCleanedDeclarationDiff({
+          eventConfiguration: configWithFlaggedField,
+          form: getDeclaration(eventConfiguration),
+          originalDeclaration: {},
+          declarationDiff: { [flaggedFieldId]: 'jane@example.com' },
+          conditionalContext
+        })
+      ).toEqual({ [flaggedFieldId]: 'jane@example.com' })
     })
   })
 })

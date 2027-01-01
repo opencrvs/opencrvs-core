@@ -24,12 +24,12 @@ import { Frame, Button, Icon, AppBar } from '@opencrvs/components'
 import { buttonMessages, constantsMessages } from '@client/i18n/messages'
 import { Pages as PagesComponent } from '@client/v2-events/features/events/components/Pages'
 import { getFormBackAction } from '@client/v2-events/layouts/form/FormBackAction'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useActionAnnotation } from '@client/v2-events/features/events/useActionAnnotation'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { ROUTES } from '@client/v2-events/routes'
 import { useEventFormNavigation } from '@client/v2-events/features/events/useEventFormNavigation'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 
 const messages = defineMessages({
   title: {
@@ -51,14 +51,16 @@ export function Onboarding() {
   const annotation = useActionAnnotation((state) => state.getAnnotation())
   const setAnnotation = useActionAnnotation((state) => state.setAnnotation)
 
-  const event = events.getEvent.getFromCache(eventId)
-  const validatorContext = useValidatorContext(event)
+  const event = events.getEvent.useGetEventFromCache(eventId)
 
   const navigate = useNavigate()
   const intl = useIntl()
   const { closeActionView } = useEventFormNavigation()
-  const { eventConfiguration: configuration } = useEventConfiguration(
-    event.type
+  const { eventConfiguration: configuration } =
+    useEventConfigurationForRecord(event)
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    configuration
   )
 
   const actionConfiguration = configuration.actions.find(
@@ -94,11 +96,6 @@ export function Onboarding() {
     return null
   }
 
-  const pagesValidatorContext = {
-    ...validatorContext,
-    baseFormState: eventIndex.declaration
-  }
-
   const onPageChange = (nextPageId: string) =>
     navigate(
       ROUTES.V2.EVENTS.REQUEST_CORRECTION.ONBOARDING.buildPath(
@@ -117,7 +114,8 @@ export function Onboarding() {
     getFormBackAction({
       formPages,
       formData: annotation,
-      validatorContext: pagesValidatorContext,
+      annotates: eventIndex.declaration,
+      conditionalContext,
       pageId: currentPageId,
       onNavigateToPage: onPageChange
     }) ?? (() => navigate(-1))
@@ -178,14 +176,15 @@ export function Onboarding() {
     >
       <PagesComponent
         hideBackToReview
+        annotates={eventIndex.declaration}
         attachmentPath={eventAttachmentPath(event.id)}
+        conditionalContext={conditionalContext}
         continueButtonText={intl.formatMessage(buttonMessages.continueButton)}
         eventConfig={configuration}
         formData={annotation}
         formPages={formPages}
         pageId={currentPageId}
         setFormData={(data) => setAnnotation(data)}
-        validatorContext={pagesValidatorContext}
         onPageChange={onPageChange}
         onSubmit={() => {
           return navigate(

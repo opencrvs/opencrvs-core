@@ -24,6 +24,7 @@ import {
   FormFieldGeneratorPropsWithoutRef
 } from '@client/v2-events/components/forms/FormFieldGenerator'
 import { TRPCProvider } from '@client/v2-events/trpc'
+import { timePeriodOptions } from '@client/v2-events/features/events/Search/EventMetadataSearchOptions'
 import { withValidatorContext } from '../../../../../.storybook/decorators'
 
 const meta: Meta<FormFieldGeneratorPropsWithoutRef> = {
@@ -123,5 +124,61 @@ export const ClearableSelect: Story = {
         await canvas.findByTestId('select-value-output')
       ).toHaveTextContent('"grass"')
     })
+  }
+}
+
+const timePeriodField = {
+  id: 'event.updatedAt',
+  type: FieldType.SELECT_DATE_RANGE,
+  label: generateTranslationConfig('Time period'),
+  options: timePeriodOptions
+} satisfies FieldConfig
+
+export const ClearableTimePeriodSelect: Story = {
+  name: 'Time period value can be removed with the clear indicator',
+  parameters: {
+    layout: 'centered',
+    chromatic: { disableSnapshot: true }
+  },
+  render: function Component(args) {
+    const [formValues, setFormValues] = React.useState<EventState>({
+      'event.updatedAt': 'last7Days'
+    })
+
+    return (
+      <>
+        <FormFieldGenerator
+          {...args}
+          fields={[timePeriodField]}
+          formValues={formValues}
+          id="clearable-time-period-form"
+          onFormChange={setFormValues}
+        />
+        <div data-testid="time-period-value-output">
+          {JSON.stringify(formValues['event.updatedAt'])}
+        </div>
+      </>
+    )
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    await step(
+      'Clicking the clear indicator removes the selected period',
+      async () => {
+        await canvas.findByText('Last 7 days')
+        const clearIndicator = canvasElement.querySelector(
+          '.react-select__clear-indicator'
+        )
+        await expect(clearIndicator).not.toBeNull()
+        // react-select handles clearing on mousedown rather than click
+        await fireEvent.mouseDown(clearIndicator as Element)
+
+        await expect(canvas.queryByText('Last 7 days')).not.toBeInTheDocument()
+        await expect(
+          await canvas.findByTestId('time-period-value-output')
+        ).toHaveTextContent('null')
+      }
+    )
   }
 }

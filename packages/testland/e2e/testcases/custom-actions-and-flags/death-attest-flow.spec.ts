@@ -17,7 +17,7 @@ import {
   triggerDeclarationAction,
   validateActionMenuButton
 } from '@e2e/support/helpers'
-import { CREDENTIALS } from '@e2e/support/constants'
+import { CLIENT_URL, CREDENTIALS } from '@e2e/support/constants'
 import {
   ensureAssignedToUser,
   navigateToWorkqueue,
@@ -34,6 +34,7 @@ test('Death notified at a health facility is held for attestation, then reaches 
   browser
 }) => {
   let declaration: Declaration
+  let eventId: string
   let name: string
 
   const page = await browser.newPage()
@@ -49,7 +50,31 @@ test('Death notified at a health facility is held for attestation, then reaches 
       'HEALTH_FACILITY'
     )
     declaration = res.declaration
+    eventId = res.eventId
     name = `${declaration['deceased.name'].firstname} ${declaration['deceased.name'].surname}`
+  })
+
+  await test.step('Registrar cannot open the edit page through the URL while attestation is required', async () => {
+    await login(page, CREDENTIALS.REGISTRAR)
+    await page.goto(`${CLIENT_URL}/events/${eventId}`)
+    await ensureAssignedToUser(page, CREDENTIALS.REGISTRAR)
+
+    await page.goto(`${CLIENT_URL}/events/edit/${eventId}/review`)
+
+    await expect(
+      page.getByText(
+        "The action you're trying to perform is not available for this event anymore"
+      )
+    ).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/events/${eventId}$`))
+
+    const unassignResponse = page.waitForResponse(
+      (res) =>
+        res.url().includes('event.actions.assignment.unassign') && res.ok()
+    )
+    await selectAction(page, 'Unassign')
+    await page.getByRole('button', { name: 'Unassign' }).click()
+    await unassignResponse
   })
 
   await test.step('Record is held in the Hospital Official Pending attestation workqueue', async () => {
@@ -127,7 +152,7 @@ test('Death notified at a health facility is held for attestation, then reaches 
   })
 
   await test.step('Record reaches the Registration Official Notifications workqueue', async () => {
-    await login(page, CREDENTIALS.REGISTRAR)
+    await login(page, CREDENTIALS.REGISTRAR, true)
 
     await navigateToWorkqueue(page, 'Notifications')
     await expect(page.getByRole('button', { name })).toBeVisible()

@@ -23,24 +23,26 @@ import {
   eventAttachmentPath
 } from '@opencrvs/commons/client'
 import { Review as ReviewComponent } from '@client/v2-events/features/events/components/Review'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEvents } from '@client/v2-events/features/events/useEvents/useEvents'
 import { useIntlFormatMessageWithFlattenedParams } from '@client/v2-events/messages/utils'
 import { FormLayout } from '@client/v2-events/layouts'
 import { recordAnchorDate } from '@client/v2-events/utils'
 import { ROUTES } from '@client/v2-events/routes'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 import { ReviewCorrection } from './ReviewCorrection'
 
 export function Review() {
   const { eventId } = useTypedParams(ROUTES.V2.EVENTS.REVIEW_CORRECTION.REVIEW)
   const events = useEvents()
 
-  const event = events.getEvent.getFromCache(eventId)
-  const validatorContext = useValidatorContext(event)
+  const event = events.getEvent.useGetEventFromCache(eventId)
 
-  const { eventConfiguration: configuration } = useEventConfiguration(
-    event.type
+  const { eventConfiguration: configuration } =
+    useEventConfigurationForRecord(event)
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    configuration
   )
   const eventIndex = getCurrentEventState(event, configuration)
 
@@ -81,11 +83,12 @@ export function Review() {
         attachmentPath={eventAttachmentPath(eventId)}
         banner={
           <ReviewCorrection
+            conditionalContext={conditionalContext}
             correctionRequestAction={correctionRequestAction}
             form={formValuesAfterCorrection}
-            validatorContext={validatorContext}
           />
         }
+        conditionalContext={conditionalContext}
         form={formValuesAfterCorrection}
         formConfig={formConfig}
         isCorrection={true}
@@ -95,7 +98,6 @@ export function Review() {
           actionConfig.label,
           formValuesBeforeCorrection
         )}
-        validatorContext={validatorContext}
         /*
          * @todo isReviewCorrection, onEdit & readyonlyMode needs to be reviewed
          * as they there seems to be some reduntant ones among them

@@ -344,11 +344,6 @@ export const userMessages = defineMessages({
     description:
       'Response message for incorrect Verify code for phone number change'
   },
-  passwordUpdated: {
-    id: 'system.user.settings.passwordUpdated',
-    defaultMessage: 'Password was successfully changed',
-    description: 'Password change message on success'
-  },
   phoneNumberUpdated: {
     id: 'system.user.settings.phonedNumberUpdated',
     defaultMessage: 'Phone number updated',

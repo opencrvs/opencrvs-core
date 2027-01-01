@@ -14,6 +14,7 @@ import {
   QueryParamReaderField,
   QueryParamReaderFieldValue
 } from '@opencrvs/commons/client'
+import { takeStoredBackTo } from '@client/v2-events/features/events/backToStorage'
 
 function prepareFieldValueFromPickedParams(
   params: URLSearchParams,
@@ -64,7 +65,12 @@ function QueryParamReaderInput({
           },
           updatedAt: new Date().toISOString()
         })
-        setSearchParams(removeParams(params, pickParams), { replace: true })
+        const updated = removeParams(params, pickParams)
+        const backTo = takeStoredBackTo()
+        if (backTo && !updated.has('backTo')) {
+          updated.set('backTo', backTo)
+        }
+        setSearchParams(updated, { replace: true })
       }
     })
   }, [pickParams, onChangeRef, searchString, setSearchParams])

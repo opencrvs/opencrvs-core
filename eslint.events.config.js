@@ -54,5 +54,17 @@ module.exports = {
     'no-eval': 'error',
     'no-unused-vars': 'off',
     'no-console': 'warn'
+  },
+  /** Test files are often long. Add after the block that applies the rules above. */
+  testFileOverrides: {
+    files: [
+      'src/**/*.test.{ts,tsx}',
+      'src/**/*.stories.tsx',
+      'src/**/*test.utils.ts',
+      'src/tests/**'
+    ],
+    rules: {
+      'max-lines': 'off'
+    }
   }
 }

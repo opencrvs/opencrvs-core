@@ -13,6 +13,7 @@ import {
   continueForm,
   drawSignature,
   expectRowValueWithChangeButton,
+  expectEmptyRowWithChangeButton,
   goToSection,
   login,
   triggerDeclarationAction,
@@ -63,6 +64,7 @@ test('8. Death declaration case - 8', async ({ page }) => {
     await page.getByLabel('Death').click()
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
+    eventId = await getEventIdFromUrl(page)
 
     await test.step('8.1.1 Fill deceased details', async () => {
       await page.locator('#firstname').fill(declaration.deceased.name.firstname)
@@ -113,26 +115,18 @@ test('8. Death declaration case - 8', async ({ page }) => {
       )
 
       /*
-       * Expected result: should require
+       * Expected result: optional on the notification form, should be empty
        * - Deceased's Gender
        * - Change button
        */
-      await expectRowValueWithChangeButton(
-        page,
-        'deceased.gender',
-        REQUIRED_VALIDATION_ERROR
-      )
+      await expectEmptyRowWithChangeButton(page, 'deceased.gender')
 
       /*
-       * Expected result: should require
+       * Expected result: optional on the notification form, should be empty
        * - Deceased's date of birth
        * - Change button
        */
-      await expectRowValueWithChangeButton(
-        page,
-        'deceased.dob',
-        REQUIRED_VALIDATION_ERROR
-      )
+      await expectEmptyRowWithChangeButton(page, 'deceased.dob')
 
       /*
        * Expected result: should include
@@ -145,15 +139,11 @@ test('8. Death declaration case - 8', async ({ page }) => {
         'Farajaland'
       )
       /*
-       * Expected result: should require
+       * Expected result: optional on the notification form, should be empty
        * - Deceased's Type of Id
        * - Change button
        */
-      await expectRowValueWithChangeButton(
-        page,
-        'deceased.idType',
-        REQUIRED_VALIDATION_ERROR
-      )
+      await expectEmptyRowWithChangeButton(page, 'deceased.idType')
 
       /*
        * Expected result: should include
@@ -169,15 +159,11 @@ test('8. Death declaration case - 8', async ({ page }) => {
       )
 
       /*
-       * Expected result: should require
+       * Expected result: optional on the notification form, should be empty
        * - Date of death
        * - Change button
        */
-      await expectRowValueWithChangeButton(
-        page,
-        'eventDetails.date',
-        REQUIRED_VALIDATION_ERROR
-      )
+      await expectEmptyRowWithChangeButton(page, 'eventDetails.date')
 
       /*
        * Expected result: should include
@@ -191,39 +177,27 @@ test('8. Death declaration case - 8', async ({ page }) => {
       )
 
       /*
-       * Expected result: should require
+       * Expected result: optional on the notification form, should be empty
        * - Informant's Email
        * - Change button
        */
-      await expectRowValueWithChangeButton(
-        page,
-        'informant.email',
-        REQUIRED_VALIDATION_ERROR
-      )
+      await expectEmptyRowWithChangeButton(page, 'informant.email')
 
       /*
-       * Expected result: should require
+       * Expected result: optional on the notification form, should be empty
        * - Spouse's First Name
        * - Spouse's Family Name
        * - Change button
        */
 
-      await expectRowValueWithChangeButton(
-        page,
-        'spouse.name',
-        REQUIRED_VALIDATION_ERROR
-      )
+      await expectEmptyRowWithChangeButton(page, 'spouse.name')
 
       /*
-       * Expected result: should require
+       * Expected result: optional on the notification form, should be empty
        * - Spouse's date of birth
        * - Change button
        */
-      await expectRowValueWithChangeButton(
-        page,
-        'spouse.dob',
-        REQUIRED_VALIDATION_ERROR
-      )
+      await expectEmptyRowWithChangeButton(page, 'spouse.dob')
 
       /*
        * Expected result: should include
@@ -237,18 +211,14 @@ test('8. Death declaration case - 8', async ({ page }) => {
       )
 
       /*
-       * Expected result: should require
+       * Expected result: optional on the notification form, should be empty
        * - Spouse's Type of Id
        * - Change button
        */
-      await expectRowValueWithChangeButton(
-        page,
-        'spouse.idType',
-        REQUIRED_VALIDATION_ERROR
-      )
+      await expectEmptyRowWithChangeButton(page, 'spouse.idType')
 
       /*
-       * Expected result: should require
+       * Expected result: optional on the notification form, should be empty
        * - Spouse's address
        * - Change button
        */
@@ -266,7 +236,6 @@ test('8. Death declaration case - 8', async ({ page }) => {
     })
 
     await test.step('8.1.7 Notify', async () => {
-      eventId = getEventIdFromUrl(page)
       await triggerDeclarationAction(page, 'Notify')
 
       await expect(page.getByText('Farajaland CRS')).toBeVisible()

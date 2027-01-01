@@ -26,7 +26,8 @@ import {
   getOrThrow,
   getUUID,
   TENNIS_CLUB_MEMBERSHIP,
-  EventStatus
+  EventStatus,
+  toVersionedEventConfig
 } from '@opencrvs/commons'
 import {
   tennisClubMembershipEvent,
@@ -44,8 +45,6 @@ import {
 import { mswServer } from '@events/tests/msw'
 import { env } from '@events/environment'
 import { CreatedUser, payloadGenerator } from '@events/tests/generators'
-
-/* eslint-disable max-lines */
 
 test('prevents forbidden access if missing required scope', async () => {
   const { user, generator } = await setupTestCase()
@@ -769,7 +768,9 @@ test('deduplication check is performed before register when configured', async (
   mswServer.use(
     http.get(`${env.COUNTRY_CONFIG_URL}/config/events`, () => {
       return HttpResponse.json([
-        tennisClubMembershipEventWithDedupCheck(ActionType.REGISTER)
+        toVersionedEventConfig(
+          tennisClubMembershipEventWithDedupCheck(ActionType.REGISTER)
+        )
       ])
     })
   )

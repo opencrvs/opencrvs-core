@@ -56,7 +56,17 @@ Once both releases are published:
 1. In **opencrvs-core**, there is no merge-back PR. Each push to `release/X.Y.x` starts the [forward-merge workflow](https://github.com/opencrvs/opencrvs-core/actions/workflows/forward-merge-release-lines.yml). It opens a PR from `release/X.Y.x` into the next release line, or into `develop` from the newest line. Merge these PRs in order, until the changes reach `develop`.
 2. Upgrade the demo environment — [opencrvs-farajaland](https://github.com/opencrvs/opencrvs-farajaland) — to the newly released version, if it should track this release.
 
-Finally, send a release message to Slack!
+Finally, send a release message to Slack. List the issues of each version: the `opencrvs-core` issues of the PRs in `git log vX.Y.(Z-1)..vX.Y.Z`, and the `security` issues of the release.
+
+```
+OpenCRVS [security] patches vX.Y.Z & vX.Y.Z released
+
+https://github.com/opencrvs/opencrvs-core/releases
+
+vX.Y.Z
+• https://github.com/opencrvs/opencrvs-core/issues/<number>
+• https://github.com/opencrvs/security/issues/<number>
+```
 
 ## Links
 

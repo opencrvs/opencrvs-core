@@ -19,8 +19,11 @@ import {
   or
 } from '@opencrvs/toolkit/events'
 import { InformantType } from '../pages/informant'
+import { BirthVersion } from '../../versions'
 
-export const printCertificateCollectorIdentityVerify: FieldConfig[] = [
+export const printCertificateCollectorIdentityVerify = (
+  version: BirthVersion
+): FieldConfig[] => [
   {
     id: 'collector.identity.verify.data.mother',
     type: FieldType.DATA,
@@ -75,16 +78,29 @@ export const printCertificateCollectorIdentityVerify: FieldConfig[] = [
       id: 'event.birth.action.certificate.form.section.verifyIdentity.data.label'
     },
     configuration: {
-      data: [
-        { fieldId: 'father.idType' },
-        { fieldId: 'father.nid' },
-        { fieldId: 'father.passport' },
-        { fieldId: 'father.brn' },
-        { fieldId: 'father.name' },
-        { fieldId: 'father.dob' },
-        { fieldId: 'father.age' },
-        { fieldId: 'father.nationality' }
-      ]
+      data:
+        version === BirthVersion.INITIAL
+          ? [
+              { fieldId: 'father.idType' },
+              { fieldId: 'father.nid' },
+              { fieldId: 'father.passport' },
+              { fieldId: 'father.brn' },
+              { fieldId: 'father.firstname' },
+              { fieldId: 'father.surname' },
+              { fieldId: 'father.dob' },
+              { fieldId: 'father.age' },
+              { fieldId: 'father.nationality' }
+            ]
+          : [
+              { fieldId: 'father.idType' },
+              { fieldId: 'father.nid' },
+              { fieldId: 'father.passport' },
+              { fieldId: 'father.brn' },
+              { fieldId: 'father.name' },
+              { fieldId: 'father.dob' },
+              { fieldId: 'father.age' },
+              { fieldId: 'father.nationality' }
+            ]
     }
   },
   {

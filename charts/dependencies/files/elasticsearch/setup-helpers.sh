@@ -55,8 +55,10 @@ function wait_for_elasticsearch {
   return $result
 }
 
-# Verify that the given Elasticsearch user exists.
-function check_user_exists {
+# Print how Elasticsearch stores the given user: `missing`, `reserved` or `native`.
+# A reserved user is a built-in user of the reserved realm, such as `kibana_system`.
+# Elasticsearch accepts only a new password for a reserved user.
+function get_user_kind {
   local username=$1
 
   local elasticsearch_host="${ELASTICSEARCH_HOST:-elasticsearch}"
@@ -69,25 +71,28 @@ function check_user_exists {
     args+=( '-u' "elastic:${ELASTIC_PASSWORD}" )
   fi
 
-  local -i result=1
-  local -i exists=0
   local output
-
   output="$(curl "${args[@]}")"
-  if [[ "${output: -3}" -eq 200 || "${output: -3}" -eq 404 ]]; then
-    result=0
-  fi
-  if [[ "${output: -3}" -eq 200 ]]; then
-    exists=1
-  fi
 
-  if ((result)); then
-    echo -e "\n${output::-3}"
-  else
-    echo "$exists"
-  fi
+  local status
+  status="${output: -3}"
 
-  return $result
+  case "${status}" in
+    404)
+      echo 'missing'
+      ;;
+    200)
+      if grep -Eq '"_reserved"[[:space:]]*:[[:space:]]*true' <<<"$output"; then
+        echo 'reserved'
+      else
+        echo 'native'
+      fi
+      ;;
+    *)
+      err "Cannot read user '${username}', Elasticsearch answered with HTTP ${status}"
+      return 1
+      ;;
+  esac
 }
 
 # Set password of a given Elasticsearch user.
@@ -103,7 +108,7 @@ function update_user {
       "http://${elasticsearch_host}:9200/_security/user/${username}"
       '-X' 'PUT'
       '-H' 'Content-Type: application/json'
-      '-d' "{\"password\" : \"${password}\",\"roles\":[\"${role}\"]}}"
+      '-d' "{\"password\" : \"${password}\",\"roles\":[\"${role}\"]}"
     )
   else
     local -a args=( '-s' '-D-' '-m15' '-w' '%{http_code}'
@@ -120,14 +125,17 @@ function update_user {
 
   local -i result=1
   local output
-
   output="$(curl "${args[@]}")"
-  if [[ "${output: -3}" -eq 200 ]]; then
+
+  local status
+  status="${output: -3}"
+
+  if [[ "${status}" -eq 200 ]]; then
     result=0
   fi
 
   if ((result)); then
-    echo -e "\n${output::-3}\n"
+    echo -e "\n${status}\n"
   fi
 
   return $result
@@ -189,12 +197,16 @@ function ensure_role {
   local output
 
   output="$(curl "${args[@]}")"
-  if [[ "${output: -3}" -eq 200 ]]; then
+
+  local status
+  status="${output: -3}"
+
+  if [[ "${status}" -eq 200 ]]; then
     result=0
   fi
 
   if ((result)); then
-    echo -e "\n${output::-3}\n"
+    echo -e "\n${status}\n"
   fi
 
   return $result
@@ -218,14 +230,17 @@ function ensure_settings {
 
   local -i result=1
   local output
-
   output="$(curl "${args[@]}")"
-  if [[ "${output: -3}" -eq 200 ]]; then
+
+  local status
+  status="${output: -3}"
+
+  if [[ "${status}" -eq 200 ]]; then
     result=0
   fi
 
   if ((result)); then
-    echo -e "\n${output::-3}\n"
+    echo -e "\n${status}\n"
   fi
 
   return $result

@@ -10,6 +10,7 @@
  */
 
 import {
+  ActionFormConfigInput,
   and,
   ConditionalType,
   defineActionForm,
@@ -26,8 +27,9 @@ import { printCertificateCollectors } from './collectors'
 import { printCertificateCollectorOther } from './collector-other'
 import { printCertificateCollectorIdentityVerify } from './collector-identity-verify'
 import { printBirthCredentialActionFields } from '@countryconfig/verifiable-credentials/print-birth-credential-action'
+import { BirthVersion } from '../../versions'
 
-export const BIRTH_CERTIFICATE_COLLECTOR_FORM = defineActionForm({
+const collectorFormInput = (version: BirthVersion): ActionFormConfigInput => ({
   label: {
     id: 'event.birth.action.certificate.form.label',
     defaultMessage: 'Birth certificate collector',
@@ -58,7 +60,7 @@ export const BIRTH_CERTIFICATE_COLLECTOR_FORM = defineActionForm({
         not(field('collector.requesterId').isEqualTo('SOMEONE_ELSE')),
         not(field('collector.requesterId').isEqualTo('PRINT_IN_ADVANCE'))
       ),
-      fields: printCertificateCollectorIdentityVerify,
+      fields: printCertificateCollectorIdentityVerify(version),
       actions: {
         verify: {
           label: {
@@ -267,3 +269,6 @@ export const BIRTH_CERTIFICATE_COLLECTOR_FORM = defineActionForm({
     }
   ]
 })
+
+export const birthCertificateCollectorForm = (version: BirthVersion) =>
+  defineActionForm(collectorFormInput(version))

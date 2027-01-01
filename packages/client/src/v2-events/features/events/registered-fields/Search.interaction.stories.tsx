@@ -21,6 +21,7 @@ import {
   field,
   FieldType,
   FieldConfig,
+  INITIAL_EVENT_CONFIG_VERSION_ID,
   never
 } from '@opencrvs/commons/client'
 import { TRPCProvider } from '@client/v2-events/trpc'
@@ -28,6 +29,7 @@ import {
   FormFieldGenerator,
   FormFieldGeneratorPropsWithoutRef
 } from '@client/v2-events/components/forms/FormFieldGenerator'
+import { getTestValidatorContext } from '../../../../../.storybook/decorators'
 
 const meta: Meta<FormFieldGeneratorPropsWithoutRef> = {
   title: 'Inputs/Search',
@@ -152,6 +154,7 @@ const searchFields: FieldConfig[] = [
 const searchResult = {
   id: 'd65a1ecd-b26a-4520-b51c-bfdd43785471',
   type: 'birth',
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   status: 'REGISTERED',
   legalStatuses: {
     DECLARED: {
@@ -273,9 +276,9 @@ export const InvalidValue_NoRecordsFound: Story = {
     return (
       <StyledFormFieldGenerator
         {...args}
+        conditionalContext={getTestValidatorContext()}
         fields={searchFields}
         id="my-form"
-        validatorContext={{}}
       />
     )
   }
@@ -361,9 +364,9 @@ export const SearchWithRegistrationNumber: Story = {
     return (
       <StyledFormFieldGenerator
         {...args}
+        conditionalContext={getTestValidatorContext()}
         fields={searchFields}
         id="my-form"
-        validatorContext={{}}
       />
     )
   }
@@ -424,10 +427,10 @@ export const ExternalValueReset: Story = {
       <>
         <StyledFormFieldGenerator
           {...args}
+          conditionalContext={getTestValidatorContext()}
           fields={searchFields}
           formValues={formValues}
           id="my-form"
-          validatorContext={{}}
           onFormChange={setFormValues}
         />
         <button
@@ -478,9 +481,9 @@ export const TimeOut: Story = {
     return (
       <StyledFormFieldGenerator
         {...args}
+        conditionalContext={getTestValidatorContext()}
         fields={searchFields}
         id="my-form"
-        validatorContext={{}}
       />
     )
   }
@@ -521,9 +524,9 @@ export const HttpError: Story = {
     return (
       <StyledFormFieldGenerator
         {...args}
+        conditionalContext={getTestValidatorContext()}
         fields={searchFields}
         id="my-form"
-        validatorContext={{}}
       />
     )
   }
@@ -564,9 +567,9 @@ export const DisabledByConditional: Story = {
     return (
       <StyledFormFieldGenerator
         {...args}
+        conditionalContext={getTestValidatorContext()}
         fields={disabledSearchFields}
         id="my-form"
-        validatorContext={{}}
       />
     )
   }

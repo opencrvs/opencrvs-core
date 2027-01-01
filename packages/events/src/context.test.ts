@@ -12,13 +12,14 @@ import { readFileSync } from 'fs'
 import path from 'path'
 import type { IncomingMessage } from 'http'
 import * as jwt from 'jsonwebtoken'
-import { encodeScope, INTEGRATION_CREATOR_USER_ID } from '@opencrvs/commons'
+import { encodeScope } from '@opencrvs/commons'
 import { createContext } from '@events/context'
 
 const cert = readFileSync(path.resolve(__dirname, 'tests/cert.key'))
 
-// Mirrors packages/auth/src/features/integrationCreatorToken/handler.ts
-function mintBootstrapToken(subject: string, audience: string[]) {
+const SYSTEM_CLIENT_ID = '5f10f0e9-dafa-48d6-b5e6-551809efa0ab'
+
+function mintSystemToken(subject: string, audience: string[]) {
   return jwt.sign(
     {
       scope: [encodeScope({ type: 'integration.create' })],
@@ -39,16 +40,11 @@ function mintBootstrapToken(subject: string, audience: string[]) {
 const asRequest = (token: string) =>
   ({ headers: { authorization: `Bearer ${token}` } }) as IncomingMessage
 
-/**
- * The bootstrap token is minted by auth and spent against
- * `integrations.create` here, so its subject and audience are part of this
- * service's contract. Both pre-port failure modes are asserted below.
- */
-describe('integration creator bootstrap token', () => {
-  test('the ported token resolves as a system context', async () => {
+describe('system token', () => {
+  test('a token for events resolves as a system context', async () => {
     const ctx = await createContext({
       req: asRequest(
-        mintBootstrapToken(INTEGRATION_CREATOR_USER_ID, [
+        mintSystemToken(SYSTEM_CLIENT_ID, [
           'opencrvs:countryconfig-user',
           'opencrvs:events-user'
         ])
@@ -57,14 +53,14 @@ describe('integration creator bootstrap token', () => {
 
     expect(ctx.user).toEqual({
       type: 'system',
-      id: INTEGRATION_CREATOR_USER_ID
+      id: SYSTEM_CLIENT_ID
     })
   })
 
-  test('the pre-port audience is rejected', async () => {
+  test('a token without the events audience is rejected', async () => {
     const ctx = await createContext({
       req: asRequest(
-        mintBootstrapToken(INTEGRATION_CREATOR_USER_ID, [
+        mintSystemToken(SYSTEM_CLIENT_ID, [
           'opencrvs:countryconfig-user',
           'opencrvs:user-mgnt-user'
         ])
@@ -74,10 +70,10 @@ describe('integration creator bootstrap token', () => {
     expect(ctx.user).toBeUndefined()
   })
 
-  test('the pre-port non-UUID subject is rejected', async () => {
+  test('a subject that is not a UUID is rejected', async () => {
     const ctx = await createContext({
       req: asRequest(
-        mintBootstrapToken('opencrvs:countryconfig-service', [
+        mintSystemToken('opencrvs:countryconfig-service', [
           'opencrvs:countryconfig-user',
           'opencrvs:events-user'
         ])

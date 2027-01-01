@@ -6,8 +6,6 @@
 # & Healthcare Disclaimer located at http://opencrvs.org/license.
 #
 # Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
-volumes:
-  metricbeat:
 services:
   redis:
     image: redis:8
@@ -19,6 +17,13 @@ services:
     environment:
       - discovery.type=single-node
 
-  minio:
-    image: ghcr.io/opencrvs/minio:release.2025-06-13t11-33-47z
+  rustfs:
+    image: rustfs/rustfs:1.0.1
     restart: unless-stopped
+    environment:
+      - RUSTFS_ADDRESS=:3535
+      - RUSTFS_CONSOLE_ENABLE=true
+      - RUSTFS_CONSOLE_ADDRESS=:3536
+      - RUSTFS_CORS_ALLOWED_ORIGINS=*
+      - RUSTFS_ACCESS_KEY=rustfsadmin
+      - RUSTFS_SECRET_KEY=rustfsadmin

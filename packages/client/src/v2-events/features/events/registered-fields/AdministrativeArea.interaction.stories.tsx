@@ -91,13 +91,15 @@ export const AdministrativeAreaWithCommunityLeader: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
             attachmentPath={null}
+            conditionalContext={getTestValidatorContext(
+              TestUserRole.enum.COMMUNITY_LEADER
+            )}
             fields={fields}
             formValues={declaration}
             id="my-form"
-            validatorContext={getTestValidatorContext(
-              TestUserRole.enum.COMMUNITY_LEADER
-            )}
+            siblingValues={null}
           />
         )
       },
@@ -153,13 +155,15 @@ export const AdministrativeAreaWithLocalRegistrar: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
             attachmentPath={null}
+            conditionalContext={getTestValidatorContext(
+              TestUserRole.enum.LOCAL_REGISTRAR
+            )}
             fields={fields}
             formValues={declaration}
             id="my-form"
-            validatorContext={getTestValidatorContext(
-              TestUserRole.enum.LOCAL_REGISTRAR
-            )}
+            siblingValues={null}
           />
         )
       },
@@ -217,13 +221,15 @@ export const AdministrativeAreaWithProvincialRegistrar: StoryObj<
         path: '/event/:eventId',
         element: (
           <StyledFormFieldGenerator
+            annotates={null}
             attachmentPath={null}
+            conditionalContext={getTestValidatorContext(
+              TestUserRole.enum.PROVINCIAL_REGISTRAR
+            )}
             fields={fields}
             formValues={declaration}
             id="my-form"
-            validatorContext={getTestValidatorContext(
-              TestUserRole.enum.PROVINCIAL_REGISTRAR
-            )}
+            siblingValues={null}
           />
         )
       },

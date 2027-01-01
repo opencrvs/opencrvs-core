@@ -10,7 +10,7 @@
  */
 
 import * as z from 'zod/v4'
-import { TokenUserType } from '../authentication'
+import { TokenUserType } from '../users/authentication'
 import { DistributiveOmit } from '../utils'
 import { ActionType } from './ActionType'
 
@@ -77,6 +77,8 @@ const EventActionEntrySchema = AuditLogEntryBase.extend({
     'event.actions.correction.request.request',
     'event.actions.correction.approve.request',
     'event.actions.correction.reject.request',
+    'event.actions.revoke_registration.request',
+    'event.actions.reinstate_registration.request',
     'event.actions.mark_as_duplicate.request',
     'event.actions.mark_as_not_duplicate.request'
   ]),
@@ -265,7 +267,7 @@ const EventFileGetPresignedUrlEntrySchema = AuditLogEntryBase.extend({
 const subjectOnly = z.object({ subjectId: z.string() })
 const subjectWithReason = z.object({
   subjectId: z.string(),
-  reason: z.string(),
+  reason: z.string().optional(),
   comment: z.string().optional()
 })
 

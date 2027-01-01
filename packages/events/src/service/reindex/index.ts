@@ -9,23 +9,25 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import fetch from 'node-fetch'
-import { getUUID, logger, TokenWithBearer, UUID } from '@opencrvs/commons'
-import { EventConfig, EventDocument } from '@opencrvs/commons/events'
+import { getUUID, logger, UUID } from '@opencrvs/commons'
+import { EventDocument, VersionedEventConfig } from '@opencrvs/commons/events'
+import { withCoreSignature } from '@opencrvs/commons/request-signing'
 import { env } from '@events/environment'
+import { getCoreSigningKey } from '@events/request-signing'
 
 import {
   getEventsByIdsInTrx,
   streamEventDocuments
 } from '@events/storage/postgres/events/events'
 import { getClient } from '@events/storage/postgres/events'
-import { getTemporaryIndexName } from '@events/storage/elasticsearch'
-import { getInMemoryEventConfigurations } from '../config/config'
-import { indexEventsInBulk } from '../indexing/indexing'
+import { getTemporaryVersionIndexName } from '@events/storage/elasticsearch'
+import { getInMemoryVersionedEventConfigurations } from '../config/config'
+import { getConfigForRecord, indexEventsInBulk } from '../indexing/indexing'
 import {
   cleanupOrphanedIndices,
   cleanupTemporaryIndex,
-  finaliseReindexIndex,
-  prepareTemporaryIndex
+  finaliseReindexIndices,
+  prepareTemporaryIndices
 } from './indexing'
 import {
   completeReindexingStatus,
@@ -39,27 +41,28 @@ const REINDEX_CONCURRENCY = 4
 
 const PROGRESS_WRITE_INTERVAL_MS = 2000
 
+/** Sends a batch of records to country config, which writes them to its analytics database. */
 async function reindexBatchToCountryConfig(
-  token: TokenWithBearer,
   batch: EventDocument[]
 ): Promise<void> {
   const start = new Date()
 
-  const response = await fetch(new URL('/reindex', env.COUNTRY_CONFIG_URL), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: token
-    },
-    body: JSON.stringify(batch)
-  })
+  const url = new URL('/reindex', env.COUNTRY_CONFIG_URL)
+  const response = await fetch(
+    url,
+    withCoreSignature(getCoreSigningKey(), url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(batch)
+    })
+  )
   const batchId = batch[0]?.id ?? 'unknown'
   logger.info(
     `Batch ${batchId}: Reindex batch to country config took ${new Date().valueOf() - start.valueOf()} ms`
   )
   if (!response.ok) {
     throw new Error(
-      `Failed to reindex country config batch: ${response.status} ${response.statusText}`
+      `Country config did not accept the reindex batch: ${response.status} ${response.statusText}`
     )
   }
 }
@@ -84,91 +87,38 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   throw new Error(`Max retries exceeded. This should never happen`)
 }
 
-interface SkippedEvent {
-  id: UUID
-  error: string
-}
-
-/*
- * Splits a chunk that cannot be read in half until only the records that fail
- * on their own are left, so the rest of the chunk can still be indexed.
- */
-async function fetchReadableEvents(
-  ids: UUID[]
-): Promise<{ events: EventDocument[]; skipped: SkippedEvent[] }> {
-  try {
-    return { events: await getEventsByIdsInTrx(getClient(), ids), skipped: [] }
-  } catch (err) {
-    if (ids.length === 1) {
-      const error = err instanceof Error ? err.message : String(err)
-      return { events: [], skipped: [{ id: ids[0], error }] }
-    }
-
-    const middle = Math.ceil(ids.length / 2)
-    const first = await fetchReadableEvents(ids.slice(0, middle))
-    const second = await fetchReadableEvents(ids.slice(middle))
-    return {
-      events: [...first.events, ...second.events],
-      skipped: [...first.skipped, ...second.skipped]
-    }
-  }
-}
-
 async function reindexSearch(
   timestamp: number,
-  token: TokenWithBearer,
-  configurations: EventConfig[],
-  onBatchProcessed?: (count: number) => Promise<void>,
-  onEventsSkipped?: (skipped: SkippedEvent[]) => void
+  configurations: VersionedEventConfig[],
+  onBatchProcessed?: (count: number) => Promise<void>
 ) {
-  const indexNameOverrides = new Map(
-    configurations.map((config) => [
-      config.id,
-      getTemporaryIndexName(config.id, timestamp)
-    ])
-  )
+  const getTemporaryIndexOf = (event: EventDocument) =>
+    getTemporaryVersionIndexName(event.type, event.configVersionId, timestamp)
 
   const inFlight = new Set<Promise<void>>()
   let failure: Error | undefined
 
-  /*
-   * Records that still cannot be read after retrying are skipped, so one bad
-   * record does not fail the whole reindex. The skip is reported in the run's
-   * progress, so the records can be fixed and reindexed.
-   */
+  // A record that cannot be read fails the reindex, so search never silently misses it.
   async function fetchEvents(ids: UUID[]): Promise<EventDocument[]> {
-    try {
-      return await withRetry(async () => getEventsByIdsInTrx(getClient(), ids))
-    } catch (err) {
-      const { events, skipped } = await fetchReadableEvents(ids)
-
-      // Every record failing on its own points at the database, not the data
-      if (skipped.length === ids.length) {
-        throw err
-      }
-
-      for (const { id, error } of skipped) {
-        logger.error({
-          message: 'Skipping event that could not be read',
-          eventId: id,
-          error
-        })
-      }
-      onEventsSkipped?.(skipped)
-      return events
-    }
+    return withRetry(async () => getEventsByIdsInTrx(getClient(), ids))
   }
 
   async function writeBatch(batch: EventDocument[]) {
+    // A record stamped with a version that is no longer configured fails the reindex
+    // rather than drop out of search. Checked before writing, as retrying cannot fix it.
+    for (const event of batch) {
+      getConfigForRecord(configurations, event)
+    }
+
     const start = new Date()
     const batchId = batch[0]?.id ?? 'unknown'
     logger.info(`Batch ${batchId}: ${batch.length} events to index`)
 
     await Promise.all([
       withRetry(async () =>
-        indexEventsInBulk(batch, configurations, indexNameOverrides)
+        indexEventsInBulk(batch, configurations, getTemporaryIndexOf)
       ),
-      withRetry(async () => reindexBatchToCountryConfig(token, batch))
+      withRetry(async () => reindexBatchToCountryConfig(batch))
     ])
 
     await onBatchProcessed?.(batch.length)
@@ -214,121 +164,129 @@ async function reindexSearch(
   }
 }
 
-export async function runReindex(token: TokenWithBearer) {
-  const start = new Date()
-  const timestamp = start.valueOf()
-  const runId = getUUID()
-  const startTimestamp = start.toISOString()
-
-  await createReindexingStatusEntry(runId, startTimestamp)
-
-  const configurations = await getInMemoryEventConfigurations(token)
-
+async function buildTemporaryIndices(
+  runId: UUID,
+  timestamp: number,
+  versionedConfigurations: VersionedEventConfig[]
+) {
   // Best-effort: leftover orphans are retried on the next run.
-  await cleanupOrphanedIndices(configurations).catch((err) =>
+  await cleanupOrphanedIndices(versionedConfigurations).catch((err) =>
     logger.error('Failed to clean up orphaned indices', err)
   )
 
   /*
-   * Create temporary indices for all event types
+   * Create temporary indices for every version of all event types
    */
-  const temporaryIndices = await Promise.all(
-    configurations.map(async (configuration) => {
-      const indexNameWithTimestamp = await prepareTemporaryIndex(
+  await Promise.all(
+    versionedConfigurations.map(async (configuration) => {
+      const indexNamesWithTimestamp = await prepareTemporaryIndices(
         configuration,
         timestamp
       )
       logger.info(
-        `Prepared temporary index ${indexNameWithTimestamp} for event type ${configuration.id}`
+        `Prepared temporary indices ${indexNamesWithTimestamp.join(', ')} for event type ${configuration.id}`
       )
-      return indexNameWithTimestamp
     })
   )
   const startSecond = Math.floor(Date.now() / 1000)
   const processedCounts: number[] = []
   let totalProcessed = 0
-  const skippedEvents: SkippedEvent[] = []
   let lastProgressWriteAt = 0
 
-  function getProgress() {
-    return {
-      processed: totalProcessed,
-      skipped: skippedEvents.length,
-      errors: skippedEvents.map(({ id, error }) => `${id}: ${error}`)
-    }
-  }
-
-  function onEventsSkipped(skipped: SkippedEvent[]) {
-    skippedEvents.push(...skipped)
-  }
-
-  try {
-    await reindexSearch(
-      timestamp,
-      token,
-      configurations,
-      async (batchSize) => {
-        const currentSecond = Math.floor(Date.now() / 1000) - startSecond
-        const processedThisSecond = processedCounts[currentSecond] || 0
-        processedCounts[currentSecond] = processedThisSecond + batchSize
-        totalProcessed += batchSize
-        const perSecond =
-          processedCounts.slice(-6, -1).reduce((m, x) => m + x, 0) / 5
-        logger.info(
-          `Reindex total records processed: ${totalProcessed}. Per second: ${Math.round(perSecond)}`
-        )
-
-        /*
-         * Batches complete concurrently, and the status document is a single
-         * document, so writing it per batch makes Elasticsearch reject the
-         * interleaved updates with a version conflict. Claiming the window before
-         * the await lets exactly one caller through, and the final count is
-         * written once every batch has been processed.
-         */
-        const now = Date.now()
-        if (now - lastProgressWriteAt < PROGRESS_WRITE_INTERVAL_MS) {
-          return
-        }
-        lastProgressWriteAt = now
-        await updateReindexingProgress(runId, getProgress())
-      },
-      onEventsSkipped
+  await reindexSearch(timestamp, versionedConfigurations, async (batchSize) => {
+    const currentSecond = Math.floor(Date.now() / 1000) - startSecond
+    const processedThisSecond = processedCounts[currentSecond] || 0
+    processedCounts[currentSecond] = processedThisSecond + batchSize
+    totalProcessed += batchSize
+    const perSecond =
+      processedCounts.slice(-6, -1).reduce((m, x) => m + x, 0) / 5
+    logger.info(
+      `Reindex total records processed: ${totalProcessed}. Per second: ${Math.round(perSecond)}`
     )
+
+    /*
+     * Batches complete concurrently, and the status document is a single
+     * document, so writing it per batch makes Elasticsearch reject the
+     * interleaved updates with a version conflict. Claiming the window before
+     * the await lets exactly one caller through, and the final count is
+     * written once every batch has been processed.
+     */
+    const now = Date.now()
+    if (now - lastProgressWriteAt < PROGRESS_WRITE_INTERVAL_MS) {
+      return
+    }
+    lastProgressWriteAt = now
+    await updateReindexingProgress(runId, { processed: totalProcessed })
+  })
+  await updateReindexingProgress(runId, { processed: totalProcessed })
+
+  return totalProcessed
+}
+
+async function cleanupTemporaryIndices(
+  timestamp: number,
+  versionedConfigurations: VersionedEventConfig[]
+) {
+  const temporaryIndices = versionedConfigurations.flatMap((configuration) =>
+    configuration.versions.map(({ id }) =>
+      getTemporaryVersionIndexName(configuration.id, id, timestamp)
+    )
+  )
+  for (const tempIndexName of temporaryIndices) {
+    await cleanupTemporaryIndex(tempIndexName).catch((cleanupErr) => {
+      logger.error(
+        `Failed to clean up temporary index ${tempIndexName}`,
+        cleanupErr
+      )
+    })
+  }
+}
+
+export async function runReindex() {
+  const start = new Date()
+  const timestamp = start.valueOf()
+  const runId = getUUID()
+
+  await createReindexingStatusEntry(runId, start.toISOString())
+
+  let versionedConfigurations: VersionedEventConfig[] = []
+  // The temporary indices are only safe to delete before an alias moves to them.
+  let aliasesMoved = false
+  try {
+    versionedConfigurations = await getInMemoryVersionedEventConfigurations()
+    const totalProcessed = await buildTemporaryIndices(
+      runId,
+      timestamp,
+      versionedConfigurations
+    )
+
+    aliasesMoved = true
+    await Promise.all(
+      versionedConfigurations.map(async (config) =>
+        finaliseReindexIndices(config, timestamp)
+      )
+    )
+
+    await completeReindexingStatus(runId, new Date().toISOString())
+    logger.info(`Reindex completed. Total records indexed: ${totalProcessed}`)
   } catch (err) {
-    logger.error('Reindex failed, cleaning up temporary indexes', err)
+    logger.error('Reindex failed', err)
     const errorMessage = err instanceof Error ? err.message : String(err)
-    await failReindexingStatus(runId, errorMessage, new Date().toISOString())
-    for (const tempIndexName of temporaryIndices) {
-      await cleanupTemporaryIndex(tempIndexName).catch((cleanupErr) => {
-        logger.error(
-          `Failed to clean up temporary index ${tempIndexName}`,
-          cleanupErr
-        )
-      })
+    // An error here must not replace the original error or stop the cleanup.
+    await failReindexingStatus(
+      runId,
+      errorMessage,
+      new Date().toISOString()
+    ).catch((statusErr) => {
+      logger.error('Failed to write the failed reindex status', statusErr)
+    })
+    if (!aliasesMoved) {
+      await cleanupTemporaryIndices(timestamp, versionedConfigurations)
     }
     throw err
   }
-  await updateReindexingProgress(runId, getProgress())
-  if (skippedEvents.length > 0) {
-    logger.error(
-      `Reindex skipped ${skippedEvents.length} records that could not be read`
-    )
-  }
-
-  await Promise.all(
-    configurations.map(async (config) =>
-      finaliseReindexIndex(
-        config.id,
-        getTemporaryIndexName(config.id, timestamp)
-      )
-    )
-  )
-
-  await completeReindexingStatus(runId, new Date().toISOString())
-  await pruneOldReindexingStatusEntries()
-}
-
-export async function reindex(token: TokenWithBearer) {
-  logger.info('Reindex started in background')
-  return runReindex(token)
+  // The reindex is complete, so an error here must not fail the job.
+  await pruneOldReindexingStatusEntries().catch((pruneErr) => {
+    logger.error('Failed to prune old reindex status entries', pruneErr)
+  })
 }

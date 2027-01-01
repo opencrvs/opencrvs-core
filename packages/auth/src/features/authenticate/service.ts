@@ -20,7 +20,6 @@ import {
   HTTPHeaders,
   httpLink
 } from '@trpc/client'
-import superjson from 'superjson'
 import {
   NotificationEvent,
   generateVerificationCode,
@@ -38,12 +37,14 @@ import {
   isSelectableAtAnchor,
   Location
 } from '@opencrvs/commons'
-import { UserAuditLog } from '@opencrvs/commons/events'
+import { jsonTransformer, UserAuditLog } from '@opencrvs/commons/events'
 import * as F from 'fp-ts'
 import { EncodedScope, TokenUserType } from '@opencrvs/commons/authentication'
 const { chainW, tryCatch } = F.either
 const { pipe } = F.function
 import { env } from '@auth/environment'
+import { coreSigningKey } from '@auth/request-signing'
+import { withCoreSignature } from '@opencrvs/commons/request-signing'
 import { AppRouter, InternalRouter } from '@opencrvs/events/src/router'
 import { createFamily } from '@auth/features/refresh/family'
 
@@ -93,7 +94,7 @@ export const internalClient = createTRPCClient<InternalRouter>({
   links: [
     httpLink({
       url: new URL('/internal', env.EVENTS_URL).href,
-      transformer: superjson,
+      transformer: jsonTransformer,
       async headers() {
         const token = await createInternalServiceToken()
         return { authorization: `Bearer ${token}` }
@@ -106,7 +107,7 @@ const eventsClient = createTRPCClient<AppRouter>({
   links: [
     httpBatchLink({
       url: env.EVENTS_URL,
-      transformer: superjson,
+      transformer: jsonTransformer,
       headers({ opList }) {
         const headers = opList[0].context?.headers
         return (headers as HTTPHeaders) ?? {}
@@ -157,20 +158,24 @@ export async function authenticate(
   }
 }
 
-/**
- * Throws {@link InactiveOfficeError} if the given office is inactive.
- */
 function isOfficeActiveToday(location: Pick<Location, 'versions'>) {
   const today = new Date().toISOString().slice(0, 10)
   return isSelectableAtAnchor(location.versions, today)
 }
 
-export async function assertOfficeIsActive(officeId: string) {
-  const location = await internalClient.locations.getById.query(
-    officeId as UUID
-  )
+/**
+ * Returns `true` if the given office is active today.
+ */
+export async function isOfficeActive(officeId: UUID) {
+  const location = await internalClient.locations.getById.query(officeId)
+  return isOfficeActiveToday(location)
+}
 
-  if (!isOfficeActiveToday(location)) {
+/**
+ * Throws {@link InactiveOfficeError} if the given office is inactive.
+ */
+export async function assertOfficeIsActive(officeId: string) {
+  if (!(await isOfficeActive(officeId as UUID))) {
     throw new InactiveOfficeError()
   }
 }
@@ -366,8 +371,10 @@ export function verifyRefreshToken(token: string) {
 }
 
 export async function getUserRoleScopeMapping() {
+  const url = joinUrl(env.COUNTRY_CONFIG_URL_INTERNAL, '/config/roles')
   const roles = await fetchJSON<Roles>(
-    joinUrl(env.COUNTRY_CONFIG_URL_INTERNAL, '/config/roles')
+    url,
+    withCoreSignature(coreSigningKey, url)
   )
 
   return roles.reduce<Record<string, EncodedScope[]>>((acc, { id, scopes }) => {

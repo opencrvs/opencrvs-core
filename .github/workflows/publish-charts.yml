@@ -21,6 +21,7 @@ on:
       - ".github/workflows/publish-charts.yml"
 jobs:
   release:
+    if: github.repository == 'opencrvs/opencrvs-core'
     permissions:
       contents: write
     runs-on: ubuntu-26.04

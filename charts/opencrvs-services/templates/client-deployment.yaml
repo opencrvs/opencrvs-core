@@ -55,6 +55,8 @@ spec:
     spec:
       {{- include "opencrvs.imagePullSecrets" (dict "root" . "service" .Values.client) | nindent 6 }}
       {{- include "pod-service-account-values-helper" (dict "service_name" "client" "Values" .Values) | nindent 6 }}
+      {{- include "node-affinity-helper" (dict "service_name" "client" "Values" .Values) | nindent 6 }}
+      {{- include "tolerations-helper" (dict "service_name" "client" "Values" .Values) | nindent 6 }}
       containers:
         - image: {{ include "opencrvs.image" (dict "root" . "service" .Values.client) }}
           imagePullPolicy: {{ .Values.client.image.pullPolicy | default .Values.platform.imagePullPolicy }}
@@ -66,6 +68,13 @@ spec:
           }}
             - name: CONTENT_SECURITY_POLICY_WILDCARD
               value: "*.{{ .Values.hostname }}"
+          {{- end }}
+          {{- if and
+            (not (hasKey (.Values.client.env | default dict) "S3_PUBLIC_ORIGIN"))
+            (not (hasKey (.Values.env | default dict) "S3_PUBLIC_ORIGIN"))
+          }}
+            - name: S3_PUBLIC_ORIGIN
+              value: {{ include "s3-public-origin" . | quote }}
           {{- end }}
             - name: COUNTRY_CONFIG_URL_INTERNAL
               value: http://countryconfig.{{ .Release.Namespace }}.svc.cluster.local:3040

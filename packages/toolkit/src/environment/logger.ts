@@ -18,3 +18,4 @@ export const success = (...args: any[]) =>
   console.log(kleur.green(args.join(' ')))
 export const info = console.info
 export const error = (...args: any[]) => console.log(kleur.red(args.join(' ')))
+export const separator = () => '—'.repeat(process.stdout.columns || 80)

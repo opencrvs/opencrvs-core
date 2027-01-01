@@ -12,7 +12,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import React from 'react'
-import superjson from 'superjson'
 import { userEvent, within } from 'storybook/test'
 import {
   ActionType,
@@ -24,6 +23,7 @@ import {
   UUID,
   TestUserRole,
   generateActionDocument,
+  generateActionDocuments,
   ActionDocument,
   EventDocumentOnlyLastAction
 } from '@opencrvs/commons/client'
@@ -56,8 +56,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const refData = testDataGenerator()
@@ -90,7 +89,7 @@ const duplicateEvent = {
         assignedTo: refData.user.id.localRegistrar
       }
     }),
-    generateActionDocument({
+    ...generateActionDocuments({
       configuration: tennisClubMembershipEvent,
       action: ActionType.DECLARE,
       defaults: actionDefaults

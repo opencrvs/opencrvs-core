@@ -24,10 +24,14 @@ import { APPLICATION_VERSION } from '@client/utils/constants'
 import { errorMessages, buttonMessages } from '@client/i18n/messages'
 import { buildLoginUrl } from '@client/components/VersionMismatchModal'
 import { useLocations } from '@client/v2-events/hooks/useLocations'
+// Registers the query defaults that `PrefetchQueries` uses for the administrative area list.
+// eslint-disable-next-line import/no-unassigned-import
+import '@client/v2-events/hooks/useAdministrativeAreas'
 import * as V1_LEGACY_ROUTES from '@client/navigation/routes'
 import { Debug } from '@client/v2-events/features/debug/debug'
 import { router as correctionRequestRouter } from '@client/v2-events/features/events/actions/correct/request/router'
 import { router as correctionReviewRouter } from '@client/v2-events/features/events/actions/correct/review/router'
+import * as Notify from '@client/v2-events/features/events/actions/notify'
 import * as Declare from '@client/v2-events/features/events/actions/declare'
 import * as Edit from '@client/v2-events/features/events/actions/edit'
 import { DeleteEventIndex } from '@client/v2-events/features/events/actions/delete'
@@ -49,6 +53,7 @@ import {
   trpcOptionsProxy,
   TRPCProvider
 } from '@client/v2-events/trpc'
+import { OfficeStatusWatcher } from '@client/v2-events/routes/OfficeStatusWatcher'
 import { DeclarationAction } from '@client/v2-events/features/events/components/Action/DeclarationAction'
 import { NavigationHistoryProvider } from '@client/v2-events/components/NavigationStack'
 import { ReadonlyViewIndex } from '@client/v2-events/features/events/ReadOnlyView'
@@ -73,6 +78,7 @@ import { SystemList } from '../../views/SysAdmin/Config/Systems/Systems'
 import AllUserEmail from '../../views/SysAdmin/Communications/AllUserEmail/AllUserEmail'
 import { EventHistoryIndex } from '../features/workqueues/EventOverview/components/EventHistory'
 import { PerformanceDashboard } from '../features/performance/Dashboard'
+import { Documents } from '../features/workqueues/EventOverview/components/Documents'
 import { ROUTES } from './routes'
 import { Toaster } from './Toaster'
 
@@ -80,56 +86,18 @@ function PrefetchQueries() {
   const { prefetch } = useWorkqueues()
 
   useEffect(() => {
-    {
-      const locationsQuery = trpcOptionsProxy.locations.list.queryOptions()
-
-      const administrativeAreasQuery =
-        trpcOptionsProxy.administrativeAreas.list.queryOptions()
-
-      // only fetch if we don't already have it cached
-      if (!queryClient.getQueryData(locationsQuery.queryKey)) {
-        void queryClient.prefetchQuery({
-          queryKey: locationsQuery.queryKey,
-          queryFn: locationsQuery.queryFn
-        })
-      }
-
-      // only fetch if we don't already have it cached
-      if (!queryClient.getQueryData(administrativeAreasQuery.queryKey)) {
-        void queryClient.prefetchQuery({
-          queryKey: administrativeAreasQuery.queryKey,
-          queryFn: administrativeAreasQuery.queryFn
-        })
-      }
-    }
+    // No `queryFn`: the defaults from `setQueryDefaults` build the cache
+    // that the list hooks read from the same key, and sync only the changed
+    // rows when a cache exists. A fresh cache is not fetched again.
+    void queryClient.prefetchQuery({
+      queryKey: trpcOptionsProxy.locations.list.queryKey()
+    })
+    void queryClient.prefetchQuery({
+      queryKey: trpcOptionsProxy.administrativeAreas.list.queryKey()
+    })
     void prefetch()
     // NOTE: Using anything else than prefetch will trigger load for each render. Destructure rather than passing entire object.
   }, [prefetch])
-
-  return null
-}
-
-// How often to re-check whether the logged-in user's office has gone inactive.
-const OFFICE_STATUS_POLL_INTERVAL_MS = 5 * 60 * 1000
-
-function OfficeStatusWatcher({ officeId }: { officeId: string }) {
-  const intl = useIntl()
-  const { getLocation } = useLocations()
-  const { data: office } = getLocation.useQuery(officeId, {
-    refetchInterval: OFFICE_STATUS_POLL_INTERVAL_MS
-  })
-
-  if (office && !isSelectableAtAnchor(office.versions, todayISO())) {
-    throwStructuredError({
-      title: intl.formatMessage(errorMessages.officeInactive),
-      message: intl.formatMessage(errorMessages.officeInactiveDescription),
-      redirection: {
-        label: intl.formatMessage(buttonMessages.backToLogin),
-        path: buildLoginUrl(intl.locale)
-      },
-      variant: 'notice'
-    })
-  }
 
   return null
 }
@@ -265,6 +233,10 @@ export const routesConfig = {
           element: <ReadonlyViewIndex />
         },
         {
+          path: ROUTES.V2.EVENTS.EVENT.DOCUMENTS.path,
+          element: <Documents />
+        },
+        {
           path: ROUTES.V2.EVENTS.EVENT.AUDIT.path,
           element: <EventHistoryIndex />
         }
@@ -277,6 +249,28 @@ export const routesConfig = {
     {
       path: ROUTES.V2.EVENTS.DELETE.path,
       element: <DeleteEventIndex />
+    },
+    {
+      path: ROUTES.V2.EVENTS.NOTIFY.path,
+      element: (
+        <DeclarationAction actionType={ActionType.NOTIFY}>
+          <Outlet />
+        </DeclarationAction>
+      ),
+      children: [
+        {
+          index: true,
+          element: <Notify.Pages />
+        },
+        {
+          path: ROUTES.V2.EVENTS.NOTIFY.PAGES.path,
+          element: <Notify.Pages />
+        },
+        {
+          path: ROUTES.V2.EVENTS.NOTIFY.REVIEW.path,
+          element: <Notify.Review />
+        }
+      ]
     },
     {
       path: ROUTES.V2.EVENTS.DECLARE.path,

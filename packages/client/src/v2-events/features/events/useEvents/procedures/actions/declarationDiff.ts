@@ -8,43 +8,106 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import { isEmpty } from 'lodash'
+import { isEmpty, isEqual, isUndefined, omitBy, pickBy } from 'lodash'
 import {
+  FormConditionalContext,
   ActionUpdate,
+  deepDropNulls,
+  isDeeplyEmpty,
   deepMerge,
+  DeclarationFormConfig,
   EventConfig,
   EventState,
   FieldConfig,
+  FieldUpdateValue,
+  ActionType,
   getDeclaration,
   getDeclarationFields,
+  getNotificationForm,
   isFieldVisible,
   omitHiddenFields,
-  omitHiddenPaginatedFields,
-  ValidatorContext
+  omitHiddenPaginatedFields
 } from '@opencrvs/commons/client'
-import { hasDeclarationFieldChanged } from '@client/v2-events/features/events/actions/correct/utils'
+import { omitHiddenFieldsFromDeclaration } from '@client/v2-events/components/forms/validation'
+import type { CustomMutationKeys } from './customAction'
 
 /**
- * Structurally empty: `undefined`/`null`/`''`, or an array/object whose every
- * leaf is empty. Complex fields (NAME, ADDRESS) clear to nested objects of empty
- * strings (e.g. `{ firstname: '', surname: '' }`), which a shallow truthiness
- * check would wrongly treat as filled. `0` and `false` are real values and are
- * not considered empty.
+ * Function we use for checking whether a field value has changed.
+ * For objects we need to ignore undefined values since the form might create them.
+ * @returns whether the two field values are equal when ignoring undefined values
  */
-export function isDeeplyEmpty(value: unknown): boolean {
-  if (value === undefined || value === null || value === '') {
-    return true
+export function isEqualFieldValue<T extends FieldUpdateValue>(a: T, b: T) {
+  if (typeof a === 'object' && typeof b === 'object') {
+    return isEqual(omitBy(a, isUndefined), omitBy(b, isUndefined))
   }
 
-  if (Array.isArray(value)) {
-    return value.every(isDeeplyEmpty)
-  }
+  return isEqual(a, b)
+}
 
-  if (typeof value === 'object') {
-    return Object.values(value).every(isDeeplyEmpty)
-  }
+export function hasFieldChanged(
+  f: FieldConfig,
+  form: EventState,
+  previousFormValues: EventState,
+  conditionalContext: FormConditionalContext
+) {
+  const isVisible = isFieldVisible(f, { declaration: form }, conditionalContext)
 
-  return false
+  const prevValue = previousFormValues[f.id]
+  const currValue = form[f.id]
+
+  // A field that the user fills and then clears holds an empty value, e.g. ''.
+  // Do not detect this as a change when the previous value was also empty.
+  const bothEmpty = isDeeplyEmpty(prevValue) && isDeeplyEmpty(currValue)
+  const valueHasChanged =
+    !isEqualFieldValue(deepDropNulls(prevValue), deepDropNulls(currValue)) &&
+    !bothEmpty
+
+  return isVisible && valueHasChanged
+}
+
+export function hasDeclarationFieldChanged(
+  f: FieldConfig,
+  form: EventState,
+  previousFormValues: EventState,
+  eventConfiguration: EventConfig,
+  conditionalContext: FormConditionalContext,
+  /** Fields of the form being edited, which decide what is hidden. Defaults to the declaration form. */
+  formFields: FieldConfig[] = getDeclarationFields(eventConfiguration)
+) {
+  const formWithoutHiddenFields = omitHiddenFieldsFromDeclaration(
+    formFields,
+    form,
+    conditionalContext
+  )
+
+  return hasFieldChanged(
+    f,
+    formWithoutHiddenFields,
+    previousFormValues,
+    conditionalContext
+  )
+}
+
+/** Submissions that end in a NOTIFY: the NOTIFY action itself, and "Notify with edits". */
+const NOTIFY_SUBMISSIONS = new Set<ActionType | CustomMutationKeys>([
+  ActionType.NOTIFY,
+  'editAndNotify'
+])
+
+/**
+ * Form a submitted declaration is cleaned against, see `getCleanedDeclarationDiff`.
+ * A NOTIFY is validated against the notification form, whose field visibility can differ
+ * from the declaration form. Other submissions use the declaration form (`undefined`).
+ *
+ * @param submission action type, or custom mutation name, of the submission
+ */
+export function getSubmissionForm(
+  eventConfiguration: EventConfig,
+  submission: ActionType | CustomMutationKeys
+) {
+  return NOTIFY_SUBMISSIONS.has(submission)
+    ? getNotificationForm(eventConfiguration)
+    : undefined
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -117,18 +180,22 @@ export function getChangedDeclarationDiff(
   form: EventState,
   previousFormValues: EventState,
   eventConfiguration: EventConfig,
-  validatorContext: ValidatorContext
+  conditionalContext: FormConditionalContext
 ): EventState {
-  const visibleForm = omitHiddenFields(
-    getDeclarationFields(eventConfiguration),
+  // Visibility is decided by the form being edited, e.g. the notification form for a notifier
+  const visibleForm = omitHiddenFieldsFromDeclaration(
+    fields,
     form,
-    validatorContext
+    conditionalContext
   )
 
   function shouldClearNowHiddenField(field: FieldConfig) {
     const wasVisibleAndFilled =
-      isFieldVisible(field, previousFormValues, validatorContext) &&
-      !isDeeplyEmpty(previousFormValues[field.id])
+      isFieldVisible(
+        field,
+        { declaration: previousFormValues },
+        conditionalContext
+      ) && !isDeeplyEmpty(previousFormValues[field.id])
     const isHiddenNow = !(field.id in visibleForm)
     return wasVisibleAndFilled && isHiddenNow
   }
@@ -137,12 +204,11 @@ export function getChangedDeclarationDiff(
     fields
       .filter(
         (field) =>
-          hasDeclarationFieldChanged(
+          hasFieldChanged(
             field,
-            form,
+            visibleForm,
             previousFormValues,
-            eventConfiguration,
-            validatorContext
+            conditionalContext
           ) || shouldClearNowHiddenField(field)
       )
       .map((field) => {
@@ -159,27 +225,42 @@ export function getChangedDeclarationDiff(
 // By merging first, we preserve such dependencies, and then run a diff to keep only the valid correction fields.
 export function getCleanedDeclarationDiff({
   eventConfiguration,
+  form = getDeclaration(eventConfiguration),
   originalDeclaration,
-  declarationDiff,
-  validatorContext
+  declarationDiff: submittedDiff,
+  conditionalContext
 }: {
   eventConfiguration: EventConfig
+  /** Form whose fields, and their visibility, decide which fields are kept. Defaults to the declaration form. */
+  form?: DeclarationFormConfig
   originalDeclaration?: EventState
   declarationDiff?: EventState
-  validatorContext: ValidatorContext
+  conditionalContext: FormConditionalContext
 }): ActionUpdate | undefined {
-  if (isEmpty(declarationDiff)) {
-    return declarationDiff
+  if (isEmpty(submittedDiff)) {
+    return submittedDiff
   }
+
+  // The form state can hold values for fields that are not in the submitted form,
+  // e.g. a declaration-only field listening to a field the notification form shares.
+  // The server rejects such fields, so they are dropped.
+  // Fields that are in the form but hidden are dropped below by omitHiddenPaginatedFields.
+  // That function keeps values of fields that are not in the form, so it cannot drop them.
+  const formFieldIds = new Set(
+    form.pages.flatMap((page) => page.fields.map((field) => field.id))
+  )
+  const declarationDiff = pickBy(submittedDiff, (_, fieldId) =>
+    formFieldIds.has(fieldId)
+  )
 
   // If there's no original declaration, just clean the update and return it
   if (isEmpty(originalDeclaration)) {
     return omitHiddenPaginatedFields(
-      getDeclaration(eventConfiguration),
-      declarationDiff,
-      validatorContext,
+      form,
+      { declaration: declarationDiff },
+      conditionalContext,
       true
-    )
+    ).declaration
   }
 
   // Merge original + updates so we get the final event state
@@ -192,11 +273,11 @@ export function getCleanedDeclarationDiff({
   // (Ensures we only consider fields relevant to the event configuration)
   const cleanedDeclarationWithHiddenFieldsWithNullValues =
     omitHiddenPaginatedFields(
-      getDeclaration(eventConfiguration),
-      merged,
-      validatorContext,
+      form,
+      { declaration: merged },
+      conditionalContext,
       true
-    )
+    ).declaration
 
   // From the update, keep only fields that are valid in the cleaned declaration
   // (Prevents applying updates to hidden/invalid fields)

@@ -24,10 +24,11 @@ import {
   getActionAnnotationFields,
   getDeclarationAfterEachAction,
   getDeclarationFields,
+  getEventConfigForRecord,
   Location
 } from '@opencrvs/toolkit/events'
 
-import { ExpressionBuilder, Kysely } from 'kysely'
+import { ExpressionBuilder, Kysely, sql } from 'kysely'
 import { chunk, pickBy } from 'lodash'
 import { getClient } from './postgres'
 import { getStatistics } from '@countryconfig/utils'
@@ -36,24 +37,46 @@ import { precalculateBirthEvent } from '@countryconfig/analytics/analytics-preca
 import { Event } from '@countryconfig/events/utils/types'
 
 /**
- * You can exclude events from analytics by setting 'analytics' property to 'false' in the event config.
+ * @returns the configuration of the version that `event` was created under, or
+ * `undefined` when that version is not included in analytics. You can exclude
+ * events from analytics by setting 'analytics' property to 'false' in the event config.
  */
-const analyticsEventConfigs = eventConfigs.filter(
-  (event) => event.analytics === true
-)
+function findEventConfig(event: EventDocument) {
+  const versionedConfig = eventConfigs.find(({ id }) => id === event.type)
 
-function findEventConfig(eventType: string) {
-  return analyticsEventConfigs.find((event) => event.id === eventType)
+  if (!versionedConfig) {
+    return undefined
+  }
+
+  const config = getEventConfigForRecord(versionedConfig, event)
+
+  return config.analytics ? config : undefined
 }
 
-function getEventConfig(eventType: string) {
-  const config = findEventConfig(eventType)
+function getEventConfig(event: EventDocument) {
+  const config = findEventConfig(event)
 
   if (!config) {
-    throw new Error(`Unsupported event type: ${eventType}`)
+    throw new Error(`Unsupported event type: ${event.type}`)
   }
 
   return config
+}
+
+/** The ids of the analytics fields of each config, collected once per config. */
+const analyticsFieldIdsByEventConfig = new WeakMap<EventConfig, Set<string>>()
+
+function getAnalyticsFieldIds(eventConfig: EventConfig) {
+  let fieldIds = analyticsFieldIdsByEventConfig.get(eventConfig)
+  if (!fieldIds) {
+    fieldIds = new Set(
+      getDeclarationFields(eventConfig)
+        .filter((field) => field.analytics === true)
+        .map((field) => field.id)
+    )
+    analyticsFieldIdsByEventConfig.set(eventConfig, fieldIds)
+  }
+  return fieldIds
 }
 
 /**
@@ -63,13 +86,9 @@ function pickDeclarationAnalyticsFields(
   declaration: EventState,
   eventConfig: EventConfig
 ) {
-  const analyticsFields = getDeclarationFields(eventConfig).filter(
-    (field) => field.analytics === true
-  )
+  const fieldIds = getAnalyticsFieldIds(eventConfig)
 
-  return pickBy(declaration, (_, key) =>
-    analyticsFields.some((field) => field.id === key)
-  )
+  return pickBy(declaration, (_, key) => fieldIds.has(key))
 }
 
 function pickAnnotationAnalyticsFields(
@@ -129,11 +148,26 @@ function convertDotKeysToUnderscore(
   return newObj
 }
 
+/**
+ * No dashboard uses these actions, and a record can have many of them. Without
+ * them, the table is smaller and a reindex is faster. To get them in your
+ * dashboards, remove them from this list and run a reindex.
+ */
+const ACTION_TYPES_NOT_IN_ANALYTICS: ActionType[] = [
+  ActionType.READ,
+  ActionType.ASSIGN,
+  ActionType.UNASSIGN
+]
+
 type ActionDocWithId = Record<string, unknown>
 async function upsertAnalyticsEventActions(
   events: EventDocument[],
   trx: Kysely<any>
 ) {
+  // Makes the delete below use the index on event_id. Without this, Postgres can
+  // choose to read the whole table for each batch. Applies to this transaction only.
+  // Why Postgres can choose wrong: https://www.postgresql.org/docs/17/populate.html#POPULATE-ANALYZE
+  await sql`SET LOCAL enable_seqscan = off`.execute(trx)
   await trx
     .deleteFrom('analytics.event_actions')
     .where(
@@ -145,7 +179,7 @@ async function upsertAnalyticsEventActions(
 
   const allEventActions: ActionDocWithId[] = []
   for (const event of events) {
-    const eventConfig = getEventConfig(event.type)
+    const eventConfig = getEventConfig(event)
     const actions = event.actions.slice().sort((a, b) => {
       // CREATE type always comes first
       if (a.type === ActionType.CREATE && b.type !== ActionType.CREATE)
@@ -168,6 +202,10 @@ async function upsertAnalyticsEventActions(
         continue
       }
 
+      if (ACTION_TYPES_NOT_IN_ANALYTICS.includes(action.type)) {
+        continue
+      }
+
       const { type, ...act } = action
 
       const actionConfig = eventConfig.actions.find((a) => a.type === type)
@@ -179,8 +217,15 @@ async function upsertAnalyticsEventActions(
           )
         : {}
 
+      // A system user that accepts an action has no office. The original action has the office of the user.
+      const originalAction = actions.find(
+        (a) => a.id === action.originalActionId
+      )
+
       const actionWithFilteredDeclaration = {
         ...act,
+        createdAtLocation:
+          action.createdAtLocation ?? originalAction?.createdAtLocation,
         eventId: event.id,
         actionType: type,
         eventType: event.type,
@@ -190,9 +235,8 @@ async function upsertAnalyticsEventActions(
         declaration: convertDotKeysToUnderscore(
           precalculateAdditionalAnalytics(
             action,
-            pickDeclarationAnalyticsFields(
-              deepDropNulls(declarations[i]),
-              eventConfig
+            deepDropNulls(
+              pickDeclarationAnalyticsFields(declarations[i], eventConfig)
             ),
             eventConfig
           )
@@ -231,19 +275,26 @@ async function upsertAnalyticsEventActions(
   return
 }
 
+function keepIfInAnalytics(event: EventDocument) {
+  if (findEventConfig(event)) {
+    return true
+  }
+  logger.warn(
+    `Event with id "${event.id}" has unsupported event type "${event.type}". Record will not be written in the analytics database.`
+  )
+  return false
+}
+
 export async function importEvents(events: EventDocument[], trx: Kysely<any>) {
-  if (events.length === 0) {
+  const supportedEvents = events.filter(keepIfInAnalytics)
+  if (supportedEvents.length === 0) {
     return
   }
-  await upsertAnalyticsEventActions(events, trx)
+  await upsertAnalyticsEventActions(supportedEvents, trx)
 }
 
 export async function importEvent(event: EventDocument, trx: Kysely<any>) {
-  const eventConfig = findEventConfig(event.type)
-  if (!eventConfig) {
-    logger.warn(
-      `Event with id "${event.id}" has unsupported event type "${event.type}". Record will not be written in the analytics database.`
-    )
+  if (!keepIfInAnalytics(event)) {
     return
   }
 

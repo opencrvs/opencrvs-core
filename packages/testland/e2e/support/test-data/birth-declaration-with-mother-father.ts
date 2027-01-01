@@ -24,9 +24,10 @@ import {
   AddressType
 } from '@opencrvs/toolkit/events'
 import { getSignatureFile, uploadFile } from './utils'
+import { uniqueMotherName } from './birth-declaration'
 import { subYears, format } from 'date-fns'
 
-type InformantRelation = 'MOTHER' | 'BROTHER'
+type InformantRelation = 'MOTHER' | 'LEGAL_GUARDIAN'
 
 function getInformantDetails(informantRelation: InformantRelation) {
   if (informantRelation === 'MOTHER') {
@@ -112,16 +113,12 @@ async function getDeclaration({
       !('father.reason' in partialDeclaration))
       ? { 'father.reason': 'Father is missing.' }
       : {}),
-    'mother.name': {
-      firstname: faker.person.firstName(),
-      surname: faker.person.lastName()
-    },
+    'mother.name': uniqueMotherName(),
     'mother.dob': '1995-09-12',
     'mother.dobUnknown': false,
     'mother.nationality': 'FAR',
     'mother.idType': 'NATIONAL_ID',
     'mother.educationalAttainment': 'NO_SCHOOLING',
-    'mother.maritalStatus': 'MARRIED',
     'mother.nid': faker.string.numeric(10),
     'mother.address': {
       country: 'FAR',
@@ -154,7 +151,6 @@ async function getDeclaration({
         'father.idType': 'NATIONAL_ID',
         'father.nid': faker.string.numeric(10),
         'father.nationality': 'FAR',
-        'father.maritalStatus': 'SINGLE',
         'father.educationalAttainment': 'NONE',
         'father.occupation': 'Unemployed',
         ...(partialDeclaration['father.addressSameAs'] === 'NO' && {

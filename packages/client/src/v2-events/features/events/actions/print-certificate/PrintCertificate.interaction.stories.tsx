@@ -9,16 +9,24 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-/* eslint-disable max-lines */
-
 import React from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 
-import { within, userEvent, expect, waitFor, fireEvent } from 'storybook/test'
+import {
+  within,
+  userEvent,
+  expect,
+  waitFor,
+  fireEvent,
+  fn,
+  spyOn
+} from 'storybook/test'
+import format from 'date-fns/format'
+import pdfMake from 'pdfmake/build/pdfmake'
+import { ContentSvg } from 'pdfmake/interfaces'
 import { Outlet } from 'react-router-dom'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import {
   ActionType,
   EventConfig,
@@ -28,7 +36,16 @@ import {
   tennisClubMembershipEvent,
   never,
   generateActionDocument,
-  EventDocumentOnlyLastAction
+  EventDocumentOnlyLastAction,
+  versionedTennisClubMembershipEvent,
+  FieldType,
+  PageTypes,
+  generateTranslationConfig,
+  ConditionalType,
+  field,
+  generateEventConfig,
+  not,
+  V2_DEFAULT_MOCK_LOCATIONS
 } from '@opencrvs/commons/client'
 import { tennisClubMembershipEventDocument } from '@client/v2-events/features/events/fixtures'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
@@ -55,8 +72,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 export const NoTemplateAvailable: Story = {
@@ -119,7 +135,7 @@ export const NoTemplateAvailable: Story = {
         ],
         events: [
           tRPCMsw.event.config.get.query(() => {
-            return [tennisClubMembershipEvent]
+            return [versionedTennisClubMembershipEvent]
           }),
           tRPCMsw.event.get.query(() => {
             return tennisClubMembershipEventDocument
@@ -162,7 +178,7 @@ export const ContinuingAndGoingBack: Story = {
       handlers: {
         events: [
           tRPCMsw.event.config.get.query(() => {
-            return [tennisClubMembershipEvent]
+            return [versionedTennisClubMembershipEvent]
           }),
           tRPCMsw.event.get.query(() => {
             return tennisClubMembershipEventDocument
@@ -676,5 +692,472 @@ export const RedirectAfterPrint: Story = {
         'Not assigned'
       )
     })
+  }
+}
+
+const slowUnassignEvent = generateEventDocument({
+  configuration: tennisClubMembershipEvent,
+  actions: [
+    { type: ActionType.CREATE, user },
+    { type: ActionType.ASSIGN, user },
+    { type: ActionType.DECLARE, user },
+    { type: ActionType.REGISTER, user }
+  ]
+})
+let printRequestCount = 0
+let unassignRequested = false
+
+export const PrintButtonStaysDisabledWhileUnassignIsPending: Story = {
+  beforeEach: () => {
+    printRequestCount = 0
+    unassignRequested = false
+  },
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    test: {
+      // Since we cannot test the generated PDF, we can ignore the failed font request
+      dangerouslyIgnoreUnhandledErrors: true
+    },
+    msw: {
+      handlers: {
+        event: [
+          tRPCMsw.event.actions.assignment.unassign.mutation(async () => {
+            unassignRequested = true
+            await delay(20000)
+            return EventDocumentOnlyLastAction.parse({
+              ...slowUnassignEvent,
+              actions: [
+                generateActionDocument({
+                  configuration: tennisClubMembershipEvent,
+                  action: ActionType.UNASSIGN
+                })
+              ]
+            })
+          }),
+          tRPCMsw.event.actions.printCertificate.request.mutation(() => {
+            printRequestCount++
+            return slowUnassignEvent
+          })
+        ]
+      }
+    },
+    offline: {
+      events: [slowUnassignEvent],
+      drafts: [
+        generator.event.draft({
+          eventId: slowUnassignEvent.id,
+          actionType: ActionType.PRINT_CERTIFICATE,
+          annotation: {
+            [CERT_TEMPLATE_ID]: 'tennis-club-membership-certified-certificate',
+            'collector.requesterId': 'INFORMANT',
+            'collector.identity.verify': true,
+            templateId: 'tennis-club-membership-certified-certificate'
+          }
+        })
+      ]
+    },
+    reactRouter: {
+      router: {
+        initialPath: '/',
+        element: <Outlet />,
+        children: [routesConfig]
+      },
+      initialPath: ROUTES.V2.EVENTS.PRINT_CERTIFICATE.REVIEW.buildPath(
+        { eventId: slowUnassignEvent.id },
+        { templateId: 'tennis-club-membership-certificate' }
+      )
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    await step('Print once', async () => {
+      const printButton = await canvas.findByRole('button', {
+        name: 'Yes, print certificate'
+      })
+      await expect(printButton).toBeEnabled()
+      await userEvent.click(printButton)
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Print' })
+      )
+      await waitFor(
+        async () => {
+          await expect(printRequestCount).toBe(1)
+        },
+        { timeout: 7000 } // Generating the PDF takes a long time.
+      )
+    })
+
+    await step(
+      'Print button stays disabled while unassign is pending',
+      async () => {
+        await waitFor(async () => {
+          await expect(unassignRequested).toBe(true)
+        })
+        await expect(
+          canvas.getByRole('button', { name: 'Yes, print certificate' })
+        ).toBeDisabled()
+      }
+    )
+  }
+}
+
+const printingRegistrar = generator.user.localRegistrar().summary
+const previousRegistrar = generator.user.provincialRegistrar().summary
+const previousUser = {
+  id: previousRegistrar.id,
+  primaryOfficeId: V2_DEFAULT_MOCK_LOCATIONS.find(({ versions }) =>
+    versions.some(({ name }) => name === 'Isamba District Office')
+  )?.id
+}
+
+const eventRegisteredByAnotherUser = generateEventDocument({
+  configuration: tennisClubMembershipEvent,
+  actions: [
+    { type: ActionType.CREATE, user: previousUser },
+    { type: ActionType.DECLARE, user: previousUser },
+    { type: ActionType.REGISTER, user: previousUser },
+    { type: ActionType.ASSIGN, user: { id: printingRegistrar.id } }
+  ]
+})
+
+const LAST_UPDATE_CERTIFICATE_URL =
+  '/api/countryconfig/certificates/last-update-certificate.svg'
+
+const createPdfSpy = fn()
+
+export const PdfShowsTheSamePrintDetailsAsThePreview: Story = {
+  beforeEach: () => {
+    createPdfSpy.mockClear()
+    const createPdf = pdfMake.createPdf
+    const spy = spyOn(pdfMake, 'createPdf').mockImplementation((...args) => {
+      createPdfSpy(args[0].content)
+      return createPdf(...args)
+    })
+    return () => spy.mockRestore()
+  },
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    test: {
+      // The default PDF fonts have no handler here
+      dangerouslyIgnoreUnhandledErrors: true
+    },
+    msw: {
+      handlers: {
+        user: [
+          tRPCMsw.user.get.query(() => generator.user.localRegistrar().v2),
+          tRPCMsw.user.list.query(() => [printingRegistrar, previousRegistrar])
+        ],
+        event: [
+          tRPCMsw.event.actions.printCertificate.request.mutation(
+            () => eventRegisteredByAnotherUser
+          ),
+          tRPCMsw.event.actions.assignment.unassign.mutation(() =>
+            EventDocumentOnlyLastAction.parse({
+              ...eventRegisteredByAnotherUser,
+              actions: [
+                generateActionDocument({
+                  configuration: tennisClubMembershipEvent,
+                  action: ActionType.UNASSIGN
+                })
+              ]
+            })
+          )
+        ],
+        config: [
+          http.get(LAST_UPDATE_CERTIFICATE_URL, () =>
+            HttpResponse.text(
+              `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100">
+                <text x="10" y="20">{{$lookup $metadata "updatedAt"}}</text>
+                <text x="10" y="40">{{$lookup $metadata "updatedAtLocation.name"}}</text>
+                <text x="10" y="60">{{$lookup $metadata "updatedBy.name"}}</text>
+              </svg>`
+            )
+          ),
+          http.get('/api/config', () =>
+            HttpResponse.json({
+              systems: [],
+              config: mockOfflineData.config,
+              certificates: [
+                {
+                  id: 'last-update-certificate',
+                  isV2Template: true,
+                  event: tennisClubMembershipEvent.id,
+                  label: generateTranslationConfig('Last update certificate'),
+                  isDefault: false,
+                  fee: { onTime: 7, late: 10.6, delayed: 18 },
+                  svgUrl: LAST_UPDATE_CERTIFICATE_URL
+                }
+              ]
+            })
+          )
+        ]
+      }
+    },
+    offline: {
+      events: [eventRegisteredByAnotherUser],
+      drafts: [
+        generator.event.draft({
+          eventId: eventRegisteredByAnotherUser.id,
+          actionType: ActionType.PRINT_CERTIFICATE,
+          annotation: {
+            [CERT_TEMPLATE_ID]: 'last-update-certificate',
+            'collector.requesterId': 'INFORMANT',
+            'collector.identity.verify': true,
+            templateId: 'last-update-certificate'
+          }
+        })
+      ]
+    },
+    reactRouter: {
+      router: {
+        initialPath: '/',
+        element: <Outlet />,
+        children: [routesConfig]
+      },
+      initialPath: ROUTES.V2.EVENTS.PRINT_CERTIFICATE.REVIEW.buildPath(
+        { eventId: eventRegisteredByAnotherUser.id },
+        { templateId: 'last-update-certificate' }
+      )
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const printDetails = [
+      format(new Date(), 'd MMMM yyyy'),
+      'Ibombo District Office',
+      'Kennedy Mweene'
+    ]
+    const getTexts = (parent: ParentNode) =>
+      Array.from(parent.querySelectorAll('text')).map((el) => el.textContent)
+
+    await step('Preview shows the details of this print', async () => {
+      await canvas.findByRole('button', { name: 'Yes, print certificate' })
+      await expect(getTexts(canvasElement)).toEqual(printDetails)
+    })
+
+    await step('PDF shows the same details', async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Yes, print certificate' })
+      )
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Print' })
+      )
+      await waitFor(
+        async () => expect(createPdfSpy).toHaveBeenCalledOnce(),
+        { timeout: 7000 } // Generating the PDF takes a long time.
+      )
+
+      const [{ svg }]: ContentSvg[] = createPdfSpy.mock.calls[0][0]
+      await expect(
+        getTexts(new DOMParser().parseFromString(svg, 'image/svg+xml'))
+      ).toEqual(printDetails)
+    })
+  }
+}
+
+// Late HTTP response from a left page must not overwrite the current page's values
+const HTTP_FIELD_URL = '/api/slow-http-field'
+const HTTP_FIELD_DELAY_MS = 1500
+
+const eventWithSlowHttpPage = {
+  ...tennisClubMembershipEvent,
+  actions: tennisClubMembershipEvent.actions.map((action) =>
+    action.type === ActionType.PRINT_CERTIFICATE
+      ? {
+          ...action,
+          printForm: {
+            ...action.printForm,
+            pages: [
+              {
+                id: 'collector',
+                type: PageTypes.enum.FORM,
+                title: generateTranslationConfig('Certify record'),
+                fields: [
+                  {
+                    id: 'collector.name',
+                    type: FieldType.TEXT,
+                    label: generateTranslationConfig('Collector name')
+                  }
+                ]
+              },
+              {
+                id: 'collector.payment',
+                type: PageTypes.enum.FORM,
+                title: generateTranslationConfig('Collect payment'),
+                fields: [
+                  {
+                    id: 'collector.payment.http',
+                    type: FieldType.HTTP,
+                    label: generateTranslationConfig('Slow request'),
+                    configuration: {
+                      url: HTTP_FIELD_URL,
+                      method: 'POST',
+                      timeout: 5000
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      : action
+  )
+} as EventConfig
+
+export const LateHttpResponseDoesNotClearPreviousPage: Story = {
+  beforeEach: () => {
+    useActionAnnotation.getState().clear()
+    useEventFormData.getState().clear()
+    localDraftStore.getState().setDraft(null)
+  },
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    offline: {
+      configs: [eventWithSlowHttpPage]
+    },
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.EVENTS.PRINT_CERTIFICATE.PAGES.buildPath({
+        eventId: tennisClubMembershipEventDocument.id,
+        pageId: 'collector'
+      })
+    },
+    msw: {
+      handlers: {
+        http: [
+          http.post(HTTP_FIELD_URL, async () => {
+            await delay(HTTP_FIELD_DELAY_MS)
+            return HttpResponse.json({ ok: true })
+          })
+        ],
+        events: [
+          tRPCMsw.event.get.query(() => {
+            return tennisClubMembershipEventDocument
+          })
+        ]
+      }
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    await step('Fill the first page and continue', async () => {
+      await userEvent.type(
+        await canvas.findByTestId('text__collector____name'),
+        'Nomen'
+      )
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Continue' })
+      )
+      await canvas.findByText('Collect payment')
+    })
+
+    await step('Go back before the HTTP response arrives', async () => {
+      await userEvent.click(await canvas.findByRole('button', { name: 'Back' }))
+      await expect(
+        await canvas.findByTestId('text__collector____name')
+      ).toHaveValue('Nomen')
+    })
+
+    await step('Value is still shown after the response arrives', async () => {
+      await new Promise((resolve) =>
+        setTimeout(resolve, HTTP_FIELD_DELAY_MS + 1000)
+      )
+      await expect(
+        await canvas.findByTestId('text__collector____name')
+      ).toHaveValue('Nomen')
+    })
+  }
+}
+
+const APPLICANT_NAME = { firstname: 'Riku', surname: 'Rouvila' }
+const TEMPLATE_ID = 'test-certificate'
+
+const configWithPrintFieldShownByDeclaration = generateEventConfig({
+  id: 'print-review-test',
+  fields: [
+    {
+      id: 'applicant.name',
+      type: FieldType.NAME,
+      label: generateTranslationConfig('Applicant name')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register')
+    },
+    {
+      type: ActionType.PRINT_CERTIFICATE,
+      label: generateTranslationConfig('Print certificate'),
+      printForm: {
+        label: generateTranslationConfig('Print certificate'),
+        pages: [
+          {
+            id: 'collector.applicant-check',
+            type: PageTypes.enum.FORM,
+            title: generateTranslationConfig('Applicant check'),
+            fields: [
+              {
+                id: 'collector.applicant-confirmed',
+                type: FieldType.TEXT,
+                required: true,
+                label: generateTranslationConfig('Confirm the applicant name'),
+                conditionals: [
+                  {
+                    type: ConditionalType.SHOW,
+                    conditional: not(field('applicant.name').isFalsy())
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+})
+
+const registeredEventWithApplicantName = generateEventDocument({
+  configuration: configWithPrintFieldShownByDeclaration,
+  actions: [
+    { type: ActionType.CREATE, user: registrar },
+    {
+      type: ActionType.DECLARE,
+      user: registrar,
+      declarationOverrides: { 'applicant.name': APPLICANT_NAME }
+    },
+    {
+      type: ActionType.REGISTER,
+      user: registrar,
+      declarationOverrides: { 'applicant.name': APPLICANT_NAME }
+    }
+  ]
+})
+
+export const ReviewSendsBackForRequiredFieldShownByDeclaration: Story = {
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    offline: {
+      configs: [configWithPrintFieldShownByDeclaration],
+      events: [registeredEventWithApplicantName]
+    },
+    reactRouter: {
+      router: {
+        initialPath: '/',
+        element: <Outlet />,
+        children: [routesConfig]
+      },
+      initialPath: ROUTES.V2.EVENTS.PRINT_CERTIFICATE.REVIEW.buildPath(
+        { eventId: registeredEventWithApplicantName.id },
+        { templateId: TEMPLATE_ID }
+      )
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await canvas.findByText('Confirm the applicant name')
   }
 }

@@ -1,4 +1,6 @@
 {{ if and .Values.postgres.enabled (eq (include "postgres.restore_enabled" .) "true") }}
+{{- $global := .Values.restore }}
+{{- $local := .Values.postgres.restore }}
 {{ if eq .Values.postgres.restore.type "dump" }}
 ---
 apiVersion: batch/v1
@@ -14,7 +16,7 @@ metadata:
     job-type: restore
 spec:
   {{- if .Values.restore.cronjob }}
-  schedule: {{ default .Values.restore.schedule .Values.postgres.restore.schedule }}
+  schedule: {{ default $global.schedule $local.schedule }}
   {{- if .Values.timezone }}
   timeZone: {{ .Values.timezone }}
   {{- end }}
@@ -35,14 +37,8 @@ spec:
               env:
                 - name: POSTGRES_HOST
                   value: postgres-0.postgres.{{ .Release.Namespace }}.svc.cluster.local
-              {{- if .Values.postgres.use_default_credentials }}
-                - name: POSTGRES_USER
-                  value: postgres
-                - name: PGPASSWORD
-                  value: postgres
                 - name: POSTGRES_DB
                   value: postgres
-              {{- else }}
                 - name: POSTGRES_USER
                   valueFrom:
                     secretKeyRef:
@@ -53,7 +49,6 @@ spec:
                     secretKeyRef:
                       name: {{ .Values.postgres.admin_user_secret_name }}
                       key: POSTGRES_PASSWORD
-              {{- end }}
                 - name: ENCRYPT_PASS
                   valueFrom:
                     secretKeyRef:
@@ -62,12 +57,12 @@ spec:
                 - name: BACKUP_USER
                   valueFrom:
                     secretKeyRef:
-                      name: {{ .Values.restore.backup_server_secret }}
+                      name: {{ default $global.backup_server_secret $local.server_secret }}
                       key: user
                 - name: BACKUP_HOST
-                  value: {{ default .Values.restore.host .Values.postgres.restore.host }}
+                  value: {{ default $global.host $local.host }}
                 - name: BACKUP_REMOTE_DIR
-                  value: {{ default .Values.restore.backup_server_dir .Values.postgres.restore.server_dir }}
+                  value: {{ default $global.backup_server_dir $local.server_dir }}
               {{- include "render-env-vars" (dict "service_name" "restore" "Values" .Values) | nindent 4 }}
               command: ["/scripts/restore.sh"]
               volumeMounts:
@@ -78,12 +73,7 @@ spec:
                   name: postgres-scripts
           volumes:
             - name: backup-ssh-key
-              secret:
-                secretName: {{ .Values.restore.backup_server_secret }}
-                defaultMode: 0400
-                items:
-                  - key: ssh_key
-                    path: ssh_key
+              {{- include "render-backup-ssh-credentials-volume" (dict "service_name" "postgres" "mode" "restore" "Values" .Values) | nindent 14 }}
             - name: postgres-scripts
               configMap:
                 name: postgres-scripts
@@ -104,7 +94,7 @@ metadata:
     job-type: restore
 spec:
   {{- if .Values.restore.cronjob }}
-  schedule: {{ default .Values.restore.schedule .Values.postgres.restore.schedule }}
+  schedule: {{ default $global.schedule $local.schedule }}
   {{- if .Values.timezone }}
   timeZone: {{ .Values.timezone }}
   {{- end }}

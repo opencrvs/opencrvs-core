@@ -10,19 +10,26 @@
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
-import { userEvent, within, expect } from 'storybook/test'
+import { userEvent, within, expect, waitFor } from 'storybook/test'
 import {
   ActionType,
   createPrng,
   generateActionDocument,
+  generateActionDocuments,
   generateUuid,
   tennisClubMembershipEvent,
   generateTrackingId,
-  ActionDocument
+  ActionDocument,
+  getCurrentEventState,
+  INITIAL_EVENT_CONFIG_VERSION_ID
 } from '@opencrvs/commons/client'
 import { AppRouter } from '@client/v2-events/trpc'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
+import { CACHE_NAME, cacheFile } from '@client/v2-events/cache'
+import {
+  passiveFileRoute,
+  TestImage
+} from '@client/v2-events/features/events/fixtures'
 import { ReviewDuplicateIndex } from './ReviewDuplicate'
 
 const meta: Meta<typeof ReviewDuplicateIndex> = {
@@ -37,8 +44,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const prng = createPrng(123123)
@@ -53,7 +59,7 @@ const actions = [
     configuration: tennisClubMembershipEvent,
     action: ActionType.CREATE
   }),
-  generateActionDocument({
+  ...generateActionDocuments({
     configuration: tennisClubMembershipEvent,
     action: ActionType.DECLARE,
     defaults: {
@@ -104,6 +110,7 @@ const markNotDuplicateAction = generateActionDocument({
 
 const mockOriginalEvent = {
   trackingId: generateTrackingId(prng),
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   type: tennisClubMembershipEvent.id,
   actions,
   createdAt: new Date(Date.now()).toISOString(),
@@ -114,6 +121,7 @@ const mockOriginalEvent = {
 
 const mockDuplicateEvent = {
   trackingId: duplicates[0].trackingId,
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   type: tennisClubMembershipEvent.id,
   actions: actions.slice(0, 2),
   createdAt: new Date(Date.now()).toISOString(),
@@ -140,6 +148,19 @@ export const MarkAsNotDuplicateAndRegister: Story = {
           tRPCMsw.event.actions.duplicate.markNotDuplicate.mutation(() => ({
             ...mockOriginalEvent,
             actions: [...actions, markNotDuplicateAction]
+          })),
+          // The write refetches the record's by-id search, which must find it.
+          tRPCMsw.event.search.query(() => ({
+            results: [
+              getCurrentEventState(
+                {
+                  ...mockOriginalEvent,
+                  actions: [...actions, markNotDuplicateAction]
+                },
+                tennisClubMembershipEvent
+              )
+            ],
+            total: 1
           }))
         ]
       }
@@ -165,5 +186,111 @@ export const MarkAsNotDuplicateAndRegister: Story = {
     await expect(
       await canvas.findByRole('button', { name: /Action/i })
     ).toBeVisible()
+  }
+}
+
+const matchesWithDocuments = ['tree', 'fish'].map((name) => {
+  const id = generateUuid(prng)
+  return {
+    id,
+    trackingId: generateTrackingId(prng),
+    path: `events/${id}/${name}.svg`
+  }
+})
+
+const recordWithTwoMatches = {
+  ...mockOriginalEvent,
+  id: generateUuid(prng),
+  trackingId: generateTrackingId(prng),
+  actions: [
+    ...actions.slice(0, 3),
+    generateActionDocument({
+      configuration: tennisClubMembershipEvent,
+      action: ActionType.DUPLICATE_DETECTED,
+      defaults: {
+        content: {
+          duplicates: matchesWithDocuments.map(({ id, trackingId }) => ({
+            id,
+            trackingId
+          }))
+        }
+      }
+    })
+  ]
+}
+
+const matchEvents = matchesWithDocuments.map(({ id, trackingId, path }) => ({
+  ...mockDuplicateEvent,
+  id,
+  trackingId,
+  actions: [
+    generateActionDocument({
+      configuration: tennisClubMembershipEvent,
+      action: ActionType.CREATE
+    }),
+    ...generateActionDocuments({
+      configuration: tennisClubMembershipEvent,
+      action: ActionType.DECLARE,
+      defaults: {
+        declaration: {
+          'applicant.image': {
+            path,
+            originalFilename: path.split('/').pop(),
+            type: 'image/svg+xml'
+          }
+        }
+      }
+    })
+  ]
+}))
+
+export const SwitchBetweenMatchesShowsTheirDocuments: Story = {
+  loaders: [
+    async () => {
+      await caches.delete(CACHE_NAME)
+      const cache = await caches.open(CACHE_NAME)
+      for (const { path } of matchesWithDocuments) {
+        await cacheFile(
+          {
+            url: path,
+            file: new File([TestImage.Tree], path, { type: 'image/svg+xml' })
+          },
+          cache
+        )
+      }
+    }
+  ],
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.EVENTS.REVIEW_POTENTIAL_DUPLICATE.buildPath({
+        eventId: recordWithTwoMatches.id
+      })
+    },
+    offline: { events: [recordWithTwoMatches, ...matchEvents] },
+    msw: { handlers: { files: [passiveFileRoute] } }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    for (const { trackingId, path } of matchesWithDocuments) {
+      await step(
+        `The comparison with ${trackingId} shows its document`,
+        async () => {
+          await userEvent.click(
+            await canvas.findByRole('button', { name: new RegExp(trackingId) })
+          )
+          await waitFor(async () => {
+            const [, matchViewer] =
+              canvasElement.querySelectorAll('#document_section')
+            await expect(matchViewer.querySelector('img')).toHaveAttribute(
+              'src',
+              `/${path}`
+            )
+          })
+        }
+      )
+    }
   }
 }

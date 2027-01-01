@@ -13,23 +13,21 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
   <rect width="595" height="842" fill="white" />
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
     font-size="8" letter-spacing="0px">
-    <tspan x="220.625" y="678.552">&#x2028;</tspan>
-    <tspan x="61" y="691.352">{{ $lookup $metadata "modifiedAt"}}</tspan>
-    {{#ifCond ($lookup $metadata "legalStatuses.REGISTERED.createdAtLocation.name") '!==' undefined }}<tspan x="61" y="701.352">{{$intlWithParams 'certificates.birth.printedCertificateCount'
+    <tspan x="61" y="682">{{ $lookup $metadata "modifiedAt"}}</tspan>
+    {{#ifCond ($lookup $metadata "legalStatuses.REGISTERED.createdAtLocation.name") '!==' undefined }}<tspan x="61" y="692">{{$intlWithParams 'certificates.birth.printedCertificateCount'
       'copiesPrintedForTemplate' ($lookup $metadata "copiesPrintedForTemplate")}}</tspan>{{/ifCond}}
   </text>
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
     font-size="8" font-weight="600" letter-spacing="0px">
-    <tspan x="61" y="678.552">Date of certification / Date de certification</tspan>
+    <tspan x="61" y="670">Date of certification / Date de certification</tspan>
   </text>
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
     font-size="8" letter-spacing="0px">
-    <tspan x="220.727" y="712.552">&#x2028;</tspan>
-    <tspan x="61" y="725.352">{{$join ", " ($lookup $metadata 'updatedAtLocation.name') ($lookup $metadata 'updatedAtLocation.district') ($lookup $metadata 'updatedAtLocation.province') ($lookup $metadata 'updatedAtLocation.country')}}</tspan>
+    <tspan x="301" y="682">{{$join ", " ($lookup $metadata 'updatedAtLocation.name') ($lookup $metadata 'updatedAtLocation.district') ($lookup $metadata 'updatedAtLocation.province') ($lookup $metadata 'updatedAtLocation.country')}}</tspan>
   </text>
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
     font-size="8" font-weight="600" letter-spacing="0px">
-    <tspan x="61" y="712.552">Place of certification / Lieu de certification</tspan>
+    <tspan x="301" y="670">Place of certification / Lieu de certification</tspan>
   </text>
   <!--<text
   fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans" font-size="8"
@@ -43,33 +41,35 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
   {{#ifCond ($or ($lookup ($action 'REGISTER') 'annotation.book-number') ($lookup ($action 'REGISTER') 'annotation.page-number')) '!==' undefined }}
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
   font-size="8" font-weight="600" letter-spacing="0px">
-    <tspan x="61" y="747.104">Register book entry</tspan>
+    <tspan x="301" y="696">Register book entry</tspan>
   </text>
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
   font-size="8" letter-spacing="0.5px">
-    <tspan x="61" y="759.104">Book: {{$lookup ($action 'REGISTER') 'annotation.book-number'}}, page: {{$lookup ($action 'REGISTER') 'annotation.page-number'}}</tspan>
+    <tspan x="301" y="706">Book: {{$lookup ($action 'REGISTER') 'annotation.book-number'}}, page: {{$lookup ($action 'REGISTER') 'annotation.page-number'}}</tspan>
   </text>
   {{/ifCond}}
-  <path d="M324.42 741L532.999 741.984" stroke="#CCCCCC" stroke-width="0.782258"
+  <path d="M61 759H213M222 759H374M383 759H535" stroke="#CCCCCC" stroke-width="0.782258"
     stroke-dasharray="3.13 1.56" />
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
     font-size="8" letter-spacing="0px">
-    <tspan x="387.936" y="754.656">Certified by: {{ $lookup $metadata "assignedTo.name"}}</tspan>
+    <tspan x="61" y="770">Signature of informant</tspan>
+    <tspan x="222" y="770">Declared by: {{$lookup $metadata 'legalStatuses.DECLARED.createdBy.name'}}</tspan>
+    <tspan x="383" y="770">Certified by: {{ $lookup $metadata "assignedTo.name"}}</tspan>
   </text>
   <g clip-path="url(#clip0_946_2501)">
     <text fill="#8D8D8D" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
       font-size="6" font-weight="600" letter-spacing="0px">
       <tspan x="56" y="793.828">CAUTION : THERE ARE OFFENCES RELATING TO FALSIFYING OR ALTERING A CERTIFICATE AND USING OR POSSESSING A FALSE CERTIFICATE. A</tspan>
-      <tspan x="56" y="803.828">CERTIFICATE IS NOT PROOF OF IDENTITY / ATTENTION : IL EXISTE DES INFRACTIONS RELATIVES &#xc0; LA FALSIFIATION OU &#xc0; LA MODIFICATION</tspan>
+      <tspan x="56" y="803.828">CERTIFICATE IS NOT PROOF OF IDENTITY / ATTENTION : IL EXISTE DES INFRACTIONS RELATIVES &#xc0; LA FALSIFICATION OU &#xc0; LA MODIFICATION</tspan>
       <tspan x="56" y="813.828">D&#39;UN CERTIFICAT ET &#xc0; L&#39;UTILISATION OU LA POSSESSION D&#39;UN FAUX CERTIFICAT. UN CERTIFICAT N&#39;EST PAS UNE PREUVE D&#39;IDENTIT&#xc9;</tspan>
     </text>
   </g>
   <path d="M56 780.5H541V779.5H56V780.5Z" fill="#ECECEC" />
   <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
     font-size="8" letter-spacing="0px">
-    <tspan x="61" y="628.604">I certify that this certificate is a true copy of the civil registry and is issued by the mandated authority in pursuance</tspan>
-    <tspan x="61" y="641.604">of civil registration and vital statistics law / J&#x2019;attestation est une copie conforme de l&#39;&#xe9;tat civil et est d&#xe9;livr&#xe9; par</tspan>
-    <tspan x="61" y="654.604">l&#39;autorit&#xe9; mandat&#xe9;e conform&#xe9;ment &#xe0; la loi sur l&#39;enregistrement et les statistiques de l&#39;&#xe9;tat civil</tspan>
+    <tspan x="61" y="628.604">I certify that this certificate is a true copy of the civil registry and is issued by the mandated authority in pursuance of civil</tspan>
+    <tspan x="61" y="641.604">registration and vital statistics law / Je certifie que le pr&#xe9;sent certificat est une copie conforme du registre d&#39;&#xe9;tat civil et qu&#39;il est</tspan>
+    <tspan x="61" y="654.604">d&#xe9;livr&#xe9; par l&#39;autorit&#xe9; mandat&#xe9;e conform&#xe9;ment &#xe0; la loi sur l&#39;enregistrement et les statistiques de l&#39;&#xe9;tat civil.</tspan>
   </text>
   <path d="M56 610H541" stroke="#038E86" stroke-width="2" stroke-linecap="round" />
   <path d="M56 85H540" stroke="#038E86" stroke-width="2" stroke-linecap="round" />
@@ -122,7 +122,7 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
     </text>
     <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
       font-size="8" font-weight="bold" letter-spacing="0.2px">
-      <tspan x="115" y="49.5161">REPUBLIC OF FARAJALAND / REPUBLIC OF FARAJALAND</tspan>
+      <tspan x="115" y="49.5161">REPUBLIC OF FARAJALAND / R&#xc9;PUBLIQUE DE FARAJALAND</tspan>
     </text>
     <text fill="#038E86" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
       font-size="10" font-weight="600" letter-spacing="0px">
@@ -409,7 +409,8 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
   </text>
   <text fill="black" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
     font-size="8" font-weight="600" letter-spacing="0px">
-    <tspan x="85" y="517.604">Informant full name / Informant full name</tspan>
+    <tspan x="85" y="517.604">Informant full name /</tspan>
+    <tspan x="85" y="529.604">Nom complet de l&#x2019;informateur</tspan>
   </text>
   <g clip-path="url(#clip16_946_2501)">
     <text fill="#222222" xml:space="preserve" style="white-space: pre" font-family="Noto Sans"
@@ -569,8 +570,18 @@ Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencr
     </clipPath>
   </defs>
   <image x="506.287" y="784" width="34.7131" height="35" xlink:href="{{qrCode}}" />
+  {{#if ($lookup ($action 'DECLARE') 'annotation.review.signature')}}
+  <image data-testid="informant-signature" x="61" y="712" width="152" height="44"
+    xlink:href="{{$lookup ($action 'DECLARE') 'annotation.review.signature'}}" />
+  {{/if}}
+  {{#if ($lookup ($action 'DECLARE') 'createdBySignature')}}
+  <image data-testid="declarer-signature" x="222" y="712" width="152" height="44"
+    xlink:href="{{$lookup ($action 'DECLARE') 'createdBySignature'}}" />
+  {{/if}}
   {{#ifCond (lookup (lookup ($action 'PRINT_CERTIFICATE') 'annotation') 'collector.requesterId') '!==' 'PRINT_IN_ADVANCE'}}
-  <image data-testid="registrar-signature" id="image0_946_2501" x="331.453" y="670" width="194.513" height="68"
+  {{#if ($lookup ($action 'ASSIGN') 'createdBySignature')}}
+  <image data-testid="registrar-signature" id="image0_946_2501" x="383" y="712" width="152" height="44"
     xlink:href="{{$lookup ($action 'ASSIGN') 'createdBySignature'}}" />
+  {{/if}}
   {{/ifCond}}
 </svg>

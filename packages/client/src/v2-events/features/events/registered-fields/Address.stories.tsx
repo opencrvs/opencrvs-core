@@ -310,40 +310,42 @@ export const AddressReviewChanged: ReviewStory = {
     )
   }
 }
-export const AddressInCopy: ReviewStory = {
-  name: 'Address to string',
-  render: function Component() {
-    const allFields = declarationForm.pages.map((page) => page.fields).flat()
-    const stringifier = useFormDataStringifier(toPlainDate('2025-01-01'))
-    const flattenedIntl = useIntlFormatMessageWithFlattenedParams()
-    const FORM_DATA = {
-      'applicant.address': {
-        country: 'FAR',
-        addressType: AddressType.DOMESTIC,
-        administrativeArea: leafAdminStructureLocationId,
-        streetLevelDetails: {
-          town: 'Example Town',
-          residentialArea: 'Example Residential Area',
-          street: 'Example Street',
-          number: '55',
-          zipCode: '123456'
-        }
+function AddressInCopyComponent() {
+  const allFields = declarationForm.pages.map((page) => page.fields).flat()
+  const stringifier = useFormDataStringifier(toPlainDate('2025-01-01'))
+  const flattenedIntl = useIntlFormatMessageWithFlattenedParams()
+  const FORM_DATA = {
+    'applicant.address': {
+      country: 'FAR',
+      addressType: AddressType.DOMESTIC,
+      administrativeArea: leafAdminStructureLocationId,
+      streetLevelDetails: {
+        town: 'Example Town',
+        residentialArea: 'Example Residential Area',
+        street: 'Example Street',
+        number: '55',
+        zipCode: '123456'
       }
     }
-    return (
-      <div>
-        <p>
-          {flattenedIntl.formatMessage(
-            {
-              id: 'storybook.address.example',
-              defaultMessage:
-                "This is an example of using formatMessage to format applicant's province: {applicant.address.province}"
-            },
-            stringifier(allFields, FORM_DATA)
-          )}
-        </p>
-        <pre>{JSON.stringify(stringifier(allFields, FORM_DATA), null, 2)}</pre>
-      </div>
-    )
   }
+  return (
+    <div>
+      <p>
+        {flattenedIntl.formatMessage(
+          {
+            id: 'storybook.address.example',
+            defaultMessage:
+              "This is an example of using formatMessage to format applicant's province: {applicant.address.province}"
+          },
+          stringifier(allFields, FORM_DATA)
+        )}
+      </p>
+      <pre>{JSON.stringify(stringifier(allFields, FORM_DATA), null, 2)}</pre>
+    </div>
+  )
+}
+
+export const AddressInCopy: ReviewStory = {
+  name: 'Address to string',
+  render: () => <AddressInCopyComponent />
 }

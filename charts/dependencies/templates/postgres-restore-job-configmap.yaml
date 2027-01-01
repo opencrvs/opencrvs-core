@@ -1,4 +1,6 @@
 {{- $storageType := default .Values.storage_type .Values.postgres.storage_type | default "pvc" }}
+{{- $global := .Values.restore }}
+{{- $local := .Values.postgres.restore }}
 {{- if and
       (eq .Values.postgres.restore.type "differential")
       (eq (include "postgres.restore_enabled" .) "true")
@@ -17,6 +19,20 @@ data:
       labels:
         app: postgres-restore-runner
     spec:
+    {{- $node_selector := default .Values.node_selector .Values.postgres.node_selector }}
+    {{- if $node_selector }}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+            {{- range $k, $v := $node_selector }}
+              - key: {{ $k }}
+                operator: In
+                values:
+                - {{ $v | quote }}
+            {{- end }}
+    {{- end }}
       {{- include "opencrvs.imagePullSecrets" (dict "root" . "service" .Values.postgres) | nindent 6 }}
       containers:
       - name: restore-runner
@@ -25,13 +41,15 @@ data:
         args:
           - |
             # pgbackrest runs as postgres user, secret volume files are owned by root.
-            # Copy the key before installing pgbackrest: the restore job starts
-            # as soon as `pgbackrest version` succeeds.
+            # Copy the key and the SSH host keys of the backup server before installing pgbackrest:
+            # the restore job starts as soon as `pgbackrest version` succeeds.
+            [ -s /root/.ssh/known_hosts ] || { echo "[ERROR] SSH host keys of the backup server not found: /root/.ssh/known_hosts is missing or empty" >&2; exit 1; }
             mkdir -p /var/lib/postgresql/.ssh
-            cp /root/.ssh/id_rsa /var/lib/postgresql/.ssh/id_rsa
+            cp /root/.ssh/ssh_key /var/lib/postgresql/.ssh/id_rsa
+            cp /root/.ssh/known_hosts /var/lib/postgresql/.ssh/known_hosts
             chown -R postgres:postgres /var/lib/postgresql/.ssh
             chmod 700 /var/lib/postgresql/.ssh
-            chmod 400 /var/lib/postgresql/.ssh/id_rsa
+            chmod 400 /var/lib/postgresql/.ssh/id_rsa /var/lib/postgresql/.ssh/known_hosts
             apt update -q
             apt upgrade -y -q
             apt install -y -q ca-certificates
@@ -48,7 +66,8 @@ data:
               exit 1
             fi
             cat > /etc/ssh/ssh_config.d/backup.conf <<'EOF'
-            StrictHostKeyChecking no
+            StrictHostKeyChecking yes
+            UserKnownHostsFile /var/lib/postgresql/.ssh/known_hosts
             EOF
             sleep infinity
         volumeMounts:
@@ -57,7 +76,7 @@ data:
           - name: pgbackrest-config
             mountPath: /etc/pgbackrest
           - name: pgbackrest-ssh
-            mountPath: /root
+            mountPath: /root/.ssh
             readOnly: true
         env:
           - name: PGUSER
@@ -68,16 +87,16 @@ data:
           - name: PGBACKREST_CONFIG
             value: /etc/pgbackrest/pgbackrest.conf
           - name: PGBACKREST_REPO1_PATH
-            value: "{{ default .Values.postgres.restore.server_dir .Values.restore.backup_server_dir }}/postgres"
+            value: "{{ default $global.backup_server_dir $local.server_dir }}/postgres"
           - name: PGBACKREST_STANZA
             value: {{ .Values.postgres.backup.stanza }}
           - name: PGBACKREST_REPO1_HOST_USER
             valueFrom:
               secretKeyRef:
-                name: {{ default .Values.postgres.restore.server_secret .Values.restore.backup_server_secret }}
+                name: {{ default $global.backup_server_secret $local.server_secret }}
                 key: user
           - name: PGBACKREST_REPO1_HOST
-            value: {{ default .Values.restore.host .Values.postgres.restore.host }}
+            value: {{ default $global.host $local.host }}
           - name: PGBACKREST_REPO1_TYPE
             value: posix
           - name: PGBACKREST_REPO1_CIPHER_TYPE
@@ -85,7 +104,7 @@ data:
           - name: PGBACKREST_REPO1_CIPHER_PASS
             valueFrom:
               secretKeyRef:
-                name: {{ default .Values.postgres.restore.encryption_secret .Values.restore.backup_encryption_secret }}
+                name: {{ default $global.backup_encryption_secret $local.encryption_secret }}
                 key: backup_encryption_key
       restartPolicy: Never
       volumes:
@@ -102,12 +121,7 @@ data:
           configMap:
             name: postgres-pgbackrest-config
         - name: pgbackrest-ssh
-          secret:
-            secretName: {{ default .Values.postgres.restore.server_secret .Values.restore.backup_server_secret }}
-            defaultMode: 0400
-            items:
-              - key: ssh_key
-                path: .ssh/id_rsa
+          {{- include "render-backup-ssh-credentials-volume" (dict "service_name" "postgres" "mode" "restore" "Values" .Values) | nindent 10 }}
 
 {{ include "network-policy-rules" (dict "service_name" "postgres-restore-runner" "Values" .Values) }}
 {{- end }}

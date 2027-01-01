@@ -15,6 +15,8 @@ set -e
 
 common_config(){
 
+pg_packages=$(dpkg-query -W | grep -E '^postgresql(-client)?-[0-9]+[[:space:]]' | cut -f1)
+[ -z "$pg_packages" ] || apt-mark hold $pg_packages
 apt update -q
 apt upgrade -y -q
 apt install -y -q ca-certificates
@@ -30,19 +32,21 @@ mkdir -p /tmp/pgbackrest
 chown postgres:postgres /tmp/pgbackrest
 chmod 770 /tmp/pgbackrest
 
-# Skip ssh keys validation for external connections
+# The backup server must present a host key from known_hosts, any other key is refused
+[ -s /root/.ssh/known_hosts ] || { echo "[ERROR] SSH host keys of the backup server not found: /root/.ssh/known_hosts is missing or empty" >&2; exit 1; }
 echo "Configure key-based access to backup server"
 {
-echo "StrictHostKeyChecking no"
-echo "UserKnownHostsFile /dev/null" 
+echo "StrictHostKeyChecking yes"
+echo "UserKnownHostsFile /var/lib/postgresql/.ssh/known_hosts"
 } > /etc/ssh/ssh_config.d/backup.conf
 
 
 # Create home directory for postgres user and push ssh keys inside
 mkdir -p /var/lib/postgresql/.ssh
-cp /root/.ssh/id_rsa /var/lib/postgresql/.ssh/id_rsa
-chown -R postgres:postgres /var/lib/postgresql/.ssh/id_rsa
-chmod 400 /var/lib/postgresql/.ssh/id_rsa
+cp /root/.ssh/ssh_key /var/lib/postgresql/.ssh/id_rsa
+cp /root/.ssh/known_hosts /var/lib/postgresql/.ssh/known_hosts
+chown -R postgres:postgres /var/lib/postgresql/.ssh/id_rsa /var/lib/postgresql/.ssh/known_hosts
+chmod 400 /var/lib/postgresql/.ssh/id_rsa /var/lib/postgresql/.ssh/known_hosts
 
 }
 

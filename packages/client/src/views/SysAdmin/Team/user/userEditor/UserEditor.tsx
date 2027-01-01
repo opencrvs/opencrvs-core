@@ -23,6 +23,7 @@ import { useRoles } from '@client/v2-events/hooks/useRoles'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
 import { ROUTES } from '@client/v2-events/routes/routes'
 import {
+  EventlessFormConditionalContext,
   FieldValue,
   FileFieldValue,
   getDeclaration,
@@ -31,7 +32,8 @@ import {
   UUID,
   CreateUserInput,
   UpdateUserInput,
-  userAttachmentPath
+  userAttachmentPath,
+  maybeUuid
 } from '@opencrvs/commons/client'
 import {
   AppBar,
@@ -43,10 +45,10 @@ import {
   Dialog,
   Text
 } from '@opencrvs/components'
-import { Check, Cross } from '@opencrvs/components/lib/icons'
-import { CircleButton } from '@opencrvs/components/lib/buttons'
+import { Check, Cross } from '@opencrvs/components/icons'
+import { CircleButton } from '@opencrvs/components/legacy'
 import { TRPCClientError } from '@trpc/client'
-import React, { useCallback, useEffect } from 'react'
+import React, { useCallback, useEffect, useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useTypedSearchParams } from 'react-router-typesafe-routes/dom'
@@ -60,9 +62,23 @@ import toast from 'react-hot-toast'
 import { showToast } from '@client/v2-events/features/events/useToastAndRedirect'
 import { messages as notificationMessages } from '@client/i18n/messages/views/notifications'
 import { getFormBackAction } from '@client/v2-events/layouts/form/FormBackAction'
+import { useUser } from '@client/v2-events/hooks/useConditionalContext'
 import { useUserEditConfig } from '@client/hooks/useUserEditConfig'
 import { useUserFormState } from './useUserFormState'
 import { useUserEditorRoutes } from './useUserEditorRoutes'
+
+/**
+ * Returns the context for the user form.
+ * The user form does not read the leaf locations, so the hook does not load them.
+ */
+function useUserEditorConditionalContext(): EventlessFormConditionalContext {
+  const user = useUser()
+
+  return useMemo(
+    () => ({ user, leafAdminStructureLocationIds: [], eventDocument: null }),
+    [user]
+  )
+}
 
 const Container = styled.div`
   display: flex;
@@ -190,13 +206,15 @@ const EditUserComponent = () => {
   const userQuery = getUser.useQuery(userId, { enabled: !isNewUser })
   const targetUser = userQuery.data
   const additionalFields = window.config.ADDITIONAL_USER_FIELDS ?? []
-  const maybeLocationId = UUID.safeParse(userForm?.primaryOfficeId)
+  const maybeLocationId = maybeUuid(userForm?.primaryOfficeId)
+
   const { getConfig } = useUserEditConfig(
-    maybeLocationId.success ? maybeLocationId.data : undefined,
+    maybeLocationId,
     selectedRole,
     additionalFields
   )
   const eventConfig = getConfig()
+  const conditionalContext = useUserEditorConditionalContext()
   const formConfig = getDeclaration(eventConfig)
 
   const { canEditUser, canAddOfficeUsers } = usePermissions()
@@ -262,7 +280,8 @@ const EditUserComponent = () => {
   const backAction = getFormBackAction({
     formPages: formConfig.pages,
     formData: formState as Record<string, FieldValue>,
-    validatorContext: {},
+    annotates: null,
+    conditionalContext,
     pageId: currentPageId,
     onNavigateToPage: onPageChange
   })
@@ -276,14 +295,15 @@ const EditUserComponent = () => {
       title={title}
     >
       <PagesComponent
+        annotates={null}
         attachmentPath={userAttachmentPath(userId)}
         hideBackToReview={true}
         eventConfig={eventConfig}
         formData={formState as Record<string, FieldValue>}
         formPages={formConfig.pages}
         pageId={currentPageId}
+        conditionalContext={conditionalContext}
         setFormData={setUserForm}
-        validatorContext={{}}
         onPageChange={onPageChange}
         onSubmit={() => {
           navigate(reviewPath())
@@ -303,7 +323,7 @@ const ReviewUserComponent = () => {
   const getUserForm = useUserFormState((s) => s.getUserForm)
   const clear = useUserFormState((s) => s.clear)
   const { isNewUser, userId, from, editPath } = useUserEditorRoutes()
-  const { getUser, createUser, updateUser } = useUsers()
+  const { getUser, useCreateUser, useUpdateUser } = useUsers()
   const { listRoles } = useRoles()
   const [roles] = listRoles.useSuspenseQuery()
   const selectedRole = roles.find(
@@ -343,13 +363,15 @@ const ReviewUserComponent = () => {
 
   const existingUserQuery = getUser.useQuery(userId, { enabled: !isNewUser })
   const additionalFields = window.config.ADDITIONAL_USER_FIELDS ?? []
-  const maybeLocationId = UUID.safeParse(userForm?.primaryOfficeId)
+  const maybeLocationId = maybeUuid(userForm?.primaryOfficeId)
+
   const { getConfig } = useUserEditConfig(
-    maybeLocationId.success ? maybeLocationId.data : undefined,
+    maybeLocationId,
     selectedRole,
     additionalFields
   )
   const eventConfig = getConfig()
+  const conditionalContext = useUserEditorConditionalContext()
   const formConfig = getDeclaration(eventConfig)
 
   const alreadyInitialized =
@@ -387,8 +409,8 @@ const ReviewUserComponent = () => {
   }
 
   const formState = userForm ?? EMPTY_FORM
-  const createUserMutation = createUser()
-  const updateUserMutation = updateUser()
+  const createUserMutation = useCreateUser()
+  const updateUserMutation = useUpdateUser()
 
   const handleMutationError = (error: unknown) => {
     if (error instanceof TRPCClientError && error.data?.code === 'CONFLICT') {
@@ -505,7 +527,7 @@ const ReviewUserComponent = () => {
         formConfig={formConfig}
         reviewFields={[]}
         title={intl.formatMessage(messages.userFormReviewTitle)}
-        validatorContext={{}}
+        conditionalContext={conditionalContext}
         onEdit={(values) => navigate(editPath(values.pageId))}
       >
         {isNewUser ? (

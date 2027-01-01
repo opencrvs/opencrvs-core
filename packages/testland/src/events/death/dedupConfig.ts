@@ -32,11 +32,20 @@ const deceasedDateOfDeathWithin5Days = field(
 ).dateRangeMatches({
   days: 5
 })
-const similarDeceasedDob = field('deceased.dob').dateRangeMatches({ days: 365 })
+const similarAgedDeceased = or(
+  field('deceased.dob').dateRangeMatches({
+    days: 365,
+    matchAgainst: ['deceased.dob', 'deceased.age']
+  }),
+  field('deceased.age').dateRangeMatches({
+    days: 365,
+    matchAgainst: ['deceased.age', 'deceased.dob']
+  })
+)
 
 export const dedupConfig = and(
   similarNamedDeceased,
   deceasedIdMatchesIfGiven,
   deceasedDateOfDeathWithin5Days,
-  similarDeceasedDob
+  similarAgedDeceased
 )

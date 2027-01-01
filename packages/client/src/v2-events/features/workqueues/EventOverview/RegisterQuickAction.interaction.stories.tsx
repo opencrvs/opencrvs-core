@@ -11,8 +11,7 @@
 import React from 'react'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
-import { screen, within, userEvent } from 'storybook/test'
+import { expect, fn, screen, waitFor, within, userEvent } from 'storybook/test'
 import { toast } from 'react-hot-toast'
 import {
   ActionType,
@@ -21,8 +20,18 @@ import {
   TestUserRole,
   tennisClubMembershipEvent,
   generateActionDocument,
+  generateActionDocuments,
   getCurrentEventState,
-  getUUID
+  getUUID,
+  versionedTennisClubMembershipEvent,
+  ConditionalType,
+  FieldConfig,
+  FieldType,
+  generateEventConfig,
+  generateEventDocument,
+  generateTranslationConfig,
+  toVersionedEventConfig,
+  user
 } from '@opencrvs/commons/client'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
@@ -30,6 +39,7 @@ import {
   setEventData,
   addLocalEventConfig
 } from '@client/v2-events/features/events/useEvents/api'
+import { testDataGenerator } from '@client/tests/test-data-generators'
 import { getMockEvent } from './components/ActionMenuStories/ActionMenu.common'
 import { EventOverviewIndex } from './EventOverview'
 
@@ -52,8 +62,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const meta: Meta<typeof EventOverviewIndex> = {
@@ -86,7 +95,7 @@ export const ShowToastOnDuplicateDetectedOnRegisterQuickAction: Story = {
       handlers: {
         events: [
           tRPCMsw.event.config.get.query(() => {
-            return [tennisClubMembershipEvent]
+            return [versionedTennisClubMembershipEvent]
           }),
           tRPCMsw.event.get.query(() => {
             return eventDocument
@@ -106,7 +115,7 @@ export const ShowToastOnDuplicateDetectedOnRegisterQuickAction: Story = {
               ...eventDocument,
               actions: [
                 ...eventDocument.actions,
-                generateActionDocument({
+                ...generateActionDocuments({
                   configuration: tennisClubMembershipEvent,
                   action: ActionType.REGISTER
                 }),
@@ -130,7 +139,7 @@ export const ShowToastOnDuplicateDetectedOnRegisterQuickAction: Story = {
     // Clear any toast left over from a previous story so this test only asserts
     // on toasts raised by its own play function.
     toast.remove()
-    addLocalEventConfig(tennisClubMembershipEvent)
+    addLocalEventConfig(versionedTennisClubMembershipEvent)
     setEventData(eventId, eventDocument)
   },
   play: async ({ canvasElement, step }) => {
@@ -153,6 +162,143 @@ export const ShowToastOnDuplicateDetectedOnRegisterQuickAction: Story = {
         '75HT9J is a potential duplicate. Record is ready for review.',
         undefined,
         { timeout: 10000 }
+      )
+    })
+  }
+}
+
+const REGISTRAR_NOTE = 'Checked the documents'
+
+const registrarNoteField: FieldConfig = {
+  id: 'registrar-note',
+  type: FieldType.TEXT,
+  label: generateTranslationConfig('Registrar note'),
+  conditionals: [
+    {
+      type: ConditionalType.SHOW,
+      conditional: user.hasRole('LOCAL_REGISTRAR')
+    }
+  ]
+}
+
+const eventConfigWithRegistrarNote = generateEventConfig({
+  id: 'register-quick-action-test',
+  fields: [],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register'),
+      form: [registrarNoteField]
+    }
+  ]
+})
+
+const registrarId = testDataGenerator().user.id.localRegistrar
+
+const eventWithRegistrarNote = generateEventDocument({
+  configuration: eventConfigWithRegistrarNote,
+  actions: [
+    { type: ActionType.CREATE, user: { id: registrarId } },
+    {
+      type: ActionType.ASSIGN,
+      user: { id: registrarId, assignedTo: registrarId }
+    },
+    { type: ActionType.DECLARE, user: { id: registrarId } },
+    {
+      type: ActionType.ASSIGN,
+      user: { id: registrarId, assignedTo: registrarId }
+    }
+  ]
+})
+
+const registerRequest = fn()
+
+/**
+ * Before the action is sent, the client removes the values of hidden annotation fields. Previously user was not passed.
+ * That check must know the user and the event, so a field that the user's role shows keeps its value.
+ */
+export const RegisterQuickActionKeepsAnnotationShownByUser: Story = {
+  parameters: {
+    userRole: TestUserRole.enum.LOCAL_REGISTRAR,
+    offline: {
+      events: [eventWithRegistrarNote],
+      configs: [eventConfigWithRegistrarNote]
+    },
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.EVENTS.EVENT.buildPath({
+        eventId: eventWithRegistrarNote.id
+      })
+    },
+    chromatic: { disableSnapshot: true },
+    msw: {
+      handlers: {
+        events: [
+          tRPCMsw.event.config.get.query(() => {
+            return [toVersionedEventConfig(eventConfigWithRegistrarNote)]
+          }),
+          tRPCMsw.event.get.query(() => {
+            return eventWithRegistrarNote
+          }),
+          tRPCMsw.event.search.query(() => {
+            return {
+              total: 1,
+              results: [
+                getCurrentEventState(
+                  eventWithRegistrarNote,
+                  eventConfigWithRegistrarNote
+                )
+              ]
+            }
+          }),
+          tRPCMsw.event.actions.register.request.mutation((input) => {
+            registerRequest(input)
+            return {
+              ...eventWithRegistrarNote,
+              actions: [
+                ...eventWithRegistrarNote.actions,
+                ...generateActionDocuments({
+                  configuration: eventConfigWithRegistrarNote,
+                  action: ActionType.REGISTER
+                })
+              ] as ActionDocument[]
+            }
+          })
+        ]
+      }
+    }
+  },
+  beforeEach: () => {
+    toast.remove()
+    registerRequest.mockClear()
+    addLocalEventConfig(toVersionedEventConfig(eventConfigWithRegistrarNote))
+    setEventData(eventWithRegistrarNote.id, eventWithRegistrarNote)
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    await step('Register the record with a registrar note', async () => {
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Action' })
+      )
+      await userEvent.click(await screen.findByText('Register'))
+      await userEvent.type(
+        await screen.findByTestId('text__registrar-note'),
+        REGISTRAR_NOTE
+      )
+      await userEvent.tab()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Confirm' })
+      )
+    })
+
+    await step('The register request keeps the registrar note', async () => {
+      await waitFor(async () =>
+        expect(registerRequest).toHaveBeenCalledWith(
+          expect.objectContaining({
+            annotation: { 'registrar-note': REGISTRAR_NOTE }
+          })
+        )
       )
     })
   }

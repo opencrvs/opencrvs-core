@@ -103,7 +103,7 @@ function update_user {
       "http://${elasticsearch_host}:9200/_security/user/${username}"
       '-X' 'PUT'
       '-H' 'Content-Type: application/json'
-      '-d' "{\"password\" : \"${password}\",\"roles\":[\"${role}\"]}}"
+      '-d' "{\"password\" : \"${password}\",\"roles\":[\"${role}\"]}"
     )
   else
     local -a args=( '-s' '-D-' '-m15' '-w' '%{http_code}'

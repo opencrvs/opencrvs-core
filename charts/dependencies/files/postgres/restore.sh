@@ -46,7 +46,7 @@ validate_restore_contents() {
 
 restore_databases(){
   echo "Restore roles"
-  psql -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -f "$WORK_PATH/roles.sql"
+  psql -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d postgres -f "$WORK_PATH/roles.sql"
   echo "[$(date +%F\ %H:%M:%S)] Running restore databases"
   for DB in $DATABASES; do
     DB_ARCHIVE_PATH="$WORK_PATH/$DB.dump"

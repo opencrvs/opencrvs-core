@@ -49,4 +49,20 @@ test.describe('1. Login with valid information', () => {
     await page.fill('#code', '000000')
     await page.click('#login-mobile-submit')
   })
+
+  test('1.5. Reloading the verification page returns to the login page', async ({
+    page
+  }) => {
+    await test.step('Log in', async () => {
+      await page.fill('#username', CREDENTIALS.REGISTRAR)
+      await page.fill('#password', TEST_USER_PASSWORD)
+      await page.click('#login-mobile-submit')
+      await expect(page.locator('#login-step-two-box')).toBeVisible()
+    })
+
+    await test.step('Reload the verification page', async () => {
+      await page.reload()
+      await expect(page.locator('#login-step-one-box')).toBeVisible()
+    })
+  })
 })

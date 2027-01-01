@@ -55,6 +55,8 @@ spec:
     spec:
       {{- include "opencrvs.imagePullSecrets" (dict "root" . "service" .Values.login) | nindent 6 }}
       {{- include "pod-service-account-values-helper" (dict "service_name" "login" "Values" .Values) | nindent 6 }}
+      {{- include "node-affinity-helper" (dict "service_name" "login" "Values" .Values) | nindent 6 }}
+      {{- include "tolerations-helper" (dict "service_name" "login" "Values" .Values) | nindent 6 }}
       containers:
         - name: login
           image: {{ include "opencrvs.image" (dict "root" . "service" .Values.login) }}

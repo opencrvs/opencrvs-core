@@ -15,13 +15,17 @@ import { Outlet } from 'react-router-dom'
 import { expect, waitFor, within, userEvent } from 'storybook/test'
 import {
   ActionType,
+  ConditionalType,
   EventDocument,
+  flag,
   generateActionDocument,
+  generateActionDocuments,
   generateTrackingId,
   TENNIS_CLUB_MEMBERSHIP,
   tennisClubMembershipEvent,
   TestUserRole,
-  UUID
+  UUID,
+  INITIAL_EVENT_CONFIG_VERSION_ID
 } from '@opencrvs/commons/client'
 import { testDataGenerator } from '@client/tests/test-data-generators'
 import { tennisClubMembershipEventWithCorrectionRequest } from '@client/v2-events/features/events/fixtures'
@@ -197,6 +201,7 @@ const tennisClubMembershipEventWithCorrectionRequestThenCustomAction: EventDocum
     type: TENNIS_CLUB_MEMBERSHIP,
     id: correctionEventId,
     trackingId: generateTrackingId(() => 0.1),
+    configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
     createdAt: '2025-01-23T05:30:00.000Z',
     updatedAt: '2025-01-24T05:35:27.689Z',
     actions: [
@@ -205,7 +210,7 @@ const tennisClubMembershipEventWithCorrectionRequestThenCustomAction: EventDocum
         action: ActionType.CREATE,
         defaults: { ...actionDefaults, createdAt: '2025-01-23T05:30:00.000Z' }
       }),
-      generateActionDocument({
+      ...generateActionDocuments({
         configuration: tennisClubMembershipEvent,
         action: ActionType.DECLARE,
         defaults: { ...actionDefaults, createdAt: '2025-01-23T05:31:00.000Z' },
@@ -215,12 +220,12 @@ const tennisClubMembershipEventWithCorrectionRequestThenCustomAction: EventDocum
           'recommender.name': { firstname: 'Euan', surname: 'Millar' }
         }
       }),
-      generateActionDocument({
+      ...generateActionDocuments({
         configuration: tennisClubMembershipEvent,
         action: ActionType.REGISTER,
         defaults: { ...actionDefaults, createdAt: '2025-01-23T05:32:00.000Z' }
       }),
-      generateActionDocument({
+      ...generateActionDocuments({
         configuration: tennisClubMembershipEvent,
         action: ActionType.REQUEST_CORRECTION,
         defaults: { ...actionDefaults, createdAt: '2025-01-23T05:33:00.000Z' },
@@ -228,7 +233,7 @@ const tennisClubMembershipEventWithCorrectionRequestThenCustomAction: EventDocum
           'applicant.name': { firstname: 'Corrected', surname: 'Name' }
         }
       }),
-      generateActionDocument({
+      ...generateActionDocuments({
         configuration: tennisClubMembershipEvent,
         action: ActionType.CUSTOM,
         defaults: { ...actionDefaults, createdAt: '2025-01-24T05:35:27.689Z' }
@@ -361,6 +366,7 @@ const tennisClubMembershipEventWithRepeatedCorrectionRequests: EventDocument = {
   type: TENNIS_CLUB_MEMBERSHIP,
   id: repeatedCorrectionEventId,
   trackingId: generateTrackingId(() => 0.1),
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   createdAt: '2025-01-23T05:30:00.000Z',
   updatedAt: '2025-01-25T05:35:00.000Z',
   actions: [
@@ -372,7 +378,7 @@ const tennisClubMembershipEventWithRepeatedCorrectionRequests: EventDocument = {
         createdAt: '2025-01-23T05:30:00.000Z'
       }
     }),
-    generateActionDocument({
+    ...generateActionDocuments({
       configuration: tennisClubMembershipEvent,
       action: ActionType.DECLARE,
       defaults: {
@@ -385,7 +391,7 @@ const tennisClubMembershipEventWithRepeatedCorrectionRequests: EventDocument = {
         'recommender.name': { firstname: 'Euan', surname: 'Millar' }
       }
     }),
-    generateActionDocument({
+    ...generateActionDocuments({
       configuration: tennisClubMembershipEvent,
       action: ActionType.REGISTER,
       defaults: {
@@ -393,7 +399,7 @@ const tennisClubMembershipEventWithRepeatedCorrectionRequests: EventDocument = {
         createdAt: '2025-01-23T05:32:00.000Z'
       }
     }),
-    generateActionDocument({
+    ...generateActionDocuments({
       configuration: tennisClubMembershipEvent,
       action: ActionType.REQUEST_CORRECTION,
       defaults: {
@@ -407,7 +413,7 @@ const tennisClubMembershipEventWithRepeatedCorrectionRequests: EventDocument = {
         }
       }
     }),
-    generateActionDocument({
+    ...generateActionDocuments({
       configuration: tennisClubMembershipEvent,
       action: ActionType.APPROVE_CORRECTION,
       defaults: {
@@ -423,7 +429,7 @@ const tennisClubMembershipEventWithRepeatedCorrectionRequests: EventDocument = {
         }
       }
     }),
-    generateActionDocument({
+    ...generateActionDocuments({
       configuration: tennisClubMembershipEvent,
       action: ActionType.REQUEST_CORRECTION,
       defaults: {
@@ -480,5 +486,68 @@ export const RepeatedCorrectionRequestShowsLatestRequester: Story = {
     await expect(
       canvas.queryByText('Another registration agent or field agent')
     ).not.toBeInTheDocument()
+  }
+}
+
+const configurationWithApproveDisabled = {
+  ...tennisClubMembershipEvent,
+  actions: [
+    ...tennisClubMembershipEvent.actions,
+    {
+      type: ActionType.APPROVE_CORRECTION,
+      label: {
+        id: 'storybook.action.approve-correction.label',
+        defaultMessage: 'Approve',
+        description: 'x'
+      },
+      flags: [],
+      conditionals: [
+        {
+          type: ConditionalType.ENABLE,
+          conditional: flag('never-set')
+        }
+      ]
+    }
+  ]
+}
+
+export const RejectEnabledWhenApproveIsDisabled: Story = {
+  loaders: [
+    async () => {
+      window.localStorage.setItem(
+        'opencrvs',
+        generator.user.token.localRegistrar
+      )
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+  ],
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    offline: {
+      configs: [configurationWithApproveDisabled],
+      events: [tennisClubMembershipEventWithCorrectionRequest]
+    },
+    reactRouter: {
+      router: {
+        path: '/',
+        element: <Outlet />,
+        children: [router]
+      },
+      initialPath: ROUTES.V2.EVENTS.REVIEW_CORRECTION.REVIEW.buildPath({
+        eventId: tennisClubMembershipEventWithCorrectionRequest.id
+      })
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await waitFor(async () => {
+      await expect(
+        canvas.getByRole('button', { name: /reject/i })
+      ).toBeEnabled()
+    })
+    await expect(
+      canvas.getByRole('button', { name: /approve/i })
+    ).toBeDisabled()
   }
 }

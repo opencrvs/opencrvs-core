@@ -12,6 +12,7 @@ import {
   createToken,
   getUserRoleScopeMapping,
   internalClient,
+  isOfficeActive,
   signRefreshToken
 } from '@auth/features/authenticate/service'
 import { consume, revokeFamily } from '@auth/features/refresh/family'
@@ -19,6 +20,13 @@ import { WEB_USER_JWT_AUDIENCES, JWT_ISSUER } from '@auth/constants'
 import { TokenUserType, logger } from '@opencrvs/commons'
 
 class RefreshTokenError extends Error {}
+
+/**
+ * The refresh is refused because the primary office of the user is inactive.
+ * The handler returns 423, the same status as login, so that the client can
+ * tell the user why the session ended.
+ */
+export class InactiveOfficeRefreshError extends RefreshTokenError {}
 
 export async function refreshToken(
   userId: string,
@@ -41,7 +49,7 @@ export async function refreshToken(
   }
   // consumed.status is 'rotate' or 'grace' here (missing/reuse already threw)
 
-  const { role, status, credentialsUpdatedAt } =
+  const { role, status, primaryOfficeId, credentialsUpdatedAt } =
     await internalClient.user.getById.query(userId)
   // Mirror the login rule: only a deactivated user is blocked. A `pending` user
   // is mid-onboarding and must be able to refresh (otherwise the 10-min access
@@ -50,6 +58,14 @@ export async function refreshToken(
   if (status === 'deactivated') {
     await revokeFamily(familyId)
     throw new RefreshTokenError('user is deactivated')
+  }
+
+  // Mirror the login rule: a user whose primary office is inactive is refused.
+  // Without this, a session that started before the office was deactivated
+  // keeps working for as long as the client keeps refreshing.
+  if (!(await isOfficeActive(primaryOfficeId))) {
+    await revokeFamily(familyId)
+    throw new InactiveOfficeRefreshError('primary office is inactive')
   }
 
   // A password change ends every session that started before it. `iat` has

@@ -9,13 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  renameSync,
-  rmdirSync
-} from 'fs'
+import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync } from 'fs'
 import { dirname } from 'path'
 import kleur from 'kleur'
 import { log, success, warn } from './logger'
@@ -27,7 +21,10 @@ import {
 } from './paths'
 import { updateWorkflowEnvironments } from './update-workflows'
 
-function moveFileIfDestinationMissing(sourcePath: string, destinationPath: string) {
+function moveFileIfDestinationMissing(
+  sourcePath: string,
+  destinationPath: string
+) {
   if (!existsSync(sourcePath)) {
     return false
   }

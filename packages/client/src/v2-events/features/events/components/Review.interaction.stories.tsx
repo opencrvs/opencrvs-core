@@ -25,7 +25,10 @@ import {
   tennisClubMembershipEvent
 } from '@opencrvs/commons/client'
 import { TRPCProvider } from '@client/v2-events/trpc'
-import { storybookEventId } from '@client/v2-events/features/events/fixtures'
+import {
+  storybookEventId,
+  tennisClubMembershipEventDocument
+} from '@client/v2-events/features/events/fixtures'
 import { withValidatorContext } from '../../../../../.storybook/decorators'
 import { AcceptActionModalResult, Review } from './Review'
 
@@ -289,6 +292,7 @@ export const AcceptModalKeepsDeclarationConditionalValue: Story = {
           onConfirm: generateTranslationConfig('Confirm')
         }}
         declaration={{ 'applicant.dobUnknown': true, 'applicant.age': 30 }}
+        event={tennisClubMembershipEventDocument}
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[acceptModalAgeEvidenceField]}
@@ -330,6 +334,7 @@ export const AcceptModalHiddenDeclarationValueDoesNotShowField: Story = {
           onConfirm: generateTranslationConfig('Confirm')
         }}
         declaration={{ 'applicant.dobUnknown': false, 'applicant.age': 30 }}
+        event={tennisClubMembershipEventDocument}
         eventConfiguration={tennisClubMembershipEvent}
         eventType="Tennis club membership"
         fields={[acceptModalAgeEvidenceField]}
@@ -343,5 +348,55 @@ export const AcceptModalHiddenDeclarationValueDoesNotShowField: Story = {
       await canvas.findByRole('button', { name: 'Confirm' })
     ).toBeEnabled()
     await expect(canvas.queryByText('Evidence of age')).not.toBeInTheDocument()
+  }
+}
+
+const reviewCommentTextAreaField: FieldConfig = {
+  id: 'review.comment',
+  type: FieldType.TEXTAREA,
+  label: generateTranslationConfig('Comment')
+}
+
+let previousValueReads = 0
+
+export const TypingAnAnnotationDoesNotRenderTheDeclarationAgain: Story = {
+  args: {
+    form: { 'applicant.name': { firstname: 'John', surname: 'Smith' } },
+    reviewFields: [reviewCommentTextAreaField]
+  },
+  render: function Component(args) {
+    const [annotation, setAnnotation] = React.useState({})
+    // The declaration part reads the previous values only when it renders.
+    const [previousFormValues] = React.useState(
+      () =>
+        new Proxy(
+          {},
+          {
+            get: (target, key) => {
+              previousValueReads++
+              return Reflect.get(target, key)
+            }
+          }
+        )
+    )
+    return (
+      <Review.Body
+        {...args}
+        annotation={annotation}
+        previousFormValues={previousFormValues}
+        onAnnotationChange={setAnnotation}
+      />
+    )
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const comment = await canvas.findByRole('textbox')
+    const readsAfterFirstRender = previousValueReads
+    await expect(readsAfterFirstRender).toBeGreaterThan(0)
+
+    await userEvent.type(comment, 'A comment')
+
+    await expect(comment).toHaveValue('A comment')
+    await expect(previousValueReads).toBe(readsAfterFirstRender)
   }
 }

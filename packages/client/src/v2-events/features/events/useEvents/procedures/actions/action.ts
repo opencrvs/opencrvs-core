@@ -16,19 +16,20 @@ import type {
 } from '@trpc/tanstack-react-query'
 import { TRPCClientError } from '@trpc/client'
 import { useSyncExternalStore } from 'react'
+import { isEmpty } from 'lodash'
 import {
+  ActionFormConditionalContext,
   ActionType,
-  ActionStatus,
   EventDocument,
-  getActionAnnotationFields,
-  getActionFormFields,
-  omitHiddenFields,
+  getOrThrow,
+  isMetaAction,
   deepDropNulls,
   deepMerge,
   getCurrentEventState,
-  getEventValidatorContext
+  getActionConfig,
+  omitHiddenAnnotationFields
 } from '@opencrvs/commons/client'
-import { useEventConfigurations } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationResolver } from '@client/v2-events/features/events/useEventConfiguration'
 import {
   cleanUpOnUnassign,
   findLocalEventDocument,
@@ -37,7 +38,10 @@ import {
   deleteLocalEvent,
   onMarkNotDuplicate
 } from '@client/v2-events/features/events/useEvents/api'
-import { getCleanedDeclarationDiff } from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
+import {
+  getCleanedDeclarationDiff,
+  getSubmissionForm
+} from '@client/v2-events/features/events/useEvents/procedures/actions/declarationDiff'
 import { updateEventOptimistically } from '@client/v2-events/features/events/useEvents/procedures/actions/utils'
 import {
   createEventActionMutationFn,
@@ -49,7 +53,7 @@ import {
   queryClient,
   trpcOptionsProxy
 } from '@client/v2-events/trpc'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useEventlessFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 
 import {
   deleteLocalEventAndToastOnDuplicate,
@@ -146,6 +150,31 @@ setMutationDefaults(trpcOptionsProxy.event.actions.unarchive.request, {
   meta: { actionType: ActionType.UNARCHIVE }
 })
 
+setMutationDefaults(trpcOptionsProxy.event.actions.revocation.revoke.request, {
+  mutationFn: createEventActionMutationFn(
+    trpcOptionsProxy.event.actions.revocation.revoke.request
+  ),
+  retry: retryUnlessConflict,
+  retryDelay,
+  onSuccess: deleteLocalEvent,
+  onError: errorToastOnConflict,
+  meta: { actionType: ActionType.REVOKE_REGISTRATION }
+})
+
+setMutationDefaults(
+  trpcOptionsProxy.event.actions.revocation.reinstate.request,
+  {
+    mutationFn: createEventActionMutationFn(
+      trpcOptionsProxy.event.actions.revocation.reinstate.request
+    ),
+    retry: retryUnlessConflict,
+    retryDelay,
+    onSuccess: deleteLocalEvent,
+    onError: errorToastOnConflict,
+    meta: { actionType: ActionType.REINSTATE_REGISTRATION }
+  }
+)
+
 setMutationDefaults(trpcOptionsProxy.event.actions.printCertificate.request, {
   mutationFn: createEventActionMutationFn(
     trpcOptionsProxy.event.actions.printCertificate.request
@@ -239,6 +268,12 @@ setMutationDefaults(trpcOptionsProxy.event.actions.duplicate.markNotDuplicate, {
   meta: { actionType: ActionType.MARK_AS_NOT_DUPLICATE }
 })
 
+type Params = Parameters<typeof useMutation>[0]
+
+interface Options extends Params {
+  customActionType?: string
+}
+
 /**
  * A custom hook that wraps a tRPC mutation procedure for event actions.
  *
@@ -253,9 +288,9 @@ setMutationDefaults(trpcOptionsProxy.event.actions.duplicate.markNotDuplicate, {
 export function useEventAction<P extends DecorateMutationProcedure<any>>(
   trpcProcedure: P
 ) {
-  const eventConfigurations = useEventConfigurations()
+  const findEventConfiguration = useEventConfigurationResolver()
 
-  const validatorContext = useValidatorContext()
+  const eventlessContext = useEventlessFormConditionalContext()
 
   const allOptions = {
     ...trpcProcedure.mutationOptions(),
@@ -280,7 +315,10 @@ export function useEventAction<P extends DecorateMutationProcedure<any>>(
     ...mutationOptions
   })
 
-  type ActionMutationInput = inferInput<P> & { fullEvent?: EventDocument }
+  type ActionMutationInput = inferInput<P> & {
+    fullEvent?: EventDocument
+    customActionType?: string
+  }
 
   function getMutationPayload(params: ActionMutationInput) {
     const { eventId, fullEvent, event, context, ...restParams } = params
@@ -293,22 +331,27 @@ export function useEventAction<P extends DecorateMutationProcedure<any>>(
        */
       findLocalEventDocument(eventId) || findLocalEventIndex(eventId)
 
-    const eventConfiguration = eventConfigurations.find(
-      (e) => e.id === localEvent?.type
-    )
+    const eventConfiguration = localEvent && findEventConfiguration(localEvent)
 
     if (!eventConfiguration) {
       throw new Error(
-        `Event configuration not found for event: ${localEvent?.type}`
+        `Event configuration not found for event: ${localEvent?.type}, version: ${localEvent?.configVersionId}`
       )
     }
 
-    // Let's find the action configuration. For NOTIFY action, we can use the DECLARE action configuration.
-    const actionConfiguration = eventConfiguration.actions.find((action) =>
-      actionType === ActionType.NOTIFY
-        ? action.type === ActionType.DECLARE
-        : action.type === actionType
-    )
+    if (!actionType) {
+      throw new Error(
+        `No event action type found. This should never happen, ${JSON.stringify(
+          mutationOptions
+        )}`
+      )
+    }
+
+    const actionConfig = getActionConfig({
+      eventConfiguration,
+      actionType,
+      customActionType: params.customActionType
+    })
 
     const localFullEvent =
       fullEvent ??
@@ -323,60 +366,59 @@ export function useEventAction<P extends DecorateMutationProcedure<any>>(
       params.declaration ?? {}
     )
 
-    const annotationFields = [
-      ...(actionConfiguration
-        ? getActionAnnotationFields(actionConfiguration)
-        : []),
-      // NOTIFY dialog fields come from the NOTIFY config itself; the DECLARE
-      // fallback above only covers review fields.
-      ...(actionType === ActionType.NOTIFY
-        ? getActionFormFields(eventConfiguration, ActionType.NOTIFY)
-        : [])
-    ]
+    /*
+     * Every action that sends a declaration or an annotation needs the assignment.
+     * The assignment downloads the event, so the event is local.
+     */
+    const getConditionalContext = (): ActionFormConditionalContext => ({
+      ...eventlessContext,
+      eventDocument: getOrThrow(
+        localFullEvent,
+        `The event ${eventId} must be downloaded before the ${actionType} action is sent`
+      ),
+      eventConfig: eventConfiguration
+    })
 
-    // Action types with no config entry at all (ASSIGN, UNASSIGN, duplicate
-    // and correction actions, ...) get their annotation cleared, as before.
+    // Action types with no config entry at all (duplicate and correction actions, ...)
+    // get their annotation cleared. Assign, unassign and read send no annotation,
+    // and the user can send them before the event is downloaded.
     // Types with a config entry keep pass-through semantics even with zero
     // configured fields — EDIT's annotation carries review-page values.
     const annotation =
-      actionConfiguration || annotationFields.length > 0
+      actionConfig && !isMetaAction(actionType)
         ? deepDropNulls(
-            omitHiddenFields(annotationFields, restParams.annotation ?? {}, {
-              baseFormState: submittedDeclaration
-            })
+            omitHiddenAnnotationFields(
+              actionConfig,
+              {
+                declaration: submittedDeclaration,
+                annotation: restParams.annotation ?? {}
+              },
+              getConditionalContext()
+            )
           )
         : {}
-
-    const localEventDocument = findLocalEventDocument(eventId)
 
     return {
       ...restParams,
       eventId,
-      declaration: getCleanedDeclarationDiff({
-        eventConfiguration,
-        originalDeclaration,
-        declarationDiff: params.declaration,
-        validatorContext: {
-          ...validatorContext,
-          event:
-            localEventDocument &&
-            getEventValidatorContext(localEventDocument, eventConfiguration)
-        }
-      }),
+      declaration: isEmpty(params.declaration)
+        ? params.declaration
+        : getCleanedDeclarationDiff({
+            eventConfiguration,
+            form: getSubmissionForm(eventConfiguration, actionType),
+            originalDeclaration,
+            declarationDiff: params.declaration,
+            conditionalContext: getConditionalContext()
+          }),
       annotation
     }
   }
 
   return {
-    mutate: (
-      params: ActionMutationInput,
-      options?: Parameters<typeof useMutation>[0]
-    ) => mutation.mutate(getMutationPayload(params), options),
-
-    mutateAsync: async (
-      params: ActionMutationInput,
-      options?: Parameters<typeof useMutation>[0]
-    ) => mutation.mutateAsync(getMutationPayload(params), options),
+    mutate: (params: ActionMutationInput) =>
+      mutation.mutate(getMutationPayload(params)),
+    mutateAsync: async (params: ActionMutationInput) =>
+      mutation.mutateAsync(getMutationPayload(params)),
     isPending: mutation.isPending
   }
 }

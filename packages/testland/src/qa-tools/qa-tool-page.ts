@@ -131,6 +131,7 @@ export const renderQaToolPage = (config: QaEntityConfig) => `<!DOCTYPE html>
       .modal-panel .actions { display: flex; gap: 0.5rem; }
       .modal-panel li { margin-bottom: 0.6rem; }
       .title-row { display: flex; align-items: center; gap: 0.6rem; }
+      .note { background: #fff4e5; border: 1px solid #f0c36d; border-radius: 4px; padding: 0.5rem 0.75rem; }
       #guide-button {
         margin-top: 0;
         width: 1.8rem;
@@ -146,6 +147,7 @@ export const renderQaToolPage = (config: QaEntityConfig) => `<!DOCTYPE html>
       <h1>${capitalize(config.pluralLabel)} QA tool</h1>
       <button type="button" id="guide-button" title="How to use this page">i</button>
     </div>
+    <p class="note"><strong>Note!</strong> This tool does not work if 2FA is enabled on the environment.</p>
     <p><a href="${config.otherPage.path}">Go to ${config.otherPage.label} →</a></p>
 
     <details open>

@@ -16,8 +16,10 @@ import {
   ConditionalType,
   EventConfig,
   EventStatus,
+  FieldConfig,
   field,
-  getCurrentEventState
+  getCurrentEventState,
+  toVersionedEventConfig
 } from '@opencrvs/commons'
 import { tennisClubMembershipEvent } from '@opencrvs/commons/fixtures'
 import { createTestClient, setupTestCase } from '@events/tests/utils'
@@ -44,36 +46,48 @@ const validationMessage = {
   description: 'Error message of a client-only check'
 }
 
+function withClientValidators(pageField: FieldConfig): FieldConfig {
+  if (pageField.id !== 'applicant.email') {
+    return pageField
+  }
+
+  return {
+    ...pageField,
+    validation: [
+      { validator: rejectingValidator, message: validationMessage },
+      { validator: throwingValidator, message: validationMessage }
+    ]
+  }
+}
+
 const eventWithClientValidators = {
   ...tennisClubMembershipEvent,
-  actions: tennisClubMembershipEvent.actions.map((action) =>
-    action.type !== ActionType.REGISTER
-      ? action
-      : {
-          ...action,
-          conditionals: [
-            { type: ConditionalType.SHOW, conditional: throwingValidator },
-            { type: ConditionalType.ENABLE, conditional: rejectingValidator }
-          ]
+  actions: tennisClubMembershipEvent.actions.map((action) => {
+    if (action.type === ActionType.REGISTER) {
+      return {
+        ...action,
+        conditionals: [
+          { type: ConditionalType.SHOW, conditional: throwingValidator },
+          { type: ConditionalType.ENABLE, conditional: rejectingValidator }
+        ]
+      }
+    }
+
+    if (action.type === ActionType.DECLARE) {
+      return {
+        ...action,
+        declaration: {
+          ...action.declaration,
+          pages: action.declaration.pages.map((page) => ({
+            ...page,
+            fields: page.fields.map(withClientValidators)
+          }))
         }
-  ),
-  declaration: {
-    ...tennisClubMembershipEvent.declaration,
-    pages: tennisClubMembershipEvent.declaration.pages.map((page) => ({
-      ...page,
-      fields: page.fields.map((pageField) =>
-        pageField.id !== 'applicant.email'
-          ? pageField
-          : {
-              ...pageField,
-              validation: [
-                { validator: rejectingValidator, message: validationMessage },
-                { validator: throwingValidator, message: validationMessage }
-              ]
-            }
-      )
-    }))
-  }
+      }
+    }
+
+    return action
+  })
 }
 
 const email = 'jane@example.com'
@@ -103,7 +117,7 @@ describe('customClientValidator in the events service', () => {
 
     mswServer.use(
       http.get(`${env.COUNTRY_CONFIG_URL}/config/events`, () =>
-        HttpResponse.json([eventWithClientValidators])
+        HttpResponse.json([toVersionedEventConfig(eventWithClientValidators)])
       )
     )
   })

@@ -12,14 +12,14 @@
 import { userEvent, screen } from 'storybook/test'
 import React from 'react'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { Meta, StoryObj } from '@storybook/react-vite'
 import {
   ActionType,
   getCurrentEventState,
   AssignmentStatus,
   tennisClubMembershipEvent,
-  TestUserRole
+  TestUserRole,
+  versionedTennisClubMembershipEvent
 } from '@opencrvs/commons/client'
 
 import { AppRouter } from '@client/v2-events/trpc'
@@ -49,8 +49,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const generator = testDataGenerator()
@@ -104,7 +103,7 @@ export const AssignedTo: Story = {
     /*
      * Ensure record is "downloaded offline" in the user's browser
      */
-    addLocalEventConfig(tennisClubMembershipEvent)
+    addLocalEventConfig(versionedTennisClubMembershipEvent)
     setEventData(event.id, event)
   },
   play: async () => {

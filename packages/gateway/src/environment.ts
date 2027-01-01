@@ -24,17 +24,11 @@ export const env = cleanEnv(process.env, {
   }),
   AUTH_URL: url({ devDefault: 'http://localhost:4040' }),
   EVENTS_URL: url({ devDefault: 'http://localhost:5555/' }),
-  COUNTRY_CONFIG_URL: url({ devDefault: 'http://localhost:3040' }),
   DOCUMENTS_URL: url({ devDefault: 'http://localhost:9050' }),
   DISABLE_RATE_LIMIT: bool({
     devDefault: true,
     default: false,
     desc: 'Disables the Redis-based rate limiting globally'
-  }),
-  TWO_FA_ENABLED: bool({
-    devDefault: false,
-    default: true,
-    desc: 'Enable two-factor authentication. When disabled, verification codes are set to 000000.'
   }),
   CHECK_INVALID_TOKEN: bool({
     devDefault: false,

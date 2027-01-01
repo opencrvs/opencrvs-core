@@ -21,6 +21,17 @@ imagePullSecrets: []
 # and the pod must keep landing on that same node.
 node_selector: {}
 
+# Tolerations for taints on nodes. Kubernetes does not start the pod on a
+# node with a taint that the pod does not tolerate, for example a node that
+# is kept for one app with `kubectl taint nodes <node> dedicated=<value>:NoSchedule`.
+# Use it with node_selector to run the pod on that node:
+#   tolerations:
+#     - key: dedicated
+#       operator: Equal
+#       value: data3
+#       effect: NoSchedule
+tolerations: []
+
 image:
   name: ghcr.io/opencrvs/opencrvs-farajaland-demo-portals
   tag: latest

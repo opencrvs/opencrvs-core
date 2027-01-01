@@ -23,6 +23,7 @@ interface IStepOneFormMessages
   fieldMissing: MessageDescriptor
   phoneNumberFormat: MessageDescriptor
   stepOneLoginText: MessageDescriptor
+  passwordChanged: MessageDescriptor
 }
 
 const messagesToDefine: IStepOneFormMessages = {
@@ -95,6 +96,12 @@ const messagesToDefine: IStepOneFormMessages = {
     defaultMessage: 'Must be a valid 10 digit number that starts with 0(7|9)',
     description:
       'The error message that appears on phone numbers where the first character must be a 0'
+  },
+  passwordChanged: {
+    id: 'login.passwordChanged',
+    defaultMessage: 'Your password changed. Log in with your new password.',
+    description:
+      'The message that appears on the login page after the user changes their password and the client logs them out'
   },
   officeInactiveError: {
     id: 'login.officeInactiveError',

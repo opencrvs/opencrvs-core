@@ -39,7 +39,7 @@ backup(){
     pg_dump -v -h $POSTGRES_HOST -U $POSTGRES_USER -d $DB -F c -f $BACKUP_DIR/${DB}.dump
     echo "[$(date +%F\ %H:%M:%S)] Backups completed: $BACKUP_DIR/${DB}.dump"
   done
-  # Dump roles without passwords
+  # Dump roles without passwords since we don't want to share passwords between staging and production environments
   echo "[$(date +%F\ %H:%M:%S)] Backup database roles"
   pg_dumpall -h $POSTGRES_HOST -U $POSTGRES_USER --roles-only | grep -v "ALTER ROLE.*PASSWORD" > $BACKUP_DIR/roles.sql
 }

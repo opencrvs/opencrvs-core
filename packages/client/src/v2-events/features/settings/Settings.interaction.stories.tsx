@@ -11,8 +11,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { userEvent, within, expect, fireEvent, waitFor } from 'storybook/test'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import { TRPCError } from '@trpc/server'
+import { delay, http } from 'msw'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
 import { AppRouter } from '@client/v2-events/trpc'
 import { SettingsPage } from './Settings'
@@ -22,8 +22,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 const meta: Meta<typeof SettingsPage> = {
@@ -238,6 +237,67 @@ export const ChangePasswordStateClears: Story = {
         await canvas.findByRole('button', { name: 'Confirm' })
       ).toBeDisabled()
     })
+  }
+}
+
+const invalidatedTokens: string[] = []
+
+export const ChangePasswordLogsOut: Story = {
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    msw: {
+      handlers: {
+        changePassword: [
+          tRPCMsw.user.changePassword.mutation(() => {
+            return
+          })
+        ],
+        invalidateToken: [
+          http.post('/api/auth/invalidateToken', async ({ request }) => {
+            const { token } = (await request.json()) as { token: string }
+            invalidatedTokens.push(token)
+            // Do not answer. Otherwise the logout continues and the client
+            // leaves the story for the login page.
+            await delay('infinite')
+          })
+        ]
+      }
+    },
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.SETTINGS.buildPath({})
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    invalidatedTokens.length = 0
+    const sessionToken = localStorage.getItem('opencrvs')
+
+    await waitFor(async () =>
+      expect(canvasElement.querySelector('#btnChangePassword')).toBeEnabled()
+    )
+    await userEvent.click(
+      canvasElement.querySelector('#btnChangePassword') as HTMLElement
+    )
+    await canvas.findByText('Change password')
+
+    await userEvent.type(
+      canvasElement.querySelector('#currentPassword') as HTMLInputElement,
+      'currentpassword'
+    )
+    await userEvent.type(
+      canvasElement.querySelector('#newPassword') as HTMLInputElement,
+      'NewPass1234567'
+    )
+    await userEvent.type(
+      canvasElement.querySelector('#confirmPassword') as HTMLInputElement,
+      'NewPass1234567'
+    )
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Confirm' })
+    )
+
+    await waitFor(async () => expect(invalidatedTokens).toEqual([sessionToken]))
   }
 }
 

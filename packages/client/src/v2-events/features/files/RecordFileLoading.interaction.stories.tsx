@@ -9,10 +9,16 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import superjson from 'superjson'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import { delay, http, HttpResponse } from 'msw'
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
+import {
+  expect,
+  screen,
+  spyOn,
+  userEvent,
+  waitFor,
+  within
+} from 'storybook/test'
 import {
   ActionType,
   DocumentPath,
@@ -42,6 +48,7 @@ import { testDataGenerator } from '@client/tests/test-data-generators'
 
 const generator = testDataGenerator()
 const declarer = generator.user.registrationAgent().v2
+const declarerSignature = `users/${declarer.id}/signature.svg` as DocumentPath
 
 /**
  * A declared record with one document and the declarer's signature, both stored under the record.
@@ -49,7 +56,15 @@ const declarer = generator.user.registrationAgent().v2
  */
 function recordWithFiles(
   documentName: string,
-  { assignedToMe = false, otherDocuments = 0 } = {}
+  {
+    assignedToMe = false,
+    otherDocuments = 0,
+    createdBySignature
+  }: {
+    assignedToMe?: boolean
+    otherDocuments?: number
+    createdBySignature?: DocumentPath
+  } = {}
 ) {
   const generated = generateEventDocument({
     configuration: tennisClubMembershipEvent,
@@ -80,6 +95,7 @@ function recordWithFiles(
       action.type === ActionType.DECLARE && 'declaration' in action
         ? {
             ...action,
+            createdBySignature,
             declaration: {
               ...Object.fromEntries(
                 otherFiles.map((path, index) => [
@@ -120,15 +136,20 @@ function recordWithFiles(
 const signatureRecord = recordWithFiles('document.svg')
 const pdfRecord = recordWithFiles('document.pdf')
 const viewedRecord = recordWithFiles('document.svg')
-const assignedRecord = recordWithFiles('document.svg', { assignedToMe: true })
+const assignedRecord = recordWithFiles('document.svg', {
+  assignedToMe: true,
+  createdBySignature: declarerSignature
+})
 const busyRecord = recordWithFiles('document.pdf', { otherDocuments: 5 })
+const leftRecord = recordWithFiles('document.svg')
 
 const allFiles = [
   signatureRecord,
   pdfRecord,
   viewedRecord,
   assignedRecord,
-  busyRecord
+  busyRecord,
+  leftRecord
 ].flatMap(({ files }) => files)
 
 let fileRequests: string[] = []
@@ -155,8 +176,7 @@ const meta: Meta = {
 export default meta
 
 const tRPCMsw = createTRPCMsw<AppRouter>({
-  links: [httpLink({ url: '/api/events' })],
-  transformer: { input: superjson, output: superjson }
+  links: [httpLink({ url: '/api/events' })]
 })
 
 const workqueueHandlers = [
@@ -426,7 +446,11 @@ export const UnassignKeepsRecordAndDocuments: StoryObj = {
     isUnassigned = false
     // The assigned record's files are downloaded already.
     await Promise.all(
-      [assignedRecord.document, assignedRecord.signature].map(async (path) =>
+      [
+        assignedRecord.document,
+        assignedRecord.signature,
+        declarerSignature
+      ].map(async (path) =>
         cacheFile({
           url: path,
           file: new File([TestImage.Fish], path, { type: 'image/svg+xml' })
@@ -458,6 +482,22 @@ export const UnassignKeepsRecordAndDocuments: StoryObj = {
         await cache.match(toFileUrl(assignedRecord.document))
       ).toBeDefined()
     })
+
+    await step(
+      'Leaving the record keeps the signature of the user, which other records use',
+      async () => {
+        await userEvent.click(canvas.getByTestId('exit-event'))
+        const cache = await caches.open(CACHE_NAME)
+        await waitFor(async () =>
+          expect(
+            await cache.match(toFileUrl(assignedRecord.document))
+          ).toBeUndefined()
+        )
+        await expect(
+          await cache.match(toFileUrl(declarerSignature))
+        ).toBeDefined()
+      }
+    )
   }
 }
 
@@ -489,5 +529,46 @@ export const DocumentOnScreenDownloadsFirst: StoryObj = {
         )
       }
     )
+  }
+}
+
+let getDownloadSignal: () => AbortSignal | null | undefined
+
+export const LeavingRecordAbortsDownloads: StoryObj = {
+  parameters: {
+    offline: { events: [] },
+    reactRouter: {
+      router: routesConfig,
+      initialPath: ROUTES.V2.EVENTS.EVENT.RECORD.buildPath({
+        eventId: leftRecord.event.id
+      })
+    },
+    msw: {
+      handlers: recordHandlers(leftRecord, {
+        [leftRecord.document]: 'infinite'
+      })
+    }
+  },
+  beforeEach: () => {
+    const fetchSpy = spyOn(window, 'fetch')
+    getDownloadSignal = () =>
+      fetchSpy.mock.calls.find(([url]) =>
+        String(url).endsWith(leftRecord.document)
+      )?.[1]?.signal
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+
+    await step('Starts to download the document', async () => {
+      await waitFor(async () =>
+        expect(fileRequests).toContain(leftRecord.document)
+      )
+      await expect(getDownloadSignal()?.aborted).toBe(false)
+    })
+
+    await step('Leaving the record aborts the download', async () => {
+      await userEvent.click(await canvas.findByTestId('exit-event'))
+      await waitFor(async () => expect(getDownloadSignal()?.aborted).toBe(true))
+    })
   }
 }

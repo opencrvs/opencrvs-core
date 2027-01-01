@@ -10,7 +10,9 @@
  */
 import { Kysely, sql } from 'kysely'
 import { TRPCError } from '@trpc/server'
+import partition from 'lodash/partition'
 import { UUID } from '@opencrvs/commons/events'
+import { isUUID } from '@opencrvs/commons'
 import { getClient } from '@events/storage/postgres/events'
 import { SearchUsersPayload } from '@events/service/users/api'
 import { getAdministrativeHierarchyByIdCte } from '@events/storage/postgres/administrative-hierarchy/locations'
@@ -85,6 +87,7 @@ export async function getUserRoleAndStatus(id: UUID): Promise<
       id: string
       role: string
       status: string
+      primaryOfficeId: UUID
       credentialsUpdatedAt: string | null
     }
   | undefined
@@ -97,6 +100,7 @@ export async function getUserRoleAndStatus(id: UUID): Promise<
       'users.id',
       'users.role',
       'users.status',
+      'users.officeId as primaryOfficeId',
       sql<string | null>`case
         when ${sql.ref('userCredentials.updatedAt')} > ${sql.ref('userCredentials.createdAt')}
         then ${sql.ref('userCredentials.updatedAt')}
@@ -450,8 +454,9 @@ export async function getUsersAndSystemsByIds(ids: string[]) {
   if (ids.length === 0) {
     return { users: [], systems: [] }
   }
-  const legacyIds = ids.filter((id) => !UUID.safeParse(id).success)
-  const uuidIds = ids.filter((id) => UUID.safeParse(id).success) as UUID[]
+
+  const [uuidIds, legacyIds] = partition(ids, (id) => isUUID(id))
+
   const db = getClient()
 
   const usersQuery =

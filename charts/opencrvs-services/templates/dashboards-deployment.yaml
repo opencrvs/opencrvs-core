@@ -72,6 +72,8 @@ spec:
     spec:
       {{- include "opencrvs.imagePullSecrets" (dict "root" . "service" .Values.dashboards) | nindent 6 }}
       {{- include "pod-service-account-values-helper" (dict "service_name" "dashboards" "Values" .Values) | nindent 6 }}
+      {{- include "node-affinity-helper" (dict "service_name" "dashboards" "Values" .Values) | nindent 6 }}
+      {{- include "tolerations-helper" (dict "service_name" "dashboards" "Values" .Values) | nindent 6 }}
       initContainers:
         - name: copy-assets
           image: {{ include "opencrvs.image" (dict "root" . "service" .Values.countryconfig) }}-assets
@@ -97,7 +99,6 @@ spec:
               value: {{ .Values.postgres.port | quote }}
             - name: METABASE_DATABASE_NAME
               value: "events"
-          {{- if not (eq .Values.postgres.auth_mode "managed") }}
             - name: METABASE_DATABASE_USER
               valueFrom:
                 secretKeyRef:
@@ -108,7 +109,6 @@ spec:
                 secretKeyRef:
                   key: EVENTS_ANALYTICS_POSTGRES_PASSWORD
                   name: {{ .Values.postgres.users_secret }}
-            {{- end }}
             - name: METABASE_JAR
               value: "/app/metabase.jar"
             - name: MB_DB_INIT_SQL_FILE

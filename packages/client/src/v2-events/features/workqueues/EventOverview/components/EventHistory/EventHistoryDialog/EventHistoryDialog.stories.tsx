@@ -1,4 +1,3 @@
-/* eslint-disable max-lines */
 /*
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -19,6 +18,7 @@ import {
   getUUID,
   tennisClubMembershipEvent,
   generateActionDocument,
+  generateActionDocuments,
   createPrng,
   UUID,
   EventDocument,
@@ -27,7 +27,11 @@ import {
   generateRandomDatetime,
   DocumentPath,
   FieldType,
-  generateTranslationConfig
+  generateTranslationConfig,
+  INITIAL_EVENT_CONFIG_VERSION_ID,
+  ConditionalType,
+  field,
+  generateEventConfig
 } from '@opencrvs/commons/client'
 import { testDataGenerator } from '@client/tests/test-data-generators'
 import { getTestValidatorContext } from '../../../../../../../../.storybook/decorators'
@@ -95,6 +99,7 @@ const fullEvent = {
     }
   ],
   trackingId: 'ABCD123',
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   updatedAt: '2021-01-01',
   createdAt: '2021-01-01'
 }
@@ -102,7 +107,10 @@ const fullEvent = {
 const argbase = {
   userName: 'Jane Doe',
   fullEvent,
-  validatorContext: getTestValidatorContext(),
+  conditionalContext: getTestValidatorContext(undefined, {
+    event: fullEvent,
+    eventConfig: tennisClubMembershipEvent
+  }),
   action: {
     ...actionBase
   }
@@ -114,7 +122,10 @@ const meta: Meta<typeof EventHistoryDialog> = {
   args: {
     userName: 'Jane Doe',
     fullEvent,
-    validatorContext: getTestValidatorContext(),
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: fullEvent,
+      eventConfig: tennisClubMembershipEvent
+    }),
     isAwaitingConfirmation: false
   }
 }
@@ -138,7 +149,7 @@ export const Created: Story = {
 export const Notified: Story = {
   args: {
     ...argbase,
-    title: 'Sent incomplete',
+    title: 'Notified',
     action: {
       ...argbase.action,
       id: generateUuid(prng),
@@ -171,7 +182,7 @@ const createAction = generateActionDocument({
   }
 })
 
-const declareAction = generateActionDocument({
+const declareActionPair = generateActionDocuments({
   configuration: tennisClubMembershipEvent,
   action: ActionType.DECLARE,
   rng: prng,
@@ -181,7 +192,7 @@ const declareAction = generateActionDocument({
   }
 })
 
-const registerAction = generateActionDocument({
+const registerActionPair = generateActionDocuments({
   configuration: tennisClubMembershipEvent,
   action: ActionType.REGISTER,
   rng: prng,
@@ -208,8 +219,9 @@ export const Declared: Story = {
 
 const eventWhenRegisterUpdatesDeclaration = {
   trackingId: generateUuid(prng),
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   type: tennisClubMembershipEvent.id,
-  actions: [createAction, declareAction, registerAction],
+  actions: [createAction, ...declareActionPair, ...registerActionPair],
   createdAt: createActionCreatedAt,
   id: generateUuid(prng),
   updatedAt: addDays(new Date(createActionCreatedAt), 3).toISOString()
@@ -275,6 +287,7 @@ const eventWithRegisterDialogFormAnnotation = {
     registerActionWithDialogFormAnnotation
   ],
   trackingId: 'ABCD123',
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   updatedAt: '2021-01-01',
   createdAt: '2021-01-01'
 }
@@ -284,6 +297,10 @@ export const RegisteredWithDialogFormValues: Story = {
     ...argbase,
     title: 'Registered',
     fullEvent: eventWithRegisterDialogFormAnnotation,
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: eventWithRegisterDialogFormAnnotation,
+      eventConfig: eventConfigurationWithRegisterForm
+    }),
     action: registerActionWithDialogFormAnnotation
   },
   parameters: {
@@ -400,6 +417,7 @@ export const Certified: Story = {
         }
       ],
       trackingId: 'ABCD123',
+      configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
       updatedAt: '2021-01-01',
       createdAt: '2021-01-01'
     }
@@ -451,6 +469,7 @@ export const CertifiedBySomeoneElse: Story = {
         }
       ],
       trackingId: 'ABCD123',
+      configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
       updatedAt: '2021-01-01',
       createdAt: '2021-01-01'
     }
@@ -486,6 +505,7 @@ export const RequestCorrection: Story = {
         requestCorrectionAction
       ],
       trackingId: 'ABCD123',
+      configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
       updatedAt: '2021-01-01',
       createdAt: '2021-01-01'
     }
@@ -540,6 +560,7 @@ export const RecordCorrected: Story = {
         }
       ],
       trackingId: 'ABCD123',
+      configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
       updatedAt: '2021-01-01',
       createdAt: '2021-01-01'
     }
@@ -629,6 +650,7 @@ const eventWithEditClearingNumberField = {
     editActionClearingAge
   ],
   trackingId: 'EDIT123',
+  configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
   updatedAt: '2021-01-01',
   createdAt: '2021-01-01'
 }
@@ -646,5 +668,232 @@ export const EditClearsNumberField: Story = {
     // Previous value must be visible in the comparison table.
     // Before the fix, Number.Output crashed on null and this assertion times out.
     await expect(canvas.findByText('42')).resolves.toBeInTheDocument()
+  }
+}
+
+// Regression: #14701 — the history row passes the Requested action, but only
+// its Accepted confirmation is in the accepted actions.
+const requestedEditChangingComment = {
+  ...actionBase,
+  id: generateUuid(prng),
+  type: ActionType.EDIT,
+  status: 'Requested' as const,
+  annotation: { 'review.comment': 'New comment' },
+  content: {}
+}
+
+const eventWithEditChangingComment = {
+  ...eventWithEditClearingNumberField,
+  id: getUUID(),
+  actions: [
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.CREATE
+    },
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.NOTIFY,
+      annotation: { 'review.comment': 'Old comment' }
+    },
+    requestedEditChangingComment,
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.EDIT,
+      originalActionId: requestedEditChangingComment.id,
+      content: {}
+    }
+  ]
+}
+
+export const EditChangesComment: Story = {
+  name: 'Edit changes the comment — shows the change (regression: #14701)',
+  args: {
+    ...argbase,
+    title: 'Edited',
+    action: requestedEditChangingComment,
+    fullEvent: eventWithEditChangingComment
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      canvas.findByText('New comment', {}, { timeout: 5000 })
+    ).resolves.toBeInTheDocument()
+  }
+}
+
+const REGISTER_EMAIL_CHECK = 'Email confirmed by phone'
+const CUSTOM_EMAIL_CHECK = 'Email confirmed by letter'
+
+const registerDialogEmailCheckField = {
+  id: 'register.dialog.email-check',
+  type: FieldType.TEXT,
+  label: generateTranslationConfig('Email check'),
+  conditionals: [
+    {
+      type: ConditionalType.SHOW,
+      conditional: field('applicant.email').isEqualTo(
+        declaration['applicant.email']
+      )
+    }
+  ]
+}
+
+const eventConfigurationWithConditionalRegisterForm = generateEventConfig({
+  id: 'history-register-dialog-test',
+  fields: [
+    {
+      id: 'applicant.email',
+      type: FieldType.EMAIL,
+      label: generateTranslationConfig('Email')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.REGISTER,
+      label: generateTranslationConfig('Register'),
+      form: [registerDialogEmailCheckField]
+    }
+  ]
+})
+
+const registerActionWithConditionalAnnotation = {
+  ...actionBase,
+  id: generateUuid(prng),
+  type: ActionType.REGISTER,
+  declaration,
+  annotation: {
+    'register.dialog.email-check': REGISTER_EMAIL_CHECK
+  }
+}
+
+const eventWithConditionalRegisterAnnotation = {
+  ...eventWithRegisterDialogFormAnnotation,
+  type: eventConfigurationWithConditionalRegisterForm.id,
+  id: getUUID(),
+  actions: [
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.CREATE
+    },
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.DECLARE,
+      declaration
+    },
+    registerActionWithConditionalAnnotation
+  ]
+}
+
+/**
+ * The history shows the dialog values of an action that the declaration makes visible.
+ * The visibility of the dialog fields reads the declaration and the annotation.
+ */
+export const RegisteredWithDialogFieldShownByDeclaration: Story = {
+  args: {
+    ...argbase,
+    title: 'Registered',
+    fullEvent: eventWithConditionalRegisterAnnotation,
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: eventWithConditionalRegisterAnnotation,
+      eventConfig: eventConfigurationWithConditionalRegisterForm
+    }),
+    action: registerActionWithConditionalAnnotation
+  },
+  parameters: {
+    offline: {
+      configs: [eventConfigurationWithConditionalRegisterForm],
+      events: [eventWithConditionalRegisterAnnotation]
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Email check')
+    await canvas.findByText(REGISTER_EMAIL_CHECK)
+  }
+}
+
+const CONFIRM_EMAIL_ACTION = 'CONFIRM_EMAIL'
+
+/** A custom action whose dialog field shows only when the declaration has the specific email. */
+const eventConfigurationWithConditionalCustomAction = generateEventConfig({
+  id: 'history-custom-action-test',
+  fields: [
+    {
+      id: 'applicant.email',
+      type: FieldType.EMAIL,
+      label: generateTranslationConfig('Email')
+    }
+  ],
+  actions: [
+    {
+      type: ActionType.CUSTOM,
+      customActionType: CONFIRM_EMAIL_ACTION,
+      label: generateTranslationConfig('Confirm email'),
+      auditHistoryLabel: generateTranslationConfig('Email confirmed'),
+      form: [registerDialogEmailCheckField]
+    }
+  ]
+})
+
+const customActionWithConditionalAnnotation = {
+  ...actionBase,
+  id: generateUuid(prng),
+  type: ActionType.CUSTOM,
+  customActionType: CONFIRM_EMAIL_ACTION,
+  annotation: {
+    'register.dialog.email-check': CUSTOM_EMAIL_CHECK
+  }
+}
+
+const eventWithConditionalCustomAnnotation = {
+  ...eventWithRegisterDialogFormAnnotation,
+  type: eventConfigurationWithConditionalCustomAction.id,
+  id: getUUID(),
+  actions: [
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.CREATE
+    },
+    {
+      ...actionBase,
+      id: generateUuid(prng),
+      type: ActionType.DECLARE,
+      declaration
+    },
+    customActionWithConditionalAnnotation
+  ]
+}
+
+/**
+ * Previously dialog fields read only the annotation for the context.
+ * The history shows the dialog values of a custom action that the declaration makes visible.
+ */
+export const CustomActionWithDialogFieldShownByDeclaration: Story = {
+  args: {
+    ...argbase,
+    title: 'Email confirmed',
+    fullEvent: eventWithConditionalCustomAnnotation,
+    conditionalContext: getTestValidatorContext(undefined, {
+      event: eventWithConditionalCustomAnnotation,
+      eventConfig: eventConfigurationWithConditionalCustomAction
+    }),
+    action: customActionWithConditionalAnnotation
+  },
+  parameters: {
+    offline: {
+      configs: [eventConfigurationWithConditionalCustomAction],
+      events: [eventWithConditionalCustomAnnotation]
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Email check')
+    await canvas.findByText(CUSTOM_EMAIL_CHECK)
   }
 }

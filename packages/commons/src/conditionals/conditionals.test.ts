@@ -9,6 +9,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
+import { INITIAL_EVENT_CONFIG_VERSION_ID } from '../events/EventConfig'
 import { validate, compileClientFunction } from './validate'
 import {
   user,
@@ -28,9 +29,10 @@ import { ActionType } from '../events/ActionType'
 import { ActionStatus, EventState } from '../events/ActionDocument'
 import { field } from '../events/field'
 import { event } from '../events/event'
-import { EncodedScope, TokenUserType } from '../authentication'
+import { EncodedScope, TokenUserType } from '../users/authentication'
 import { UUID } from '../uuid'
 import { EventStatus, InherentFlags } from '../client'
+import { getEventWithCompleteAcceptedActions } from '../events/utils'
 
 /**
  * Jest runs commons tests in Node, where client functions do not run.
@@ -49,7 +51,6 @@ function stubBrowserWindow() {
   })
 }
 
-/* eslint-disable max-lines */
 const DEFAULT_FORM = {
   'applicant.name': 'John Doe',
   'applicant.dob': '1990-01-02',
@@ -353,6 +354,23 @@ describe('date comparisons', () => {
       )
     ).toBe(false)
   })
+
+  it.each([
+    ['isBefore', '1989-12-31', true],
+    ['isBefore', '1990-01-01', false],
+    ['isAfter', '1990-01-02', true],
+    ['isAfter', '1990-01-01', false]
+  ] as const)(
+    '%s().days(0).fromDate() rejects the same day: %s is %s',
+    (clause, dob, expected) => {
+      expect(
+        validate(
+          field('mother.dob')[clause]().days(0).fromDate(field('child.dob')),
+          getFieldParams({ 'child.dob': '1990-01-01', 'mother.dob': dob })
+        )
+      ).toBe(expected)
+    }
+  )
 })
 
 describe('age asDob comparisons', () => {
@@ -1067,7 +1085,7 @@ describe('"flag" conditionals', () => {
       $online: true
     } satisfies EventStateConditionalParameters
 
-    expect(validate(flag(InherentFlags.INCOMPLETE), params)).toBe(false)
+    expect(validate(flag(InherentFlags.REJECTED), params)).toBe(false)
     expect(validate(flag(InherentFlags.CORRECTION_REQUESTED), params)).toBe(
       true
     )
@@ -1136,6 +1154,7 @@ describe('"event" conditionals', () => {
         id: '123' as UUID,
         type: 'birth',
         trackingId: 'TEST12',
+        configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
         createdAt: now,
         updatedAt: now,
         actions: [
@@ -1173,6 +1192,7 @@ describe('"event" conditionals', () => {
         id: '123' as UUID,
         type: 'birth',
         trackingId: 'TEST12',
+        configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
         createdAt: now,
         updatedAt: now,
         actions: [
@@ -1277,6 +1297,145 @@ describe('"event" conditionals', () => {
           baseEvent
         )
       ).toBe(false)
+    })
+
+    it('counts a Requested and Accepted pair as a single action', () => {
+      const [acceptedPrint] = baseEvent.$event.actions
+      const requestedPrint = {
+        ...acceptedPrint,
+        id: 'a0' as UUID,
+        status: ActionStatus.Requested
+      }
+      const eventWithOnePrint = {
+        ...baseEvent,
+        $event: {
+          ...baseEvent.$event,
+          actions: [
+            requestedPrint,
+            { ...acceptedPrint, originalActionId: requestedPrint.id }
+          ]
+        }
+      }
+
+      expect(
+        validate(
+          event.hasAction(ActionType.PRINT_CERTIFICATE).minCount(2),
+          eventWithOnePrint
+        )
+      ).toBe(false)
+      expect(
+        validate(
+          event.hasAction(ActionType.PRINT_CERTIFICATE).maxCount(1),
+          eventWithOnePrint
+        )
+      ).toBe(true)
+    })
+
+    it('does not count pending or rejected actions', () => {
+      const [print] = baseEvent.$event.actions
+      const eventWithoutAcceptedPrint = {
+        ...baseEvent,
+        $event: {
+          ...baseEvent.$event,
+          actions: [
+            { ...print, status: ActionStatus.Requested },
+            { ...print, id: 'a2' as UUID, status: ActionStatus.Rejected }
+          ]
+        }
+      }
+
+      expect(
+        validate(
+          event.hasAction(ActionType.PRINT_CERTIFICATE),
+          eventWithoutAcceptedPrint
+        )
+      ).toBe(false)
+      expect(
+        validate(
+          event.hasAction(ActionType.PRINT_CERTIFICATE).minCount(1),
+          eventWithoutAcceptedPrint
+        )
+      ).toBe(false)
+    })
+
+    describe('given a print confirmed by country config', () => {
+      const [print] = baseEvent.$event.actions
+      const requestedPrint = {
+        ...print,
+        id: 'r1' as UUID,
+        status: ActionStatus.Requested,
+        annotation: { 'collector.type': 'MOTHER' }
+      }
+      // A sync confirmation keeps the request input without its annotation.
+      const { annotation: _annotation, ...syncAcceptedPrint } = {
+        ...requestedPrint,
+        id: 'a3' as UUID,
+        status: ActionStatus.Accepted,
+        originalActionId: requestedPrint.id
+      }
+      // An async `accept` holds only what country config sent, created by the
+      // system user.
+      const asyncAcceptedPrint = {
+        id: 'a4' as UUID,
+        type: ActionType.PRINT_CERTIFICATE,
+        status: ActionStatus.Accepted,
+        originalActionId: requestedPrint.id,
+        createdAt: now,
+        transactionId: 'tx1',
+        createdByUserType: TokenUserType.enum.system,
+        createdBy: 'country-config',
+        createdAtLocation: 'loc1' as UUID,
+        declaration: {}
+      }
+      const printedOnce = (fields: Record<string, unknown>) =>
+        event
+          .hasAction(ActionType.PRINT_CERTIFICATE)
+          .withFields(fields)
+          .minCount(1)
+
+      it.each([
+        ['sync', syncAcceptedPrint],
+        ['async', asyncAcceptedPrint]
+      ])(
+        "matches the request's template, user and annotation once %s-confirmed",
+        (_, acceptedPrint) => {
+          const params = {
+            ...baseEvent,
+            $event: getEventWithCompleteAcceptedActions({
+              ...baseEvent.$event,
+              actions: [requestedPrint, acceptedPrint]
+            })
+          }
+
+          expect(
+            validate(
+              event
+                .hasAction(ActionType.PRINT_CERTIFICATE)
+                .withTemplate('TEMPLATE_1')
+                .minCount(1),
+              params
+            )
+          ).toBe(true)
+          expect(validate(printedOnce({ createdBy: 'user1' }), params)).toBe(
+            true
+          )
+          expect(
+            validate(printedOnce({ createdByRole: 'role1' }), params)
+          ).toBe(true)
+          expect(
+            validate(
+              printedOnce({ annotation: { 'collector.type': 'MOTHER' } }),
+              params
+            )
+          ).toBe(true)
+          expect(
+            validate(
+              event.hasAction(ActionType.PRINT_CERTIFICATE).maxCount(1),
+              params
+            )
+          ).toBe(true)
+        }
+      )
     })
   })
 })

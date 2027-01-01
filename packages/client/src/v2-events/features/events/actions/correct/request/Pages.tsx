@@ -24,12 +24,12 @@ import {
 import { useEvents } from '@client/v2-events//features/events/useEvents/useEvents'
 import { Pages as PagesComponent } from '@client/v2-events/features/events/components/Pages'
 import { getFormBackAction } from '@client/v2-events/layouts/form/FormBackAction'
-import { useEventConfiguration } from '@client/v2-events/features/events/useEventConfiguration'
+import { useEventConfigurationForRecord } from '@client/v2-events/features/events/useEventConfiguration'
 import { useEventFormData } from '@client/v2-events/features/events/useEventFormData'
 import { useEventFormNavigation } from '@client/v2-events/features/events/useEventFormNavigation'
 import { FormLayout } from '@client/v2-events/layouts'
 import { ROUTES } from '@client/v2-events/routes'
-import { useValidatorContext } from '@client/v2-events/hooks/useValidatorContext'
+import { useActionFormConditionalContext } from '@client/v2-events/hooks/useConditionalContext'
 
 // Filter out pages where all fields either have 'uncorrectable' set to true or are non-interactive
 function getCorrectablePages(formPages: PageConfig[]) {
@@ -54,11 +54,13 @@ export function Pages() {
   const events = useEvents()
   const { modal } = useEventFormNavigation()
 
-  const event = events.getEvent.getFromCache(eventId)
-  const validatorContext = useValidatorContext(event)
+  const event = events.getEvent.useGetEventFromCache(eventId)
 
-  const { eventConfiguration: configuration } = useEventConfiguration(
-    event.type
+  const { eventConfiguration: configuration } =
+    useEventConfigurationForRecord(event)
+  const conditionalContext = useActionFormConditionalContext(
+    event,
+    configuration
   )
 
   const formPages = getDeclarationPages(configuration)
@@ -97,7 +99,8 @@ export function Pages() {
   const backAction = getFormBackAction({
     formPages: correctablePages,
     formData: form,
-    validatorContext,
+    annotates: null,
+    conditionalContext,
     pageId: currentPageId,
     onNavigateToPage: onPageChange
   })
@@ -109,14 +112,15 @@ export function Pages() {
     >
       {modal}
       <PagesComponent
+        annotates={null}
         attachmentPath={eventAttachmentPath(eventId)}
+        conditionalContext={conditionalContext}
         eventConfig={configuration}
         formData={form}
         formPages={correctablePages}
         isCorrection={true}
         pageId={currentPageId}
         setFormData={(data) => setFormValues(data)}
-        validatorContext={validatorContext}
         onPageChange={onPageChange}
         onSubmit={() =>
           navigate(

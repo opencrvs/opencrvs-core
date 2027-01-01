@@ -10,19 +10,26 @@
  */
 import { SystemContext, TokenUserType, UUID } from '@opencrvs/commons'
 import {
+  ActionType,
   AddressType,
+  EventConfig,
   EventIndex,
-  eventQueryDataGenerator
+  eventQueryDataGenerator,
+  FieldConfig,
+  FieldType
 } from '@opencrvs/commons/events'
 import {
   ChildOnboardingEvent,
   tennisClubMembershipEvent
 } from '@opencrvs/commons/fixtures'
+import { setupTestCase } from '@events/tests/utils'
 import { TrpcUserContext } from '../../context'
 import {
   collectLocationIds,
   decodeEventIndex,
   encodeEventIndex,
+  getEventIndexWithAdministrativeHierarchy,
+  getEventIndexWithoutLocationHierarchy,
   resolveRecordActionScopeToIds
 } from './utils'
 
@@ -52,7 +59,7 @@ describe('EventIndex utils', () => {
   })
 
   test('decodes EventIndex', () => {
-    const decodedEventIndex = decodeEventIndex(eventConfig, encodedEventIndex)
+    const decodedEventIndex = decodeEventIndex(encodedEventIndex)
     expect(decodedEventIndex.declaration).toEqual({
       'applicant.name': {
         firstname: 'John',
@@ -232,5 +239,100 @@ describe('collectLocationIds', () => {
     })
 
     expect(ids).toEqual([])
+  })
+})
+
+describe('a form that repeats a field id with a location type and a non-location type', () => {
+  const repeatedId = 'applicant.place'
+  const label = {
+    id: 'applicant.place.label',
+    defaultMessage: 'Place',
+    description: 'Label of the repeated field'
+  }
+  const textField: FieldConfig = {
+    id: repeatedId,
+    type: FieldType.TEXT,
+    label
+  }
+  const facilityField: FieldConfig = {
+    id: repeatedId,
+    type: FieldType.FACILITY,
+    label
+  }
+
+  function configWithFieldsOnSeparatePages(fields: FieldConfig[]): EventConfig {
+    return {
+      ...tennisClubMembershipEvent,
+      actions: tennisClubMembershipEvent.actions.map((action) =>
+        action.type === ActionType.DECLARE
+          ? {
+              ...action,
+              declaration: {
+                ...action.declaration,
+                pages: fields.map((field, index) => ({
+                  ...action.declaration.pages[0],
+                  id: `page-${index}`,
+                  fields: [field]
+                }))
+              }
+            }
+          : action
+      )
+    }
+  }
+
+  async function setup(fields: FieldConfig[]) {
+    const { locations } = await setupTestCase()
+    const { id, administrativeAreaId } = locations[0]
+
+    return {
+      config: configWithFieldsOnSeparatePages(fields),
+      facilityId: id,
+      administrativeAreaId,
+      eventIndex: {
+        ...eventQueryDataGenerator({ declaration: { [repeatedId]: id } }),
+        createdAtLocation: null,
+        updatedAtLocation: null,
+        placeOfEvent: null,
+        legalStatuses: {}
+      } satisfies EventIndex
+    }
+  }
+
+  test('handles the value as a location when the first field is a location', async () => {
+    const { config, eventIndex, facilityId, administrativeAreaId } =
+      await setup([facilityField, textField])
+
+    expect(collectLocationIds(config, eventIndex)).toEqual([facilityId])
+
+    const indexed = await getEventIndexWithAdministrativeHierarchy(
+      config,
+      eventIndex
+    )
+    const hierarchy = indexed.declaration[repeatedId]
+    expect(hierarchy.slice(-2)).toEqual([administrativeAreaId, facilityId])
+
+    expect(
+      getEventIndexWithoutLocationHierarchy(config, indexed).declaration
+    ).toEqual({ [repeatedId]: facilityId })
+  })
+
+  test('keeps the value as it is when the first field is not a location', async () => {
+    const { config, eventIndex, facilityId } = await setup([
+      textField,
+      facilityField
+    ])
+
+    expect(collectLocationIds(config, eventIndex)).toEqual([])
+
+    const indexed = await getEventIndexWithAdministrativeHierarchy(
+      config,
+      eventIndex
+    )
+    expect(indexed.declaration).toEqual({ [repeatedId]: facilityId })
+
+    expect(
+      getEventIndexWithoutLocationHierarchy(config, indexed).declaration
+    ).toEqual({ [repeatedId]: facilityId })
   })
 })

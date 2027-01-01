@@ -13,6 +13,7 @@ import {
   getRetrievalStepInformation,
   rotateRetrievalStepNonce,
   padRecoveryResponse,
+  setLatestRecoveryLink,
   RetrievalSteps
 } from '@auth/features/retrievalSteps/verifyUser/service'
 import { redis } from '@auth/database'
@@ -30,7 +31,8 @@ describe('verifyUser service', () => {
         scope: ['demo'],
         mobile: '+8801711111111',
         email: undefined,
-        securityQuestionKey: 'dummyKey'
+        securityQuestionKey: 'dummyKey',
+        linkId: 'tok-1'
       }
     )
 
@@ -52,6 +54,7 @@ describe('verifyUser service', () => {
         60,
         JSON.stringify({
           userId: '1',
+          linkId: 'tok-unknown-status',
           username: 'fake_user_name',
           userFullName: { firstname: 'Kennedy', surname: 'Mweene' },
           scope: ['demo'],
@@ -72,6 +75,7 @@ describe('verifyUser service', () => {
         60,
         JSON.stringify({
           userId: '1',
+          linkId: 'tok-no-question',
           username: 'fake_user_name',
           userFullName: { firstname: 'Kennedy', surname: 'Mweene' },
           scope: ['demo'],
@@ -85,11 +89,13 @@ describe('verifyUser service', () => {
     })
 
     it('still accepts a record with no retrieveFlow, which is how links emailed before that field look', async () => {
+      await setLatestRecoveryLink('1', 'tok-legacy')
       await redis.setEx(
         'retrieval_step_tok-legacy',
         60,
         JSON.stringify({
           userId: '1',
+          linkId: 'tok-legacy',
           username: 'fake_user_name',
           userFullName: { firstname: 'Kennedy', surname: 'Mweene' },
           scope: ['demo'],
@@ -105,6 +111,7 @@ describe('verifyUser service', () => {
   })
 
   it('rotates the nonce, preserving the record, killing the old key, and writing the target status', async () => {
+    await setLatestRecoveryLink('1', 'tok-2')
     await storeRetrievalStepInformation(
       'tok-2',
       RetrievalSteps.WAITING_FOR_VERIFICATION,
@@ -116,7 +123,8 @@ describe('verifyUser service', () => {
         mobile: '+8801711111111',
         email: undefined,
         securityQuestionKey: 'dummyKey',
-        retrieveFlow: 'password'
+        retrieveFlow: 'password',
+        linkId: 'tok-2'
       }
     )
 
@@ -135,6 +143,7 @@ describe('verifyUser service', () => {
   })
 
   it('claims the old key atomically: a second rotation of the same nonce fails closed rather than producing two live nonces', async () => {
+    await setLatestRecoveryLink('1', 'tok-race')
     await storeRetrievalStepInformation(
       'tok-race',
       RetrievalSteps.WAITING_FOR_VERIFICATION,
@@ -146,7 +155,8 @@ describe('verifyUser service', () => {
         mobile: '+8801711111111',
         email: undefined,
         securityQuestionKey: 'dummyKey',
-        retrieveFlow: 'password'
+        retrieveFlow: 'password',
+        linkId: 'tok-race'
       }
     )
 

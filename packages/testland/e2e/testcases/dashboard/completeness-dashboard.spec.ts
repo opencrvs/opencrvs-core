@@ -33,16 +33,25 @@ test('Completeness dashboard cards render and survive filtering', async ({
   await login(page, CREDENTIALS.REGISTRAR)
   await page.goto(`${CLIENT_URL}/performance/dashboard/completeness`)
   const frame = page.frameLocator('iframe')
-
-  await test.step('All cards render without errors on the Births tab', async () => {
-    await expectBirthsTabSelected(frame)
-    await expectNoBrokenCards(frame, EXPECTED_CARD_TITLES, UNTITLED_CARDS)
+  const yearFilter = frame.locator('[data-testid="parameter-widget"]', {
+    hasText: 'Year'
   })
+  // The Year filter has a static list of years in the Metabase dashboard
+  // config, so its default can be older than the current calendar year.
+  // TODO: https://github.com/opencrvs/opencrvs-core/issues/14877 Make the list
+  // and the default follow the current year.
+  const defaultYear =
+    await test.step('All cards render without errors on the Births tab', async () => {
+      await expectBirthsTabSelected(frame)
+      await expectNoBrokenCards(frame, EXPECTED_CARD_TITLES, UNTITLED_CARDS)
+      await expect(yearFilter).toHaveText(/\d{4}/)
+      return Number((await yearFilter.textContent())?.match(/\d{4}/)?.[0])
+    })
 
   await test.step('Year filter does not break any card', async () => {
-    // Defaults to the current year. Year options are a single-select list;
-    // charts also contain year texts, so target the option's testid.
-    const previousYear = new Date().getFullYear() - 1
+    // Year options are a single-select list; charts also contain year texts,
+    // so target the option's testid.
+    const previousYear = defaultYear - 1
 
     await frame.getByRole('button', { name: 'Year' }).click()
     await frame.getByTestId(`${previousYear}-filter-value`).click()
@@ -53,14 +62,11 @@ test('Completeness dashboard cards render and survive filtering', async ({
   })
 
   await test.step('Resetting the year filter does not break any card', async () => {
-    const currentYear = new Date().getFullYear()
-
-    await frame
-      .locator('[data-testid="parameter-widget"]', { hasText: 'Year' })
+    await yearFilter
       .getByRole('button', { name: /reset filter|clear/i })
       .click()
 
-    await expect(frame.getByText(`Year: ${currentYear}`)).toBeVisible()
+    await expect(frame.getByText(`Year: ${defaultYear}`)).toBeVisible()
     await expectNoBrokenCards(frame, EXPECTED_CARD_TITLES, UNTITLED_CARDS)
   })
 })

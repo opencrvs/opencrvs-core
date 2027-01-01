@@ -10,7 +10,6 @@
  */
 import { Meta, StoryObj } from '@storybook/react-vite'
 import { waitFor, within, expect } from 'storybook/test'
-import superjson from 'superjson'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 import {
   ActionType,
@@ -53,7 +52,7 @@ const configuration = {
         defaultMessage: 'Put back',
         description: 'Country-configured label for the unassign action'
       },
-      icon: 'SignOut',
+      icon: 'SignOut' as const,
       conditionals: [
         {
           type: ConditionalType.SHOW,
@@ -133,8 +132,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 export const unassignLabelAndIconAreConfigurable: StoryObj<typeof ActionMenu> =

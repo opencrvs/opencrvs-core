@@ -11,7 +11,7 @@
 import * as objectHash from 'object-hash'
 import { EventDocument } from '../events/EventDocument'
 import { ActionUpdate, EventState } from '../events/ActionDocument'
-import { ITokenPayload as TokenPayload } from '../authentication'
+import { ITokenPayload as TokenPayload } from '../users/authentication'
 import { PartialSchema as AjvJSONSchemaType } from 'ajv/dist/types/json-schema'
 import { userSerializer } from '../events/serializers/user/serializer'
 import { omitKeyDeep } from '../utils'
@@ -577,6 +577,10 @@ export function createFieldConditionals(fieldId: string) {
           afterAction: (action: ActionDateReference) =>
             defineFormConditional(getDayRange(this, days, 'after', action))
         }),
+        /**
+         * Also accepts the same day.
+         * To reject the same day, use `isAfter().days(0).fromDate(date)`.
+         */
         date: (date: string | FieldReference) => {
           if (isFieldReference(date)) {
             const comparedField = date
@@ -630,6 +634,10 @@ export function createFieldConditionals(fieldId: string) {
           afterAction: (action: ActionDateReference) =>
             defineFormConditional(getDayRange(this, days, 'before', action))
         }),
+        /**
+         * Also accepts the same day.
+         * To reject the same day, use `isBefore().days(0).fromDate(date)`.
+         */
         date: (date: `${string}-${string}-${string}` | FieldReference) => {
           if (isFieldReference(date)) {
             const comparedField = date

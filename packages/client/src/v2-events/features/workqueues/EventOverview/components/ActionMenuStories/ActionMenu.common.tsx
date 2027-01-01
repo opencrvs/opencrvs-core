@@ -12,7 +12,6 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { userEvent, expect, waitFor, screen } from 'storybook/test'
 import React from 'react'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
-import superjson from 'superjson'
 import {
   ActionStatus,
   ActionType,
@@ -28,7 +27,9 @@ import {
   generateUuid,
   createPrng,
   AssignmentStatus,
-  TestUserRole
+  TestUserRole,
+  versionedTennisClubMembershipEvent,
+  INITIAL_EVENT_CONFIG_VERSION_ID
 } from '@opencrvs/commons/client'
 import { AppRouter, TRPCProvider } from '@client/v2-events/trpc'
 import { testDataGenerator } from '@client/tests/test-data-generators'
@@ -146,6 +147,18 @@ function getMockActions(createdBy: string) {
       id: generateUuid(rng),
       type: ActionType.PRINT_CERTIFICATE
     },
+    [ActionType.REVOKE_REGISTRATION]: {
+      ...actionProps,
+      createdBy,
+      id: generateUuid(rng),
+      type: ActionType.REVOKE_REGISTRATION
+    },
+    [ActionType.REINSTATE_REGISTRATION]: {
+      ...actionProps,
+      createdBy,
+      id: generateUuid(rng),
+      type: ActionType.REINSTATE_REGISTRATION
+    },
     [ActionType.MARK_AS_DUPLICATE]: {
       ...actionProps,
       createdBy,
@@ -232,6 +245,7 @@ export function getMockEvent(
     createdAt: '2025-04-18T08:34:20.711Z',
     updatedAt: '2025-04-18T10:40:59.442Z',
     trackingId: '75HT9J',
+    configVersionId: INITIAL_EVENT_CONFIG_VERSION_ID,
     actions: actions
       .filter((action) => Object.keys(getMockActions(userId)).includes(action))
       .map((action) => {
@@ -268,8 +282,7 @@ const tRPCMsw = createTRPCMsw<AppRouter>({
     httpLink({
       url: '/api/events'
     })
-  ],
-  transformer: { input: superjson, output: superjson }
+  ]
 })
 
 export const enum AssertType {
@@ -284,7 +297,6 @@ type ActionLabel =
   | 'Confirm'
   // tennisClubMembershipEvent configures its own label for these actions,
   // which now takes precedence over the actionLabels hardcoded default.
-  | 'Send an application'
   | 'Print certificate'
   | 'Request correction'
 
@@ -385,7 +397,7 @@ export function createStoriesFromScenarios(
            * Ensure record is "downloaded offline" in the user's browser
            */
           if (recordDownloaded) {
-            addLocalEventConfig(tennisClubMembershipEvent)
+            addLocalEventConfig(versionedTennisClubMembershipEvent)
             setEventData(event.id, event)
           }
         },
@@ -461,7 +473,7 @@ export function createdByOtherUserScenario({
       </React.Suspense>
     ),
     beforeEach: () => {
-      addLocalEventConfig(tennisClubMembershipEvent)
+      addLocalEventConfig(versionedTennisClubMembershipEvent)
       setEventData(event.id, event)
     },
     play: async () => {

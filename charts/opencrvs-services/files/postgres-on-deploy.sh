@@ -37,7 +37,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN
     EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', '${role}', '${password}');
   ELSE
-    EXECUTE format('ALTER ROLE %I WITH PASSWORD %L', '${role}', '${password}');
+    EXECUTE format('ALTER ROLE %I WITH LOGIN PASSWORD %L', '${role}', '${password}');
   END IF;
 
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO %I', '${db}', '${role}');

@@ -12,6 +12,7 @@ import { AuthServer, createServer } from '@auth/server'
 import {
   storeRetrievalStepInformation,
   RetrievalSteps,
+  setLatestRecoveryLink,
   type IRetrievalStepInformation
 } from '@auth/features/retrievalSteps/verifyUser/service'
 import * as changePasswordService from '@auth/features/retrievalSteps/changePassword/service'
@@ -34,7 +35,8 @@ const retrievalRecord: Omit<IRetrievalStepInformation, 'status'> = {
   mobile: '123123123',
   securityQuestionKey: 'TEST_SECURITY_QUESTION_KEY',
   scope: [],
-  retrieveFlow: 'password'
+  retrieveFlow: 'password',
+  linkId: 'TEST_LINK'
 }
 
 describe('password change', () => {
@@ -50,6 +52,7 @@ describe('password change', () => {
     changePasswordSpy = jest
       .spyOn(changePasswordService, 'changePassword')
       .mockResolvedValue(undefined)
+    await setLatestRecoveryLink('123', 'TEST_LINK')
     storeRetrievalStepInformation(
       VERIFIED_NONCE,
       RetrievalSteps.SECURITY_Q_VERIFIED,
