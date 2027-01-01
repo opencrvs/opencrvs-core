@@ -9,19 +9,8 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { ActionStatus, ActionType } from '@opencrvs/commons'
+import { ActionStatus, ActionType, TelemetryMetrics } from '@opencrvs/commons'
 import { getClient } from '@events/storage/postgres/events'
-
-/**
- * A single telemetry value. Numbers land in `metrics.value` server-side;
- * strings and booleans land in `metrics.value_text`. Nested objects are not
- * allowed — breakdowns are folded into the dotted key instead
- * (e.g. `declarations.registered.birth`).
- */
-type TelemetryMetricValue = number | string | boolean
-
-/** Flat map of dotted metric keys to primitive values. */
-export type TelemetryMetrics = Record<string, TelemetryMetricValue>
 
 /** `pg` returns COUNT() as a bigint string; coerce to a JS number. */
 function toCount(value: number | string | bigint): number {

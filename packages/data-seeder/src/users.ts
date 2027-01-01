@@ -13,7 +13,7 @@ import { env } from './environment'
 import { z } from 'zod'
 import { getOfficeExternalId, raise } from './utils'
 
-import { CreateUserInputInternal } from '@opencrvs/commons'
+import { CreateUserInputInternal, InitialUser } from '@opencrvs/commons'
 import { createInitialisationClient } from './initialisation-client'
 import { fetchCountryConfig } from './country-config'
 import { ListSchema, describeParseFailure, readString } from './parse-seed-data'
@@ -27,26 +27,13 @@ import {
 import { InitialUserRef } from './seed-report'
 import { Read, validatedContents } from './read'
 
-const UserRecordSchema = z
-  .strictObject({
-    primaryOfficeId: z.string().min(1),
-    givenNames: z.string().min(1),
-    familyName: z.string().min(1),
-    role: z.string().min(1),
-    username: CreateUserInputInternal.shape.username,
-    password: z.string().min(1),
-    mobile: z.string().optional(),
-    email: CreateUserInputInternal.shape.email
-  })
-  .refine((user) => Boolean(user.mobile) || Boolean(user.email), {
-    message: 'must provide at least one of email or mobile',
-    path: []
-  })
-  .transform(({ familyName, givenNames, ...user }) => ({
+const UserRecordSchema = InitialUser.transform(
+  ({ familyName, givenNames, ...user }) => ({
     ...user,
     firstname: givenNames,
     surname: familyName
-  }))
+  })
+)
 
 /** What the write path sends for one initial user. Carries the password. */
 export type UserPayload = z.output<typeof UserRecordSchema>

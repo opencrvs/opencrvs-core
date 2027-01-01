@@ -9,27 +9,20 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import { logger, joinUrl } from '@opencrvs/commons'
+import {
+  CoreTelemetryReport,
+  joinUrl,
+  logger,
+  TelemetryMetrics
+} from '@opencrvs/commons'
 import { withCoreSignature } from '@opencrvs/commons/request-signing'
 import { env } from '@events/environment'
 import { getCoreSigningKey } from '@events/request-signing'
-import { collectTelemetryMetrics, TelemetryMetrics } from './metrics'
+import { collectTelemetryMetrics } from './metrics'
 
 /** Metrics map size limits enforced by the telemetry ingest endpoint. */
 const MIN_METRICS = 1
 const MAX_METRICS = 500
-
-/**
- * Report the events service sends to countryconfig's `/trigger/telemetry`.
- * countryconfig decides whether telemetry is enabled, stamps the instance
- * identity (country code, domain, environment, application name) and forwards
- * it to the status service — so core stays unaware of any of that.
- */
-export interface TelemetryReport {
-  reported_at: string
-  app_version?: string
-  metrics: TelemetryMetrics
-}
 
 export type TelemetrySendResult =
   | { status: 'sent' }
@@ -51,7 +44,7 @@ export function startOfUtcDay(date: Date = new Date()): string {
 export function buildTelemetryReport(
   metrics: TelemetryMetrics,
   reportedAt: string
-): TelemetryReport {
+): CoreTelemetryReport {
   return {
     reported_at: reportedAt,
     // Set by the package manager when the service is started via a script.
@@ -67,7 +60,7 @@ export function buildTelemetryReport(
  * retry — the stable `reported_at` makes a retry safe.
  */
 export async function sendTelemetryReport(
-  report: TelemetryReport
+  report: CoreTelemetryReport
 ): Promise<TelemetrySendResult> {
   const entries = Object.keys(report.metrics).length
   if (entries < MIN_METRICS || entries > MAX_METRICS) {
