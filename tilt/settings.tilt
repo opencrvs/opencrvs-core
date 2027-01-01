@@ -1,0 +1,76 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# OpenCRVS is also distributed under the terms of the Civil Registration
+# & Healthcare Disclaimer located at http://opencrvs.org/license.
+#
+# Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
+
+# Settings of the Tiltfile of opencrvs-core.
+#
+# Each setting has three sources. The first source that sets a value wins:
+# 1. A flag:                  tilt up -- --ui-mode=image
+# 2. An environment variable: OPENCRVS_UI_MODE=image tilt up
+# 3. The default in this file.
+#
+# See tilt/README.md for the meaning of each value.
+
+# Services that run on Node.js and start from a Dockerfile in packages/<name>.
+BACKEND_SERVICES = ['auth', 'events', 'gateway', 'documents']
+
+# Services that only run as Jobs. Tilt always builds them as normal images.
+JOB_SERVICES = ['migration', 'data-seeder']
+
+UI_MODES = ['vite', 'image', 'published']
+BACKEND_MODES = ['live', 'image']
+
+
+def _setting(cfg, flag, env_name, default):
+    return cfg.get(flag, os.getenv(env_name, default))
+
+
+def _parse_services(value):
+    if value == 'all':
+        return BACKEND_SERVICES + JOB_SERVICES
+    if value == 'none':
+        return []
+    services = [name.strip() for name in value.split(',') if name.strip()]
+    allowed = BACKEND_SERVICES + JOB_SERVICES
+    for name in services:
+        if name not in allowed:
+            fail("Unknown service '{}' in build-services. Use 'all', 'none' or a list of: {}. Use ui-mode for client and login.".format(name, ', '.join(allowed)))
+    return services
+
+
+def read_settings():
+    """Reads the settings and checks them.
+
+    Returns:
+        A dict with the keys countryconfig_path, ui_mode, backend_mode,
+        build_services and core_image_tag.
+    """
+    config.define_string('countryconfig-path', usage='Directory of the country configuration package. Default: packages/countryconfig-template')
+    config.define_string('ui-mode', usage='How client and login run: vite, image or published. Default: vite')
+    config.define_string('backend-mode', usage='How built backend services update: live or image. Default: live')
+    config.define_string('build-services', usage="Services that Tilt builds from this checkout: 'all', 'none' or a comma separated list. Default: all")
+    config.define_string('core-image-tag', usage='Tag of the published images for services that Tilt does not build. Default: v2.1.0')
+    cfg = config.parse()
+
+    ui_mode = _setting(cfg, 'ui-mode', 'OPENCRVS_UI_MODE', 'vite')
+    if ui_mode not in UI_MODES:
+        fail("Unknown ui-mode '{}'. Use one of: {}".format(ui_mode, ', '.join(UI_MODES)))
+
+    backend_mode = _setting(cfg, 'backend-mode', 'OPENCRVS_BACKEND_MODE', 'live')
+    if backend_mode not in BACKEND_MODES:
+        fail("Unknown backend-mode '{}'. Use one of: {}".format(backend_mode, ', '.join(BACKEND_MODES)))
+
+    return {
+        # A relative path starts at the directory of the Tiltfile.
+        'countryconfig_path': os.path.abspath(_setting(cfg, 'countryconfig-path', 'OPENCRVS_COUNTRYCONFIG_PATH', 'packages/countryconfig-template')),
+        'ui_mode': ui_mode,
+        'backend_mode': backend_mode,
+        'build_services': _parse_services(_setting(cfg, 'build-services', 'OPENCRVS_BUILD_SERVICES', 'all')),
+        # Published images exist for arm64 only for release tags, so keep a release tag here.
+        'core_image_tag': _setting(cfg, 'core-image-tag', 'OPENCRVS_CORE_IMAGE_TAG', 'v2.1.0'),
+    }
