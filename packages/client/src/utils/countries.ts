@@ -13,7 +13,7 @@ import { MessageDescriptor } from 'react-intl'
 
 type CountryItem = { value: string; label: MessageDescriptor }
 
-export const countries = [
+const knownCountries = [
   { value: 'AFG', label: messages.AFG },
   { value: 'ALA', label: messages.ALA },
   { value: 'ALB', label: messages.ALB },
@@ -270,3 +270,25 @@ export const countries = [
   { value: 'ZWE', label: messages.ZWE }
   // Remove potentially null country values (Farajaland)
 ].filter((country): country is CountryItem => Boolean(country))
+
+const configuredCountry = window.config.COUNTRY
+
+/*
+ * A country config can declare a fictional country with a code of its own.
+ * Its name comes from the `countries.<code>` translation.
+ */
+export const countries: CountryItem[] =
+  !configuredCountry ||
+  knownCountries.some(({ value }) => value === configuredCountry)
+    ? knownCountries
+    : [
+        ...knownCountries,
+        {
+          value: configuredCountry,
+          label: {
+            id: `countries.${configuredCountry}`,
+            defaultMessage: configuredCountry,
+            description: 'Name of the country in the country config'
+          }
+        }
+      ]

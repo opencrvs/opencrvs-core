@@ -99,3 +99,37 @@ describe('the default country list', () => {
     expect(declared).toEqual([...declared].sort(collator.compare))
   })
 })
+
+describe('the country of the country config', () => {
+  const realConfig = window.config
+
+  afterEach(() => {
+    window.config = realConfig
+    vi.resetModules()
+  })
+
+  async function countriesFor(COUNTRY: string) {
+    vi.resetModules()
+    window.config = { ...realConfig, COUNTRY }
+    return (await import('@client/utils/countries')).countries
+  }
+
+  it('is offered with its own translation key when it is fictional', async () => {
+    const found = (await countriesFor('XSM')).filter((c) => c.value === 'XSM')
+
+    expect(found).toHaveLength(1)
+    expect(found[0].label.id).toBe('countries.XSM')
+  })
+
+  it('is not repeated when the list already has it', async () => {
+    for (const code of ['FAR', 'BGD']) {
+      const found = (await countriesFor(code)).filter((c) => c.value === code)
+      expect(found).toHaveLength(1)
+    }
+  })
+
+  it('leaves out Farajaland elsewhere', async () => {
+    const values = (await countriesFor('XSM')).map((c) => c.value)
+    expect(values).not.toContain('FAR')
+  })
+})
