@@ -8,7 +8,7 @@
  *
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
-import React from 'react'
+import React, { useMemo } from 'react'
 import { useIntl, MessageDescriptor } from 'react-intl'
 import { useTypedSearchParams } from 'react-router-typesafe-routes/dom'
 import styled from 'styled-components'
@@ -202,7 +202,10 @@ function EditActionModal({
 
 function useEditActions(event: EventDocument) {
   const { eventConfiguration, formConfig, reviewConfig } = useEditForm(event)
-  const eventIndex = getCurrentEventState(event, eventConfiguration)
+  const eventIndex = useMemo(
+    () => getCurrentEventState(event, eventConfiguration),
+    [event, eventConfiguration]
+  )
   const navigate = useNavigate()
   const { isActionAllowed } = useUserAllowedActions(eventIndex)
   const [{ backTo }] = useTypedSearchParams(ROUTES.V2.EVENTS.EDIT.REVIEW)
@@ -220,13 +223,16 @@ function useEditActions(event: EventDocument) {
     eventConfiguration
   )
 
-  const formFields = formConfig.pages.flatMap((page) => page.fields)
-  const declarationDiff = getChangedDeclarationDiff(
-    formFields,
-    declaration,
-    eventIndex.declaration,
-    eventConfiguration,
-    conditionalContext
+  const declarationDiff = useMemo(
+    () =>
+      getChangedDeclarationDiff(
+        formConfig.pages.flatMap((page) => page.fields),
+        declaration,
+        eventIndex.declaration,
+        eventConfiguration,
+        conditionalContext
+      ),
+    [formConfig, declaration, eventIndex, eventConfiguration, conditionalContext]
   )
   const canDirectlyRegister = useCanDirectlyRegister(event, declarationDiff)
 

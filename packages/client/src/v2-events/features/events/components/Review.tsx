@@ -10,7 +10,7 @@
  * Copyright (C) The OpenCRVS Authors located at https://github.com/opencrvs/opencrvs-core/blob/master/AUTHORS.
  */
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { defineMessages, MessageDescriptor, useIntl } from 'react-intl'
 import { useSelector } from 'react-redux'
 import styled from 'styled-components'
@@ -426,6 +426,8 @@ function FormReview({
   )
 }
 
+const MemoizedFormReview = React.memo(FormReview)
+
 /**
  * Review component, used to display the "read" version of the declaration with annotation input fields for the user (signatures etc.)
  * User can review the declaration and take actions like declare, reject or edit.
@@ -488,10 +490,14 @@ function ReviewComponent({
     annotation !== undefined && reviewFields && reviewFields.length > 0
 
   // Values of hidden fields must not drive what the review page shows, as validation strips them
-  const visibleForm = omitHiddenPaginatedFieldsFromDeclaration(
-    formConfig,
-    form,
-    conditionalContext
+  const visibleForm = useMemo(
+    () =>
+      omitHiddenPaginatedFieldsFromDeclaration(
+        formConfig,
+        form,
+        conditionalContext
+      ),
+    [formConfig, form, conditionalContext]
   )
 
   const displayedAnnotationFields = hasAnnotationFieldsToShow
@@ -512,7 +518,7 @@ function ReviewComponent({
         {banner}
         <Card>
           <ReviewHeader title={title} />
-          <FormReview
+          <MemoizedFormReview
             anchor={anchor}
             conditionalContext={conditionalContext}
             form={visibleForm}

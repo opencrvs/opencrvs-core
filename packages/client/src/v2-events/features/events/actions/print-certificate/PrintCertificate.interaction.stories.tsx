@@ -13,7 +13,18 @@ import React from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createTRPCMsw, httpLink } from '@vafanassieff/msw-trpc'
 
-import { within, userEvent, expect, waitFor, fireEvent } from 'storybook/test'
+import {
+  within,
+  userEvent,
+  expect,
+  waitFor,
+  fireEvent,
+  fn,
+  spyOn
+} from 'storybook/test'
+import format from 'date-fns/format'
+import pdfMake from 'pdfmake/build/pdfmake'
+import { ContentSvg } from 'pdfmake/interfaces'
 import { Outlet } from 'react-router-dom'
 import { delay, http, HttpResponse } from 'msw'
 import {
@@ -33,7 +44,8 @@ import {
   ConditionalType,
   field,
   generateEventConfig,
-  not
+  not,
+  V2_DEFAULT_MOCK_LOCATIONS
 } from '@opencrvs/commons/client'
 import { tennisClubMembershipEventDocument } from '@client/v2-events/features/events/fixtures'
 import { ROUTES, routesConfig } from '@client/v2-events/routes'
@@ -787,6 +799,160 @@ export const PrintButtonStaysDisabledWhileUnassignIsPending: Story = {
         ).toBeDisabled()
       }
     )
+  }
+}
+
+const printingRegistrar = generator.user.localRegistrar().summary
+const previousRegistrar = generator.user.provincialRegistrar().summary
+const previousUser = {
+  id: previousRegistrar.id,
+  primaryOfficeId: V2_DEFAULT_MOCK_LOCATIONS.find(({ versions }) =>
+    versions.some(({ name }) => name === 'Isamba District Office')
+  )?.id
+}
+
+const eventRegisteredByAnotherUser = generateEventDocument({
+  configuration: tennisClubMembershipEvent,
+  actions: [
+    { type: ActionType.CREATE, user: previousUser },
+    { type: ActionType.DECLARE, user: previousUser },
+    { type: ActionType.REGISTER, user: previousUser },
+    { type: ActionType.ASSIGN, user: { id: printingRegistrar.id } }
+  ]
+})
+
+const LAST_UPDATE_CERTIFICATE_URL =
+  '/api/countryconfig/certificates/last-update-certificate.svg'
+
+const createPdfSpy = fn()
+
+export const PdfShowsTheSamePrintDetailsAsThePreview: Story = {
+  beforeEach: () => {
+    createPdfSpy.mockClear()
+    const createPdf = pdfMake.createPdf
+    const spy = spyOn(pdfMake, 'createPdf').mockImplementation((...args) => {
+      createPdfSpy(args[0].content)
+      return createPdf(...args)
+    })
+    return () => spy.mockRestore()
+  },
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    test: {
+      // The default PDF fonts have no handler here
+      dangerouslyIgnoreUnhandledErrors: true
+    },
+    msw: {
+      handlers: {
+        user: [
+          tRPCMsw.user.get.query(() => generator.user.localRegistrar().v2),
+          tRPCMsw.user.list.query(() => [printingRegistrar, previousRegistrar])
+        ],
+        event: [
+          tRPCMsw.event.actions.printCertificate.request.mutation(
+            () => eventRegisteredByAnotherUser
+          ),
+          tRPCMsw.event.actions.assignment.unassign.mutation(() =>
+            EventDocumentOnlyLastAction.parse({
+              ...eventRegisteredByAnotherUser,
+              actions: [
+                generateActionDocument({
+                  configuration: tennisClubMembershipEvent,
+                  action: ActionType.UNASSIGN
+                })
+              ]
+            })
+          )
+        ],
+        config: [
+          http.get(LAST_UPDATE_CERTIFICATE_URL, () =>
+            HttpResponse.text(
+              `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100">
+                <text x="10" y="20">{{$lookup $metadata "updatedAt"}}</text>
+                <text x="10" y="40">{{$lookup $metadata "updatedAtLocation.name"}}</text>
+                <text x="10" y="60">{{$lookup $metadata "updatedBy.name"}}</text>
+              </svg>`
+            )
+          ),
+          http.get('/api/config', () =>
+            HttpResponse.json({
+              systems: [],
+              config: mockOfflineData.config,
+              certificates: [
+                {
+                  id: 'last-update-certificate',
+                  isV2Template: true,
+                  event: tennisClubMembershipEvent.id,
+                  label: generateTranslationConfig('Last update certificate'),
+                  isDefault: false,
+                  fee: { onTime: 7, late: 10.6, delayed: 18 },
+                  svgUrl: LAST_UPDATE_CERTIFICATE_URL
+                }
+              ]
+            })
+          )
+        ]
+      }
+    },
+    offline: {
+      events: [eventRegisteredByAnotherUser],
+      drafts: [
+        generator.event.draft({
+          eventId: eventRegisteredByAnotherUser.id,
+          actionType: ActionType.PRINT_CERTIFICATE,
+          annotation: {
+            [CERT_TEMPLATE_ID]: 'last-update-certificate',
+            'collector.requesterId': 'INFORMANT',
+            'collector.identity.verify': true,
+            templateId: 'last-update-certificate'
+          }
+        })
+      ]
+    },
+    reactRouter: {
+      router: {
+        initialPath: '/',
+        element: <Outlet />,
+        children: [routesConfig]
+      },
+      initialPath: ROUTES.V2.EVENTS.PRINT_CERTIFICATE.REVIEW.buildPath(
+        { eventId: eventRegisteredByAnotherUser.id },
+        { templateId: 'last-update-certificate' }
+      )
+    }
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const printDetails = [
+      format(new Date(), 'd MMMM yyyy'),
+      'Ibombo District Office',
+      'Kennedy Mweene'
+    ]
+    const getTexts = (parent: ParentNode) =>
+      Array.from(parent.querySelectorAll('text')).map((el) => el.textContent)
+
+    await step('Preview shows the details of this print', async () => {
+      await canvas.findByRole('button', { name: 'Yes, print certificate' })
+      await expect(getTexts(canvasElement)).toEqual(printDetails)
+    })
+
+    await step('PDF shows the same details', async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Yes, print certificate' })
+      )
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Print' })
+      )
+      await waitFor(
+        async () => expect(createPdfSpy).toHaveBeenCalledOnce(),
+        { timeout: 7000 } // Generating the PDF takes a long time.
+      )
+
+      const [{ svg }]: ContentSvg[] = createPdfSpy.mock.calls[0][0]
+      await expect(
+        getTexts(new DOMParser().parseFromString(svg, 'image/svg+xml'))
+      ).toEqual(printDetails)
+    })
   }
 }
 
