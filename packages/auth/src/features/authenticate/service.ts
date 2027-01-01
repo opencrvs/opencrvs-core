@@ -45,7 +45,8 @@ const { pipe } = F.function
 import { env } from '@auth/environment'
 import { coreSigningKey } from '@auth/request-signing'
 import { withCoreSignature } from '@opencrvs/commons/request-signing'
-import { AppRouter, InternalRouter } from '@opencrvs/events/src/router'
+import type { AppRouter } from '@opencrvs/events/router'
+import type { InternalRouter } from '@opencrvs/events/router/service'
 import { createFamily } from '@auth/features/refresh/family'
 
 const cert = readFileSync(env.CERT_PRIVATE_KEY_PATH)
