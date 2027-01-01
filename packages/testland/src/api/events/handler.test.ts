@@ -16,6 +16,9 @@ const verifyNid = vi.hoisted(() => vi.fn())
 vi.mock('@opencrvs/mosip/api', () => ({
   createMosipInteropClient: () => ({ verifyNid })
 }))
+vi.mock('../core-api-token', () => ({
+  getCoreApiToken: vi.fn().mockResolvedValue('token')
+}))
 vi.mock('../notification/informantNotification', () => ({
   sendInformantNotification: vi.fn()
 }))
