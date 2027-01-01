@@ -594,6 +594,100 @@ describe('Request and confirmation flow', () => {
           originalActionId: originalActionId
         })
       })
+
+      async function requestRegistrationWithAsyncConfirmation() {
+        const { user, generator } = await setupTestCase()
+        const client = createTestClient(user, [
+          encodeScope({ type: 'record.read' }),
+          encodeScope({ type: 'record.create' }),
+          encodeScope({ type: 'record.declare' }),
+          encodeScope({ type: 'record.register' })
+        ])
+        const { id: eventId } = await createEvent(client, generator, [
+          ActionType.DECLARE
+        ])
+        mockRegisterActionApi(202)
+
+        const data = generator.event.actions.register(eventId)
+        const { actions } = await client.event.actions.register.request(data)
+        const requestedAction = getOrThrow(
+          actions.find((action) => action.type === ActionType.REGISTER),
+          'Could not find register action'
+        )
+
+        return {
+          ...data,
+          transactionId: getUUID(),
+          actionId: requestedAction.id,
+          registrationNumber: MOCK_REGISTRATION_NUMBER
+        }
+      }
+
+      test('should send the event with the accepted action to the analytics of country config', async () => {
+        const acceptInput = await requestRegistrationWithAsyncConfirmation()
+        const batches: EventDocument[][] = []
+        mswServer.use(
+          http.post(
+            `${env.COUNTRY_CONFIG_URL}/reindex`,
+            async ({ request }) => {
+              batches.push((await request.json()) as EventDocument[])
+              return HttpResponse.json({})
+            }
+          )
+        )
+
+        await createSystemTestClient(
+          TEST_SYSTEM_ID,
+          CONFIRMATION_SCOPES
+        ).event.actions.register.accept(acceptInput)
+
+        expect(batches).toEqual([
+          [
+            expect.objectContaining({
+              id: acceptInput.eventId,
+              actions: expect.arrayContaining([
+                expect.objectContaining({
+                  type: ActionType.REGISTER,
+                  status: ActionStatus.Accepted,
+                  originalActionId: acceptInput.actionId,
+                  registrationNumber: MOCK_REGISTRATION_NUMBER
+                })
+              ])
+            })
+          ]
+        ])
+      })
+
+      test('should accept the action when country config fails to write the event to analytics', async () => {
+        const acceptInput = await requestRegistrationWithAsyncConfirmation()
+        let analyticsRequests = 0
+        mswServer.use(
+          http.post(`${env.COUNTRY_CONFIG_URL}/reindex`, () => {
+            analyticsRequests++
+            return new HttpResponse(null, { status: 500 })
+          })
+        )
+
+        const systemClient = createSystemTestClient(TEST_SYSTEM_ID, [
+          ...CONFIRMATION_SCOPES,
+          encodeScope({ type: 'record.read' })
+        ])
+        await systemClient.event.actions.register.accept(acceptInput)
+
+        expect(analyticsRequests).toBe(1)
+
+        const storedEvent = await systemClient.event.get({
+          eventId: acceptInput.eventId
+        })
+        expect(storedEvent.actions).toContainEqual(
+          expect.objectContaining({
+            type: ActionType.REGISTER,
+            status: ActionStatus.Accepted,
+            registrationNumber: MOCK_REGISTRATION_NUMBER
+          })
+        )
+      })
+
       test.todo('should be able to edit the event data while accept action')
     })
 

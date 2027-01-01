@@ -63,6 +63,7 @@ import {
   getVersionedEventConfigurationById
 } from '@events/service/config/config'
 import { TrpcUserContext } from '@events/context'
+import { reindexBatchToCountryConfig } from '@events/service/reindex'
 import { writeAuditLog } from '@events/storage/postgres/events/auditLog'
 import { validateActionPayloadStructure } from '@events/router/middleware/validate/utils'
 import {
@@ -421,6 +422,9 @@ const SYSTEM_USER_ALLOWED_ACTIONS = [
   ActionType.REQUEST_CORRECTION
 ] as const
 
+/** `accept` waits for the analytics of country config, so a slow analytics database must not hold it open. */
+const ANALYTICS_REQUEST_TIMEOUT_MS = 10_000
+
 /**
  * Most actions share a similar model, where the action is first requested, and then either synchronously or asynchronously
  * accepted or rejected, via the notify API. The notify APIs are HTTP APIs served by the countryconfig.
@@ -558,7 +562,7 @@ export function getDefaultActionProcedures(
           return getEventById(input.eventId)
         }
 
-        return processAction(
+        const updatedEvent = await processAction(
           {
             ...input,
             originalActionId: actionId
@@ -571,6 +575,25 @@ export function getDefaultActionProcedures(
             configuration
           }
         )
+
+        // When another system, such as mosip-api, calls `accept`, country config does not know
+        // that the action was accepted. Core sends the event, so that country config can write it
+        // to analytics. The action is already stored, so a failure here must not fail `accept`.
+        // An error would also not cause a retry: mosip-api calls `accept` only once. The next
+        // confirmed action on the event, or a reindex, adds the missing row.
+        // TODO: Replace this with a trigger that tells country config the status of the action.
+        // See https://github.com/opencrvs/opencrvs-core/issues/14879
+        await reindexBatchToCountryConfig(
+          [updatedEvent],
+          AbortSignal.timeout(ANALYTICS_REQUEST_TIMEOUT_MS)
+        ).catch((error) => {
+          logger.error(
+            { err: error, eventId: event.id, actionType },
+            'Accepted action was not written to the analytics of country config'
+          )
+        })
+
+        return updatedEvent
       }),
 
     reject: systemOnlyProcedure
