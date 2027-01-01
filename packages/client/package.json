@@ -148,7 +148,7 @@
     "eslint-plugin-react": "^7.37.4",
     "eslint-plugin-react-hooks": "^5.2.0",
     "fetch-mock": "^10.0.0",
-    "glob": "^7.1.2",
+    "glob": "^14.0.0",
     "globals": "^16.0.0",
     "http-server": "^14.1.1",
     "jsonwebtoken": "^9.0.0",
