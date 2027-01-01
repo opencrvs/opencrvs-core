@@ -38,6 +38,8 @@ test('Completeness dashboard cards render and survive filtering', async ({
   })
   // The Year filter has a static list of years in the Metabase dashboard
   // config, so its default can be older than the current calendar year.
+  // TODO: https://github.com/opencrvs/opencrvs-core/issues/14877 Make the list
+  // and the default follow the current year.
   const defaultYear =
     await test.step('All cards render without errors on the Births tab', async () => {
       await expectBirthsTabSelected(frame)
