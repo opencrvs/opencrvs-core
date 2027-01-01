@@ -668,16 +668,22 @@ describe('Request and confirmation flow', () => {
           })
         )
 
-        const response = await createSystemTestClient(
-          TEST_SYSTEM_ID,
-          CONFIRMATION_SCOPES
-        ).event.actions.register.accept(acceptInput)
+        const systemClient = createSystemTestClient(TEST_SYSTEM_ID, [
+          ...CONFIRMATION_SCOPES,
+          encodeScope({ type: 'record.read' })
+        ])
+        await systemClient.event.actions.register.accept(acceptInput)
 
         expect(analyticsRequests).toBe(1)
-        expect(response.actions).toContainEqual(
+
+        const storedEvent = await systemClient.event.get({
+          eventId: acceptInput.eventId
+        })
+        expect(storedEvent.actions).toContainEqual(
           expect.objectContaining({
             type: ActionType.REGISTER,
-            status: ActionStatus.Accepted
+            status: ActionStatus.Accepted,
+            registrationNumber: MOCK_REGISTRATION_NUMBER
           })
         )
       })
